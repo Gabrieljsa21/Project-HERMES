@@ -1,0 +1,41 @@
+"""Acesso ao SQLite do HERMES."""
+
+import sqlite3
+from pathlib import Path
+
+from hermes.config import CAMINHO_BANCO
+
+VERSAO_ESQUEMA = 1
+_ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
+
+
+def conectar(caminho: Path | str = CAMINHO_BANCO) -> sqlite3.Connection:
+    """Abre o banco, criando o esquema na primeira vez."""
+    if str(caminho) != ":memory:":
+        Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    conexao = sqlite3.connect(caminho, check_same_thread=False)
+    conexao.row_factory = sqlite3.Row
+    conexao.execute("PRAGMA foreign_keys = ON")
+    _criar_esquema(conexao)
+    return conexao
+
+
+def _criar_esquema(conexao: sqlite3.Connection) -> None:
+    conexao.executescript(_ARQUIVO_ESQUEMA.read_text(encoding="utf-8"))
+    if conexao.execute("SELECT versao FROM versao_esquema").fetchone() is None:
+        conexao.execute("INSERT INTO versao_esquema (versao) VALUES (?)", (VERSAO_ESQUEMA,))
+    conexao.commit()
+
+
+def versao(conexao: sqlite3.Connection) -> int:
+    return conexao.execute("SELECT versao FROM versao_esquema").fetchone()["versao"]
+
+
+def sincronizar_paises(conexao: sqlite3.Connection, paises: dict) -> None:
+    """Grava os países de `config/paises.json` na tabela `pais`."""
+    conexao.executemany(
+        "INSERT INTO pais (codigo, nome, moeda) VALUES (?, ?, ?) "
+        "ON CONFLICT(codigo) DO UPDATE SET nome = excluded.nome, moeda = excluded.moeda",
+        [(codigo, dados["nome"], dados["moeda"]) for codigo, dados in paises.items()],
+    )
+    conexao.commit()

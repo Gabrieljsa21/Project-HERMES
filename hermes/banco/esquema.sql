@@ -1,0 +1,144 @@
+-- Esquema do HERMES, versão 1.
+--
+-- Três camadas:
+--   1. importacao_bruta: o que cada provedor devolveu, sem tratamento.
+--   2. catálogo (pais, regiao, cidade, atracao, evento, imagem): derivado da
+--      camada bruta; pode ser reconstruído a qualquer reimportação.
+--   3. dados do usuário (reacao, perfil_viagem, viagem): nunca apagados por
+--      uma reimportação. Apontam para o catálogo pela `chave` persistente
+--      ("wikidata:Q123" ou "osm:node/456"), não pelo id interno.
+
+CREATE TABLE IF NOT EXISTS versao_esquema (
+    versao INTEGER NOT NULL
+);
+
+-- Origem de um registro. Todo registro do catálogo aponta para uma fonte.
+CREATE TABLE IF NOT EXISTS fonte (
+    id INTEGER PRIMARY KEY,
+    provedor TEXT NOT NULL,
+    url TEXT,
+    licenca TEXT,
+    autor TEXT,
+    trecho TEXT,                          -- texto que comprova o dado extraído
+    tipo TEXT NOT NULL CHECK (tipo IN ('oficial', 'aberta', 'estimativa', 'extraido_llm', 'exemplo')),
+    confianca TEXT NOT NULL CHECK (confianca IN ('alta', 'media', 'baixa')),
+    verificado_em TEXT NOT NULL           -- data ISO
+);
+
+-- Proveniência campo a campo, só para dados que viram decisão: preço, data
+-- de evento, horário de funcionamento e clima.
+CREATE TABLE IF NOT EXISTS proveniencia_campo (
+    entidade TEXT NOT NULL,               -- 'atracao', 'evento', ...
+    chave TEXT NOT NULL,                  -- chave persistente do registro
+    campo TEXT NOT NULL,
+    fonte_id INTEGER NOT NULL REFERENCES fonte(id),
+    PRIMARY KEY (entidade, chave, campo)
+);
+
+CREATE TABLE IF NOT EXISTS importacao_bruta (
+    id INTEGER PRIMARY KEY,
+    provedor TEXT NOT NULL,
+    chave_externa TEXT NOT NULL,
+    conteudo TEXT NOT NULL,               -- JSON devolvido pelo provedor
+    importado_em TEXT NOT NULL,
+    UNIQUE (provedor, chave_externa)
+);
+
+CREATE TABLE IF NOT EXISTS pais (
+    codigo TEXT PRIMARY KEY,              -- ISO 3166-1 alfa-2
+    nome TEXT NOT NULL,
+    moeda TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS regiao (
+    chave TEXT PRIMARY KEY,
+    pais TEXT NOT NULL REFERENCES pais(codigo),
+    nome TEXT NOT NULL,
+    fonte_id INTEGER REFERENCES fonte(id)
+);
+
+CREATE TABLE IF NOT EXISTS cidade (
+    chave TEXT PRIMARY KEY,
+    pais TEXT NOT NULL REFERENCES pais(codigo),
+    regiao TEXT REFERENCES regiao(chave),
+    nome TEXT NOT NULL,
+    latitude REAL,
+    longitude REAL,
+    fonte_id INTEGER REFERENCES fonte(id)
+);
+
+CREATE TABLE IF NOT EXISTS atracao (
+    chave TEXT PRIMARY KEY,
+    pais TEXT NOT NULL REFERENCES pais(codigo),
+    cidade TEXT REFERENCES cidade(chave),
+    nome TEXT NOT NULL,
+    descricao TEXT,
+    categoria TEXT NOT NULL,
+    latitude REAL,
+    longitude REAL,
+    popularidade REAL NOT NULL DEFAULT 0,
+    fonte_id INTEGER REFERENCES fonte(id),
+    atualizado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS evento (
+    chave TEXT PRIMARY KEY,
+    pais TEXT NOT NULL REFERENCES pais(codigo),
+    cidade TEXT REFERENCES cidade(chave),
+    nome TEXT NOT NULL,
+    descricao TEXT,
+    categoria TEXT NOT NULL,
+    data_inicio TEXT,
+    data_fim TEXT,
+    estado_edicao TEXT NOT NULL CHECK (estado_edicao IN ('confirmada', 'nao_anunciada', 'encerrada')),
+    tipo_data TEXT NOT NULL CHECK (tipo_data IN ('oficial', 'estimada', 'sem_data')),
+    recorrencia TEXT NOT NULL CHECK (recorrencia IN ('anual', 'sazonal', 'irregular', 'unica')),
+    fonte_id INTEGER REFERENCES fonte(id),
+    atualizado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS imagem (
+    id INTEGER PRIMARY KEY,
+    entidade TEXT NOT NULL,
+    chave TEXT NOT NULL,
+    url TEXT NOT NULL,
+    autor TEXT,
+    licenca TEXT,
+    fonte_id INTEGER REFERENCES fonte(id)
+);
+
+CREATE TABLE IF NOT EXISTS viagem (
+    id INTEGER PRIMARY KEY,
+    pais TEXT NOT NULL REFERENCES pais(codigo),
+    nome TEXT NOT NULL,
+    dias INTEGER,
+    viajantes INTEGER NOT NULL DEFAULT 1,
+    criado_em TEXT NOT NULL
+);
+
+-- Última reação vale; o histórico completo fica em reacao_historico.
+CREATE TABLE IF NOT EXISTS reacao (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    entidade TEXT NOT NULL CHECK (entidade IN ('atracao', 'evento')),
+    chave TEXT NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('curtir', 'descartar', 'talvez', 'ja_conheco')),
+    criado_em TEXT NOT NULL,
+    PRIMARY KEY (viagem_id, entidade, chave)
+);
+
+CREATE TABLE IF NOT EXISTS reacao_historico (
+    id INTEGER PRIMARY KEY,
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    entidade TEXT NOT NULL,
+    chave TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    criado_em TEXT NOT NULL
+);
+
+-- Peso de cada categoria no perfil de viagem. O perfil é do usuário, não da
+-- viagem: o que se aprende no Japão vale para o próximo país.
+CREATE TABLE IF NOT EXISTS perfil_viagem (
+    categoria TEXT PRIMARY KEY,
+    peso REAL NOT NULL DEFAULT 1.0,
+    atualizado_em TEXT NOT NULL
+);

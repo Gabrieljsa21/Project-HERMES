@@ -1,0 +1,147 @@
+/* Paleta da GAIA (mesmos valores de assistant/ui/qt_widgets.py e argus/core/tema.py). */
+:root {
+  --fundo: #0d0d0f;
+  --superficie: #1a1a1d;
+  --destaque: #28282c;
+  --borda: #2f2f34;
+  --ouro: #d4af6a;
+  --ouro-hover: #e3c284;
+  --prata: #d9d9dc;
+  --texto: #f1efe9;
+  --texto-fraco: #8f8d8a;
+
+  color-scheme: dark;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--texto);
+  background-color: var(--fundo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--fundo);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--fundo);
+  background: var(--ouro);
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+
+button:hover {
+  background: var(--ouro-hover);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ouro);
+  border-radius: 5px;
+}
+
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.cabecalho h1 {
+  margin: 0;
+  color: var(--ouro);
+  letter-spacing: 0.2em;
+  font-weight: 600;
+}
+
+.estado {
+  color: var(--texto-fraco);
+  font-size: 0.85rem;
+}
+
+.erro {
+  color: #ff5c5c;
+}
+
+.paises {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.pais {
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+}
+
+.pais:hover {
+  background: var(--destaque);
+}
+
+.pais.selecionado {
+  border-color: var(--ouro);
+  color: var(--ouro);
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cartoes {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.cartao h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.categoria {
+  color: var(--ouro);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.fonte {
+  margin-top: 8px;
+  color: var(--texto-fraco);
+  font-size: 0.8rem;
+}

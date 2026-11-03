@@ -1,0 +1,9 @@
+{
+  "JP": {
+    "nome": "Japão",
+    "moeda": "JPY",
+    "provedores": {
+      "lugares": ["exemplo"]
+    }
+  }
+}
