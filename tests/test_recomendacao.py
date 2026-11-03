@@ -48,7 +48,7 @@ def test_deck_exclui_cards_com_reacao_e_excluidos(catalogo):
     rec.reagir(catalogo, 1, "exemplo:4", "curtir")
     chaves = {c["chave"] for c in rec.montar_deck(catalogo, 1, 10, excluir=frozenset({"exemplo:1"}))}
     assert "exemplo:4" not in chaves and "exemplo:1" not in chaves
-    assert len(chaves) == 4
+    assert len(chaves) == 6
 
 
 def test_deck_prioriza_categoria_de_maior_peso(catalogo):
@@ -80,13 +80,13 @@ def _regiao(conexao, cidade, raio):
 
 def test_deck_so_mostra_o_que_esta_no_raio_da_cidade_base(catalogo):
     _regiao(catalogo, "exemplo:cidade-1", 30)                 # Tóquio, 30 km
-    assert {c["nome"] for c in rec.montar_deck(catalogo, 1, 10)} == {"Akihabara", "Tokyo Disneyland"}
+    assert {c["nome"] for c in rec.montar_deck(catalogo, 1, 10)} == {"Akihabara", "Tokyo Disneyland", "Aquário de Sumida"}
     _regiao(catalogo, "exemplo:cidade-1", 120)                # entra o Monte Fuji (~100 km)
     nomes = {c["nome"]: c["distancia_km"] for c in rec.montar_deck(catalogo, 1, 10)}
-    assert set(nomes) == {"Akihabara", "Tokyo Disneyland", "Monte Fuji"}
+    assert set(nomes) == {"Akihabara", "Tokyo Disneyland", "Aquário de Sumida", "Monte Fuji", "Kamogawa Sea World"}
     assert 90 <= nomes["Monte Fuji"] <= 110
     _regiao(catalogo, None, None)                             # país todo
-    assert len(rec.montar_deck(catalogo, 1, 10)) == 6
+    assert len(rec.montar_deck(catalogo, 1, 10)) == 8
     assert all(c["distancia_km"] is None for c in rec.montar_deck(catalogo, 1, 10))
 
 

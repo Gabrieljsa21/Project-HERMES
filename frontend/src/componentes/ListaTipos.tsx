@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, type RespostaTipo, type TipoNaRegiao, type Viagem } from '../api'
+
+const RESPOSTAS: { valor: RespostaTipo; nome: string }[] = [
+  { valor: 'sim', nome: 'Sim' },
+  { valor: 'talvez', nome: 'Talvez' },
+  { valor: 'nao', nome: 'Não' },
+]
+
+// Ordem das seções: o que vai entrar na viagem primeiro, o que foi recusado por último.
+const ORDEM: (RespostaTipo | null)[] = ['sim', 'talvez', null, 'nao']
+
+type Props = { viagem: Viagem; base: string | null }
+
+// Aba "Tipos" da seleção: a resposta de cada pergunta ("Quer visitar um
+// aquário?") e o ranking dos lugares do tipo na região, para trocar a escolha.
+export default function ListaTipos({ viagem, base }: Props) {
+  const [tipos, setTipos] = useState<TipoNaRegiao[] | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+
+  const carregar = useCallback(() => {
+    api.tipos(viagem.id).then(setTipos).catch((e: Error) => setErro(e.message))
+  }, [viagem.id])
+
+  useEffect(carregar, [carregar])
+
+  async function executar(acao: Promise<unknown>) {
+    try {
+      await acao
+      carregar()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+
+  if (tipos === null) return <p className="estado">Carregando...</p>
+  const ordenados = [...tipos].sort((a, b) => ORDEM.indexOf(a.resposta) - ORDEM.indexOf(b.resposta))
+
+  return (
+    <div className="lista-tipos">
+      {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
+      {ordenados.map((t) => (
+        <section key={t.tipo} className={`bloco-tipo ${t.resposta === 'nao' ? 'recusado' : ''}`}>
+          <header>
+            <strong>{t.nome}</strong>
+            <span className="estado">{t.resposta === null ? 'sem resposta' : `${t.ranking.length} na região`}</span>
+            <div className="trocas">
+              {RESPOSTAS.map((r) => (
+                <button
+                  key={r.valor}
+                  className={r.valor === t.resposta ? 'pequeno' : 'secundario pequeno'}
+                  onClick={() => executar(r.valor === t.resposta
+                    ? api.desfazerTipo(viagem.id, t.tipo)
+                    : api.responderTipo(viagem.id, t.tipo, r.valor))}
+                >
+                  {r.nome}
+                </button>
+              ))}
+            </div>
+          </header>
+          {(t.resposta === 'sim' || t.resposta === 'talvez') && (
+            <ol className="ranking-tipo">
+              {t.ranking.map((c) => (
+                <li key={c.chave} className={c.escolhido ? 'escolhido' : ''}>
+                  <div>
+                    <strong>{c.nome}</strong>
+                    <span className="estado">
+                      {[c.cidade, base && c.distancia_km !== null ? `${c.distancia_km} km de ${base}` : null]
+                        .filter(Boolean).join(' · ')}
+                    </span>
+                  </div>
+                  <button
+                    className={c.escolhido ? 'pequeno' : 'secundario pequeno'}
+                    onClick={() => executar(c.escolhido
+                      ? api.desfazer(viagem.id, c.chave)
+                      : api.reagir(viagem.id, c.chave, 'curtir'))}
+                  >
+                    {c.escolhido ? 'Escolhido' : 'Escolher'}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      ))}
+      <p className="estado nota">O ranking pesa a fama do lugar e a distância da cidade base; na Fase 3 ele passa a seguir a rota de cada dia.</p>
+    </div>
+  )
+}

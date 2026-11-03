@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS atracao (
     nome TEXT NOT NULL,
     descricao TEXT,
     categoria TEXT NOT NULL,
+    tipo TEXT,                            -- chave de hermes.tipos.TIPOS
     latitude REAL,
     longitude REAL,
     popularidade REAL NOT NULL DEFAULT 0,
@@ -160,4 +161,39 @@ CREATE TABLE IF NOT EXISTS traducao (
     modelo TEXT NOT NULL,
     criado_em TEXT NOT NULL,
     PRIMARY KEY (entidade, chave, campo, idioma)
+);
+
+-- Temas de interesse escolhidos pelo usuário (cultura otaku, games...). São do
+-- usuário, como o perfil de viagem.
+CREATE TABLE IF NOT EXISTS interesse_tema (
+    tema TEXT PRIMARY KEY,
+    atualizado_em TEXT NOT NULL
+);
+
+-- Lugares encontrados pela pesquisa de um tema. O lugar em si fica em
+-- `atracao`; a fonte aponta a sugestão do LLM confirmada no Wikidata.
+CREATE TABLE IF NOT EXISTS atracao_tema (
+    chave TEXT NOT NULL,
+    tema TEXT NOT NULL,
+    fonte_id INTEGER REFERENCES fonte(id),
+    PRIMARY KEY (chave, tema)
+);
+
+-- Andamento da pesquisa de cada tema por país.
+CREATE TABLE IF NOT EXISTS pesquisa_tema (
+    pais TEXT NOT NULL,
+    tema TEXT NOT NULL,
+    pesquisado_em TEXT NOT NULL,
+    encontrados INTEGER NOT NULL,
+    PRIMARY KEY (pais, tema)
+);
+
+-- Resposta à pergunta de um tipo ("Quer visitar um aquário?") por viagem.
+CREATE TABLE IF NOT EXISTS reacao_tipo (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    tipo TEXT NOT NULL,
+    resposta TEXT NOT NULL CHECK (resposta IN ('sim', 'nao', 'talvez')),
+    escolha TEXT,                         -- lugar curtido automaticamente ao responder "sim"
+    criado_em TEXT NOT NULL,
+    PRIMARY KEY (viagem_id, tipo)
 );

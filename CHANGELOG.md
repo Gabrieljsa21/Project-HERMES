@@ -4,6 +4,29 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-03
+
+### Adicionado
+
+- **Descoberta por interesses, imperdíveis e tipos (2026-11-03)** - pedido do usuário ("O ideal seria mostrar os locais por categoria, tipo, quer ir em aquario? Ai ele rankeia os melhores da regiao q estao na rota. Ele vai fazendo primeiro uma pesquisa doq tenho interesse, cultura otaku, cosplay, anime, jogo, os pontos turisticos principais do pais"). O deck deixou de mostrar centenas de lugares soltos:
+  - **Tipo de cada lugar** (aquário, templo, castelo, onsen, torre...; `hermes/tipos.py`, esquema 5). Tipos *substituíveis* viram uma pergunta ("Quer visitar um aquário?") a cada três cards, com as três melhores opções da região. "Sim" curte o primeiro do ranking (fama 70% + proximidade da cidade base 30%); "Não" tira o tipo do deck. Bairros continuam como cards próprios.
+  - **Imperdíveis**: viram card próprio os 20 lugares mais famosos da região e os da pesquisa "principais pontos turísticos". No Japão, a pesquisa trouxe o que a importação não alcançava (Palácio Imperial, cruzamento de Shibuya, Odaiba, Ginza, Castelo Edo), porque distritos oficiais entram no Wikidata como município.
+  - **Temas de interesse**: cultura otaku, anime e mangá, games e cosplay, escolhidos na pergunta inicial ou no link "Interesses" do deck. O LLM sugere candidatos, cada um é conferido no Wikidata (país, coordenada, fica o resultado mais citado e com pelo menos 3 artigos) e, se não estiver lá, no OpenStreetMap (Nominatim, no máximo 1 consulta por segundo). Lugar achado só no OpenStreetMap entra sem foto e com a frase do LLM marcada como "gerada por IA, sem fonte aberta". Lugares dos seus temas sempre viram card e sobem no deck. Na cópia do banco real: 57 principais, 26 otaku, 13 anime, 20 games (Nintendo Museum, Pokémon Centers, Club SEGA, Super Potato) e 15 cosplay.
+  - A pesquisa roda em segundo plano ao abrir o deck (só o que falta) e ao salvar os interesses, com aviso na tela; ao terminar, o deck recarrega.
+  - **Aba "Tipos" na seleção**: a resposta de cada pergunta (dá para trocar) e o ranking dos lugares do tipo, com "Escolher" para trocar ou somar opções.
+  - Esquema 6: tabelas `interesse_tema`, `atracao_tema`, `pesquisa_tema` e `reacao_tipo`; `atracao.tipo`.
+  - API: `GET /api/temas`, `GET /api/paises/{codigo}/temas`, `POST /api/paises/{codigo}/temas/pesquisar`, `GET/POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}`; `PUT /api/perfil/interesses` aceita `temas` e, sem `categorias`, não mexe nos pesos já aprendidos.
+
+### Alterado
+
+- Categoria nova "Anime, games e cultura pop".
+- Plano da Fase 3 (`docs/TODO.md`) ganhou a regra de bases e bate-voltas: até ~1h30 de trem por trecho é bate-volta, acima de ~2 h vale trocar de base (decidido a partir da pergunta sobre o trem-bala).
+- Na reedição dos interesses, as categorias não aparecem mais: o peso delas vem das reações, e marcar de novo apagaria o que o HERMES aprendeu.
+
+### Corrigido
+
+- O log do HERMES aberto pela GAIA (`pythonw`) não era gravado: o processo tinha um console escondido e a saída não ia para o arquivo. Agora tudo vai sempre para `logs/hermes.log`, além do console quando há um.
+
 ## [0.4.0] - 2026-11-03
 
 ### Adicionado

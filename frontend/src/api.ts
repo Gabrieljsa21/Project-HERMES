@@ -12,7 +12,33 @@ export type Importacao = {
   resultado?: { cidades: number; atracoes: number }
 }
 
-export type Perfil = { definido: boolean; pesos: Record<string, number> }
+export type Perfil = { definido: boolean; pesos: Record<string, number>; temas: string[] }
+
+export type Tema = { codigo: string; nome: string }
+
+export type EstadoTemas = {
+  tarefa: Importacao
+  pendentes: string[]
+  temas: (Tema & { escolhido: boolean; encontrados?: number; pesquisado_em?: string })[]
+}
+
+export type RespostaTipo = 'sim' | 'nao' | 'talvez'
+
+export type Opcao = {
+  chave: string
+  nome: string
+  cidade: string | null
+  distancia_km: number | null
+  imagem: Card['imagem']
+}
+
+export type TipoNaRegiao = {
+  tipo: string
+  nome: string
+  pergunta: string
+  resposta: RespostaTipo | null
+  ranking: (Card & { escolhido: boolean })[]
+}
 
 export type Regiao = {
   dias: number | null
@@ -35,9 +61,18 @@ export type Viagem = Regiao & {
 
 type Origem = { provedor: string | null; url: string | null; licenca: string | null }
 
+// `especie` "tipo" é a pergunta "Quer visitar um aquário?": sem descrição nem
+// fonte própria, com `pergunta`, `opcoes` (os melhores da região) e `total`.
 export type Card = {
+  especie: 'lugar' | 'tipo'
   chave: string
   nome: string
+  tipo: string | null
+  tipo_nome?: string | null
+  temas?: string[]
+  pergunta?: string
+  opcoes?: Opcao[]
+  total?: number
   descricao: string | null
   categoria: string
   categoria_nome: string
@@ -46,9 +81,9 @@ export type Card = {
   reacao: TipoReacao | null
   exploracao?: boolean
   distancia_km: number | null
-  fonte: Origem
-  fonte_descricao: Origem | null
-  traducao: { modelo: string } | null
+  fonte?: Origem
+  fonte_descricao?: Origem | null
+  traducao?: { modelo: string } | null
   imagem: { url: string; autor: string | null; licenca: string | null; pagina: string | null } | null
 }
 
@@ -88,7 +123,16 @@ export const api = {
   importar: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/importar`, 'POST'),
   importacao: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/importacao`),
   perfil: () => pedir<Perfil>('/api/perfil'),
-  definirInteresses: (categorias: string[]) => pedir<Perfil>('/api/perfil/interesses', 'PUT', { categorias }),
+  definirInteresses: (categorias: string[] | null, temas: string[]) =>
+    pedir<Perfil>('/api/perfil/interesses', 'PUT', { categorias, temas }),
+  temas: () => pedir<Tema[]>('/api/temas'),
+  estadoTemas: (pais: string) => pedir<EstadoTemas>(`/api/paises/${pais}/temas`),
+  pesquisarTemas: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/temas/pesquisar`, 'POST'),
+  tipos: (id: number) => pedir<TipoNaRegiao[]>(`/api/viagens/${id}/tipos`),
+  responderTipo: (id: number, tipo: string, resposta: RespostaTipo) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/tipos`, 'POST', { tipo, resposta }),
+  desfazerTipo: (id: number, tipo: string) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/tipos/${encodeURIComponent(tipo)}`, 'DELETE'),
   viagens: () => pedir<Viagem[]>('/api/viagens'),
   viagem: (id: number) => pedir<Viagem & { reacoes: Record<TipoReacao, number> }>(`/api/viagens/${id}`),
   criarViagem: (pais: string, nome: string, regiao: Regiao) =>
@@ -107,6 +151,19 @@ export const api = {
     pedir<{ ok: boolean }>(`/api/viagens/${id}/reacoes/${codificar(chave)}`, 'DELETE'),
   detalhes: (id: number, chave: string) =>
     pedir<{ contou: boolean }>(`/api/viagens/${id}/detalhes/${codificar(chave)}`, 'POST'),
+}
+
+// Reação no card de tipo: direita = sim, esquerda = não, baixo = talvez ("já conheço" não se aplica).
+export const RESPOSTA_DA_REACAO: Partial<Record<TipoReacao, RespostaTipo>> = {
+  curtir: 'sim',
+  descartar: 'nao',
+  talvez: 'talvez',
+}
+
+export const ROTULOS_TIPO: Partial<Record<TipoReacao, string>> = {
+  curtir: 'Sim',
+  descartar: 'Não',
+  talvez: 'Talvez',
 }
 
 export const ROTULOS_REACAO: Record<TipoReacao, string> = {

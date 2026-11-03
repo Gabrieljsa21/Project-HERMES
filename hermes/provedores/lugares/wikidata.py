@@ -18,31 +18,31 @@ from hermes.provedores.wikimedia import (
     arquivo_commons, metadados_commons, ponto, qid, resumos_wikipedia, sparql, url_imagem,
 )
 
-# (classe do Wikidata, categoria do HERMES)
+# (classe do Wikidata, categoria do HERMES, tipo do HERMES; ver hermes/tipos.py)
 CLASSES = [
-    ("Q194195", "parques"),     # parque de diversões
-    ("Q2416723", "parques"),    # parque temático
-    ("Q43501", "parques"),      # zoológico
-    ("Q2281788", "parques"),    # aquário
-    ("Q845945", "cultura"),     # santuário xintoísta
-    ("Q44539", "cultura"),      # templo
-    ("Q23413", "cultura"),      # castelo
-    ("Q33506", "cultura"),      # museu
-    ("Q839954", "cultura"),     # sítio arqueológico
-    ("Q8502", "natureza"),      # montanha
-    ("Q46169", "natureza"),     # parque nacional
-    ("Q1107656", "natureza"),   # jardim
-    ("Q22698", "natureza"),     # parque
-    ("Q34038", "natureza"),     # cachoeira
-    ("Q23397", "natureza"),     # lago
-    ("Q177380", "natureza"),    # fonte termal
-    ("Q40080", "natureza"),     # praia
-    ("Q123705", "bairros"),     # bairro
-    ("Q37654", "gastronomia"),  # mercado
-    ("Q11315", "compras"),      # centro comercial
-    ("Q12518", "arquitetura"),  # torre
-    ("Q11303", "arquitetura"),  # arranha-céu
-    ("Q12280", "arquitetura"),  # ponte
+    ("Q194195", "parques", "parque_tematico"),   # parque de diversões
+    ("Q2416723", "parques", "parque_tematico"),  # parque temático
+    ("Q43501", "parques", "zoologico"),
+    ("Q2281788", "parques", "aquario"),
+    ("Q845945", "cultura", "santuario"),         # santuário xintoísta
+    ("Q44539", "cultura", "templo"),
+    ("Q23413", "cultura", "castelo"),
+    ("Q33506", "cultura", "museu"),
+    ("Q839954", "cultura", "sitio_arqueologico"),
+    ("Q8502", "natureza", "montanha"),
+    ("Q46169", "natureza", "parque_nacional"),
+    ("Q1107656", "natureza", "jardim"),
+    ("Q22698", "natureza", "parque"),
+    ("Q34038", "natureza", "cachoeira"),
+    ("Q23397", "natureza", "lago"),
+    ("Q177380", "natureza", "onsen"),            # fonte termal
+    ("Q40080", "natureza", "praia"),
+    ("Q123705", "bairros", "bairro"),
+    ("Q37654", "gastronomia", "mercado"),
+    ("Q11315", "compras", "centro_comercial"),
+    ("Q12518", "arquitetura", "torre"),
+    ("Q11303", "arquitetura", "arranha_ceu"),
+    ("Q12280", "arquitetura", "ponte"),
 ]
 
 # Lugares destas classes nunca viram card, mesmo cabendo numa classe acima:
@@ -121,14 +121,23 @@ def escolher_descricao(codigo: str, linha: dict, resumos: dict[str, dict[str, st
     return None, None
 
 
-def classificar(tipos: set[str], subclasses: dict[str, set[str]]) -> tuple[str, str] | None:
-    """Primeira (classe, categoria) de `CLASSES` que cobre algum dos tipos do lugar."""
+def classificar(tipos: set[str], subclasses: dict[str, set[str]]) -> tuple[str, str, str] | None:
+    """Primeira (classe, categoria, tipo) de `CLASSES` que cobre alguma das classes do lugar."""
     if any(tipos & subclasses.get(classe, set()) for classe in EXCLUIDAS):
         return None
-    for classe, categoria in CLASSES:
+    for classe, categoria, tipo in CLASSES:
         if tipos & subclasses.get(classe, set()):
-            return classe, categoria
+            return classe, categoria, tipo
     return None
+
+
+def subclasses_de_interesse() -> dict[str, set[str]]:
+    """Subclasses de cada classe de `CLASSES` e `EXCLUIDAS`, para classificar em Python."""
+    subclasses: dict[str, set[str]] = {}
+    for linha in sparql(CONSULTA_SUBCLASSES.format(
+            classes=" ".join(f"wd:{c}" for c in [c for c, _, _ in CLASSES] + EXCLUIDAS))):
+        subclasses.setdefault(qid(linha["classe"]), set()).add(qid(linha["subclasse"]))
+    return subclasses
 
 
 @registrar("lugares", "wikidata")
@@ -140,73 +149,78 @@ class ProvedorWikidata:
         populares = sparql(CONSULTA_POPULARES.format(pais=config_pais["wikidata"],
                                                      minimo=config_pais.get("minimo_sitelinks", 6)))
         progresso("Wikidata: classes de atração")
-        subclasses: dict[str, set[str]] = {}
-        for linha in sparql(CONSULTA_SUBCLASSES.format(
-                classes=" ".join(f"wd:{c}" for c in [c for c, _ in CLASSES] + EXCLUIDAS))):
-            subclasses.setdefault(qid(linha["classe"]), set()).add(qid(linha["subclasse"]))
+        subclasses = subclasses_de_interesse()
 
         # Os mais populares de cada classe, até o limite.
-        por_classe: dict[str, list[tuple[float, str, str]]] = {}
+        por_classe: dict[str, list[tuple[float, str, str, str]]] = {}
         for linha in populares:
             achado = classificar({qid(t) for t in linha["tipos"].split()}, subclasses)
             if achado:
-                classe, categoria = achado
-                por_classe.setdefault(classe, []).append((float(linha["sl"]), qid(linha["item"]), categoria))
-        escolhidos = {codigo: (sitelinks, categoria)
+                classe, categoria, tipo = achado
+                por_classe.setdefault(classe, []).append((float(linha["sl"]), qid(linha["item"]), categoria, tipo))
+        escolhidos = {codigo: (sitelinks, categoria, tipo)
                       for lista in por_classe.values()
-                      for sitelinks, codigo, categoria in sorted(lista, reverse=True)[:limite]}
+                      for sitelinks, codigo, categoria, tipo in sorted(lista, reverse=True)[:limite]}
 
-        linhas: dict[str, dict] = {}
-        codigos = sorted(escolhidos)
-        for inicio in range(0, len(codigos), LOTE_DETALHES):
-            lote = codigos[inicio:inicio + LOTE_DETALHES]
-            progresso(f"Wikidata: detalhes {inicio + len(lote)}/{len(codigos)}")
-            for linha in sparql(consulta_detalhes(lote)):
-                codigo = qid(linha["item"])
-                # Sem rótulo, o serviço devolve o próprio QID: lugar sem nome útil.
-                if linha.get("itemLabel", codigo) != codigo:
-                    linhas[codigo] = linha
+        return detalhar(escolhidos, progresso)
 
-        # Cada língua só busca os lugares que ainda ficaram sem resumo.
-        resumos: dict[str, dict[str, str]] = {}
-        sem_resumo = dict(linhas)
-        for idioma in IDIOMAS_RESUMO:
-            titulos = {c: l[f"titulo_{idioma}"] for c, l in sem_resumo.items() if f"titulo_{idioma}" in l}
-            if not titulos:
-                continue
-            progresso(f"Wikipedia ({idioma}): resumos de {len(titulos)} lugares")
-            resumos[idioma] = resumos_wikipedia(idioma, list(titulos.values()))
-            sem_resumo = {c: l for c, l in sem_resumo.items() if titulos.get(c) not in resumos[idioma]}
 
-        progresso("Commons: autoria e licença das fotos")
-        arquivos = {codigo: arquivo_commons(l["imagem"]) for codigo, l in linhas.items() if "imagem" in l}
-        metadados = metadados_commons(list(arquivos.values()))
+def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Progresso) -> list[LugarImportado]:
+    """Monta os lugares a partir dos QIDs escolhidos (sitelinks, categoria, tipo):
+    nome, coordenada, resumo (Wikipedia ou Wikidata) e foto com autoria (Commons).
+    Usada pela importação do país e pela pesquisa por tema."""
+    linhas: dict[str, dict] = {}
+    codigos = sorted(escolhidos)
+    for inicio in range(0, len(codigos), LOTE_DETALHES):
+        lote = codigos[inicio:inicio + LOTE_DETALHES]
+        progresso(f"Wikidata: detalhes {inicio + len(lote)}/{len(codigos)}")
+        for linha in sparql(consulta_detalhes(lote)):
+            codigo = qid(linha["item"])
+            # Sem rótulo, o serviço devolve o próprio QID: lugar sem nome útil.
+            if linha.get("itemLabel", codigo) != codigo:
+                linhas[codigo] = linha
 
-        lugares = []
-        for codigo, linha in linhas.items():
-            sitelinks, categoria = escolhidos[codigo]
-            coordenada = ponto(linha.get("coordenada", ""))
-            descricao, fonte_descricao = escolher_descricao(codigo, linha, resumos)
-            imagem = None
-            if codigo in arquivos and arquivos[codigo] in metadados:
-                dados = metadados[arquivos[codigo]]
-                imagem = ImagemImportada(
-                    url=url_imagem(arquivos[codigo]),
-                    fonte=Fonte(provedor="wikimedia-commons", tipo="aberta", confianca="alta",
-                                url=dados["pagina"], licenca=dados["licenca"], autor=dados["autor"]),
-                )
-            lugares.append(LugarImportado(
-                chave=f"wikidata:{codigo}",
-                nome=linha["itemLabel"],
-                categoria=categoria,
-                fonte=Fonte(provedor="wikidata", tipo="aberta", confianca="alta",
-                            url=f"https://www.wikidata.org/wiki/{codigo}", licenca="CC0 1.0"),
-                conteudo_bruto={**linha, "sitelinks": sitelinks},
-                descricao=descricao,
-                fonte_descricao=fonte_descricao,
-                imagem=imagem,
-                latitude=coordenada[0] if coordenada else None,
-                longitude=coordenada[1] if coordenada else None,
-                popularidade=sitelinks,
-            ))
-        return lugares
+    # Cada língua só busca os lugares que ainda ficaram sem resumo.
+    resumos: dict[str, dict[str, str]] = {}
+    sem_resumo = dict(linhas)
+    for idioma in IDIOMAS_RESUMO:
+        titulos = {c: l[f"titulo_{idioma}"] for c, l in sem_resumo.items() if f"titulo_{idioma}" in l}
+        if not titulos:
+            continue
+        progresso(f"Wikipedia ({idioma}): resumos de {len(titulos)} lugares")
+        resumos[idioma] = resumos_wikipedia(idioma, list(titulos.values()))
+        sem_resumo = {c: l for c, l in sem_resumo.items() if titulos.get(c) not in resumos[idioma]}
+
+    progresso("Commons: autoria e licença das fotos")
+    arquivos = {codigo: arquivo_commons(l["imagem"]) for codigo, l in linhas.items() if "imagem" in l}
+    metadados = metadados_commons(list(arquivos.values()))
+
+    lugares = []
+    for codigo, linha in linhas.items():
+        sitelinks, categoria, tipo = escolhidos[codigo]
+        coordenada = ponto(linha.get("coordenada", ""))
+        descricao, fonte_descricao = escolher_descricao(codigo, linha, resumos)
+        imagem = None
+        if codigo in arquivos and arquivos[codigo] in metadados:
+            dados = metadados[arquivos[codigo]]
+            imagem = ImagemImportada(
+                url=url_imagem(arquivos[codigo]),
+                fonte=Fonte(provedor="wikimedia-commons", tipo="aberta", confianca="alta",
+                            url=dados["pagina"], licenca=dados["licenca"], autor=dados["autor"]),
+            )
+        lugares.append(LugarImportado(
+            chave=f"wikidata:{codigo}",
+            nome=linha["itemLabel"],
+            categoria=categoria,
+            tipo=tipo,
+            fonte=Fonte(provedor="wikidata", tipo="aberta", confianca="alta",
+                        url=f"https://www.wikidata.org/wiki/{codigo}", licenca="CC0 1.0"),
+            conteudo_bruto={**linha, "sitelinks": sitelinks},
+            descricao=descricao,
+            fonte_descricao=fonte_descricao,
+            imagem=imagem,
+            latitude=coordenada[0] if coordenada else None,
+            longitude=coordenada[1] if coordenada else None,
+            popularidade=sitelinks,
+        ))
+    return lugares

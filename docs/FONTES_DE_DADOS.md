@@ -16,11 +16,13 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Hospedagem | Faixas do Wikivoyage (estimativa) + links de busca | - | 4 |
 | Câmbio | PTAX (Banco Central) | Frankfurter | 4 |
 | Tradução das descrições | Groq `gpt-oss-120b` (**em uso**, contas extras da GAIA, nunca a principal) | - | 1 |
+| Lugares por tema (otaku, games...) e principais pontos | Sugestão do LLM conferida no Wikidata (**em uso**) | OpenStreetMap / Nominatim (**em uso**) | 1 |
 
 ## Observações por fonte
 
 - **OpenStreetMap / Overpass:** importar e guardar em cache por região. Nunca consultar o Overpass durante o swipe: os servidores públicos têm política de uso e não garantem disponibilidade.
 - **Wikidata:** fonte da chave persistente (`wikidata:Q...`) sempre que o lugar tiver QID. Licença CC0. O serviço SPARQL corta consultas longas (cerca de 60 s) e devolve 429 para consultas seguidas; ver a estratégia de três passos em [ARQUITETURA.md](ARQUITETURA.md#provedor-de-lugares-do-wikidata). A cobertura de gastronomia é fraca (3 lugares no Japão).
+- **OpenStreetMap / Nominatim:** confirma e localiza lugares que o Wikidata não tem (lojas, fliperamas, cafés). Licença ODbL; política de uso pede User-Agent identificável e no máximo 1 consulta por segundo. Não traz foto nem descrição; o card usa a frase do LLM marcada como gerada por IA. Não diz se o lugar continua aberto (o J-World Tokyo, fechado, ainda aparece).
 - **Wikipedia:** resumo de 3 frases (`prop=extracts`), CC BY-SA 4.0, com o link do artigo nos créditos do card. No Japão (2026-11-03): 227 resumos em português, 406 em inglês, 8 em espanhol, francês, italiano ou alemão, 2 pela descrição curta do Wikidata e 1 lugar sem texto em fonte aberta nenhuma.
 - **Wikimedia Commons:** guardar autor e licença de cada imagem em `imagem`/`fonte`. Algumas licenças exigem atribuição e compartilhamento pela mesma licença.
 - **Wikivoyage:** licença CC BY-SA 4.0. A atribuição aparece nos cards desde a Fase 1. As seções de hospedagem por cidade já trazem faixas econômica, média e confortável.

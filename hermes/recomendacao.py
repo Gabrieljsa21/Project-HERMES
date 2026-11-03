@@ -1,10 +1,17 @@
 """Motor de recomendação: perfil de viagem e ordem do deck.
 
 Determinístico, sem LLM. Cada categoria tem um peso (1,0 de partida) que as
-reações ajustam. O deck ordena os cards ainda sem reação por peso da
-categoria × popularidade, penaliza categorias repetidas em sequência e, a
-cada cinco cards, mostra um de exploração: o lugar mais famoso da categoria
-de menor peso, para o perfil não se fechar no que já foi curtido.
+reações ajustam.
+
+O deck tem dois tipos de card:
+- **lugar**: os imperdíveis (pesquisa "principais pontos" ou entre os
+  `IMPERDIVEIS_POR_REGIAO` mais famosos da região), os lugares dos temas de
+  interesse e os de tipo não substituível (bairros). Ordenados por peso da
+  categoria × popularidade, sem repetir categoria em sequência e, a cada
+  cinco, um de exploração (o mais famoso da categoria de menor peso);
+- **tipo**: uma pergunta por tipo substituível ("Quer visitar um aquário?"),
+  intercalada a cada três cards, com uma prévia dos melhores da região. Os
+  demais lugares desse tipo não viram card: entram pelo ranking do tipo.
 """
 
 import math
@@ -15,6 +22,7 @@ from datetime import datetime
 from hermes import banco
 from hermes.catalogo import distancia_km
 from hermes.categorias import CATEGORIAS
+from hermes.tipos import RESPOSTAS_TIPO, TIPOS, substituivel
 from hermes.traducao import hash_texto
 
 PESO_INICIAL = 1.0
@@ -34,6 +42,17 @@ TIPOS_REACAO = tuple(AJUSTES)
 INTERVALO_EXPLORACAO = 5      # 1 card de exploração a cada 5
 PENALIDADE_REPETICAO = 0.8    # por card da mesma categoria já escolhido no lote
 PENALIDADE_SEGUIDA = 0.7      # mesma categoria do card anterior
+
+IMPERDIVEIS_POR_REGIAO = 20   # os mais famosos da região viram card mesmo sendo de tipo substituível
+INTERVALO_TIPO = 3            # 1 pergunta de tipo a cada 3 cards
+OPCOES_NA_PREVIA = 3          # lugares mostrados no card da pergunta
+PESO_FAMA_NO_RANKING = 0.7    # o resto do ranking é proximidade da cidade base
+# Resposta a uma pergunta de tipo mexe no peso da categoria como a reação equivalente.
+REACAO_DA_RESPOSTA = {"sim": "curtir", "talvez": "talvez", "nao": "descartar"}
+# Lugar de um tema de interesse sobe no deck mesmo sem fama na Wikipedia
+# (loja ou fliperama achado só no OpenStreetMap tem popularidade 0).
+BONUS_TEMA_DE_INTERESSE = 1.3
+FAMA_MINIMA_TEMA = 0.8
 
 
 def _agora() -> str:
@@ -159,7 +178,8 @@ def registrar_detalhes(conexao: sqlite3.Connection, viagem_id: int, chave: str) 
 # --- Cards ------------------------------------------------------------------
 
 _CONSULTA_CARDS = """
-SELECT a.chave, a.nome, a.descricao, a.categoria, a.latitude, a.longitude, a.popularidade,
+SELECT a.chave, a.nome, a.descricao, a.categoria, a.tipo, a.latitude, a.longitude, a.popularidade,
+       (SELECT GROUP_CONCAT(tema) FROM atracao_tema WHERE chave = a.chave) AS temas,
        c.nome AS cidade, r.nome AS regiao,
        f.provedor AS fonte_provedor, f.url AS fonte_url, f.licenca AS fonte_licenca,
        fd.provedor AS descricao_provedor, fd.url AS descricao_url, fd.licenca AS descricao_licenca,
@@ -186,8 +206,12 @@ def _card(linha: sqlite3.Row) -> dict:
     traduzida = (dados["traducao_texto"] is not None and dados["descricao"] is not None
                  and dados["traducao_hash"] == hash_texto(dados["descricao"]))
     return {
+        "especie": "lugar",
         "chave": dados["chave"],
         "nome": dados["nome"],
+        "tipo": dados["tipo"],
+        "tipo_nome": TIPOS[dados["tipo"]].nome if dados["tipo"] in TIPOS else None,
+        "temas": sorted(dados["temas"].split(",")) if dados["temas"] else [],
         "descricao": dados["traducao_texto"] if traduzida else dados["descricao"],
         "traducao": {"modelo": dados["traducao_modelo"]} if traduzida else None,
         "categoria": dados["categoria"],
@@ -270,26 +294,169 @@ def _categorias_recentes(conexao: sqlite3.Connection, viagem_id: int, quantidade
     return [linha["categoria"] for linha in linhas]
 
 
+def interesses(conexao: sqlite3.Connection) -> set[str]:
+    with banco.trava:
+        return {linha["tema"] for linha in conexao.execute("SELECT tema FROM interesse_tema")}
+
+
+def individuais(cards: list[dict], temas_de_interesse: set[str]) -> set[str]:
+    """Chaves dos lugares que viram card próprio (o resto entra pela pergunta do tipo)."""
+    famosos = {c["chave"] for c in sorted(cards, key=lambda c: -c["popularidade"])[:IMPERDIVEIS_POR_REGIAO]}
+    return {
+        c["chave"] for c in cards
+        if not substituivel(c["tipo"]) or c["chave"] in famosos
+        or "principais" in c["temas"] or temas_de_interesse.intersection(c["temas"])
+    }
+
+
+def ranking_tipo(cards: list[dict], tipo: str, raio_km: int | None) -> list[dict]:
+    """Lugares do tipo na região, do melhor para o pior: fama e proximidade da cidade base."""
+    do_tipo = [c for c in cards if c["tipo"] == tipo]
+    if not do_tipo:
+        return []
+    maior = max(math.log1p(c["popularidade"]) for c in do_tipo) or 1.0
+
+    def nota(c: dict) -> float:
+        fama = math.log1p(c["popularidade"]) / maior
+        perto = 1 - c["distancia_km"] / raio_km if raio_km and c["distancia_km"] is not None else 1.0
+        return PESO_FAMA_NO_RANKING * fama + (1 - PESO_FAMA_NO_RANKING) * perto
+
+    return [{**c, "escolhido": c["reacao"] == "curtir"} for c in sorted(do_tipo, key=nota, reverse=True)]
+
+
+def respostas_tipo(conexao: sqlite3.Connection, viagem_id: int) -> dict[str, dict]:
+    with banco.trava:
+        return {linha["tipo"]: dict(linha) for linha in conexao.execute(
+            "SELECT tipo, resposta, escolha FROM reacao_tipo WHERE viagem_id = ?", (viagem_id,))}
+
+
+def _card_tipo(tipo: str, ranking: list[dict], perfil: dict[str, float]) -> dict:
+    melhor = ranking[0]
+    return {
+        "especie": "tipo",
+        "chave": f"tipo:{tipo}",
+        "tipo": tipo,
+        "nome": TIPOS[tipo].nome,
+        "pergunta": TIPOS[tipo].pergunta,
+        "categoria": melhor["categoria"],
+        "categoria_nome": CATEGORIAS.get(melhor["categoria"], melhor["categoria"]),
+        "imagem": next((c["imagem"] for c in ranking if c["imagem"]), None),
+        "total": len(ranking),
+        "opcoes": [{campo: c[campo] for campo in ("chave", "nome", "cidade", "distancia_km", "imagem")}
+                   for c in ranking[:OPCOES_NA_PREVIA]],
+        "nota": perfil[melhor["categoria"]] * math.log1p(melhor["popularidade"]),
+    }
+
+
+def responder_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str, resposta: str) -> None:
+    """Grava a resposta. "Sim" sem nenhum lugar do tipo já curtido curte o primeiro do ranking."""
+    if tipo not in TIPOS or not TIPOS[tipo].substituivel:
+        raise KeyError(tipo)
+    if resposta not in RESPOSTAS_TIPO:
+        raise ValueError(f"Resposta desconhecida: {resposta}")
+    regiao = regiao_da_viagem(conexao, viagem_id)
+    ranking = ranking_tipo(listar_cards(conexao, viagem_id), tipo, regiao["raio_km"])
+    if not ranking:
+        raise KeyError(tipo)
+    with banco.trava:
+        anterior = respostas_tipo(conexao, viagem_id).get(tipo)
+        escolha = anterior["escolha"] if anterior else None
+        if resposta == "sim" and not any(c["escolhido"] for c in ranking):
+            escolha = ranking[0]["chave"]
+            conexao.execute(
+                "INSERT INTO reacao (viagem_id, entidade, chave, tipo, criado_em) VALUES (?, 'atracao', ?, 'curtir', ?) "
+                "ON CONFLICT(viagem_id, entidade, chave) DO UPDATE SET tipo = 'curtir'",
+                (viagem_id, escolha, _agora()),
+            )
+        conexao.execute(
+            "INSERT INTO reacao_tipo (viagem_id, tipo, resposta, escolha, criado_em) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(viagem_id, tipo) DO UPDATE SET resposta = excluded.resposta, escolha = excluded.escolha, "
+            "criado_em = excluded.criado_em",
+            (viagem_id, tipo, resposta, escolha, _agora()),
+        )
+        _historico(conexao, viagem_id, f"tipo:{tipo}", resposta)
+        delta = AJUSTES[REACAO_DA_RESPOSTA[resposta]]
+        if anterior:
+            delta -= AJUSTES[REACAO_DA_RESPOSTA[anterior["resposta"]]]
+        _ajustar(conexao, ranking[0]["categoria"], delta)
+        conexao.commit()
+
+
+def desfazer_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str) -> bool:
+    """Apaga a resposta (a pergunta volta ao deck) e a curtida automática, se ainda for dela."""
+    with banco.trava:
+        anterior = respostas_tipo(conexao, viagem_id).get(tipo)
+        if anterior is None:
+            return False
+        if anterior["escolha"]:
+            conexao.execute(
+                "DELETE FROM reacao WHERE viagem_id = ? AND entidade = 'atracao' AND chave = ? AND tipo = 'curtir'",
+                (viagem_id, anterior["escolha"]),
+            )
+        conexao.execute("DELETE FROM reacao_tipo WHERE viagem_id = ? AND tipo = ?", (viagem_id, tipo))
+        _historico(conexao, viagem_id, f"tipo:{tipo}", "desfeita")
+        categoria = conexao.execute(
+            "SELECT categoria FROM atracao WHERE tipo = ? LIMIT 1", (tipo,)).fetchone()["categoria"]
+        _ajustar(conexao, categoria, -AJUSTES[REACAO_DA_RESPOSTA[anterior["resposta"]]])
+        conexao.commit()
+    return True
+
+
 def montar_deck(conexao: sqlite3.Connection, viagem_id: int, quantidade: int = 8,
                 categoria: str | None = None, busca: str | None = None,
                 excluir: frozenset[str] = frozenset()) -> list[dict]:
-    """Próximos cards do deck, já na ordem de exibição."""
-    candidatos = [c for c in listar_cards(conexao, viagem_id, categoria, busca, reacao="sem")
-                  if c["chave"] not in excluir]
+    """Próximos cards do deck, já na ordem de exibição: lugares e perguntas de tipo intercaladas."""
+    todos = listar_cards(conexao, viagem_id)
+    cards_proprios = individuais(todos, interesses(conexao))
+    candidatos = [c for c in todos if c["chave"] in cards_proprios and c["reacao"] is None
+                  and c["chave"] not in excluir and _combina(c, categoria, busca)]
+    perfil = pesos(conexao)
+
+    # Perguntas de tipo: só sem busca por texto (a busca procura lugares).
+    perguntas: list[dict] = []
+    if not busca:
+        raio = regiao_da_viagem(conexao, viagem_id)["raio_km"]
+        respondidos = respostas_tipo(conexao, viagem_id)
+        # Só tipos com algum lugar que não virou card próprio: se o único templo
+        # da região já é imperdível, perguntar "quer visitar um templo?" sobra.
+        for tipo in sorted({c["tipo"] for c in todos if substituivel(c["tipo"]) and c["chave"] not in cards_proprios}):
+            if tipo in respondidos or f"tipo:{tipo}" in excluir:
+                continue
+            ranking = ranking_tipo(todos, tipo, raio)
+            if ranking and (not categoria or ranking[0]["categoria"] == categoria):
+                perguntas.append(_card_tipo(tipo, ranking, perfil))
+        perguntas.sort(key=lambda p: p["nota"], reverse=True)
+
+    lugares = _ordenar_lugares(conexao, viagem_id, candidatos, perfil, quantidade, bool(categoria or busca),
+                               interesses(conexao))
+    deck: list[dict] = []
+    while (lugares or perguntas) and len(deck) < quantidade:
+        if perguntas and (len(deck) % INTERVALO_TIPO == INTERVALO_TIPO - 1 or not lugares):
+            deck.append(perguntas.pop(0))
+        else:
+            deck.append(lugares.pop(0))
+    return deck
+
+
+def _ordenar_lugares(conexao: sqlite3.Connection, viagem_id: int, candidatos: list[dict],
+                     perfil: dict[str, float], quantidade: int, filtrado: bool,
+                     temas_de_interesse: set[str]) -> list[dict]:
+    """Os próximos `quantidade` lugares: nota, variedade de categoria e exploração."""
     if not candidatos:
         return []
-    perfil = pesos(conexao)
     maior = max(math.log1p(c["popularidade"]) for c in candidatos) or 1.0
 
     def nota_base(card: dict) -> float:
-        nota = perfil[card["categoria"]] * (0.35 + 0.65 * math.log1p(card["popularidade"]) / maior)
+        fama = 0.35 + 0.65 * math.log1p(card["popularidade"]) / maior
+        if temas_de_interesse.intersection(card["temas"]):
+            fama = max(fama, FAMA_MINIMA_TEMA) * BONUS_TEMA_DE_INTERESSE
+        nota = perfil[card["categoria"]] * fama
         if card["imagem"] is None:
             nota *= 0.85
         if card["descricao"] is None:
             nota *= 0.9
         return nota
 
-    filtrado = bool(categoria or busca)
     recentes = _categorias_recentes(conexao, viagem_id)
     contagem = {c: recentes.count(c) for c in CATEGORIAS}
     anterior = recentes[0] if recentes else None

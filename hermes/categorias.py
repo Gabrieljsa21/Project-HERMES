@@ -12,4 +12,5 @@ CATEGORIAS = {
     "gastronomia": "Gastronomia e mercados",
     "compras": "Compras",
     "arquitetura": "Torres, pontes e arquitetura",
+    "cultura_pop": "Anime, games e cultura pop",
 }

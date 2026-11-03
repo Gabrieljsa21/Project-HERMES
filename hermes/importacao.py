@@ -1,14 +1,19 @@
-"""Importação do catálogo em segundo plano, uma por país de cada vez.
+"""Tarefas em segundo plano: importação do catálogo e pesquisa por tema.
 
-A consulta completa ao Wikidata leva alguns minutos; a API devolve na hora e
-o frontend acompanha o andamento por `estado(pais)`.
+Cada uma leva de segundos a alguns minutos; a API devolve na hora e o
+frontend acompanha o andamento por `estado(chave)`. Só uma tarefa por chave
+roda de cada vez ("JP" para a importação, "JP/temas" para a pesquisa).
 """
 
 import sqlite3
 import threading
+from collections.abc import Callable
 from datetime import datetime
 
 from hermes.catalogo import importar_pais
+from hermes.temas import pesquisar_pendentes
+
+Trabalho = Callable[[Callable[[str], None]], dict]
 
 
 class Importacoes:
@@ -18,30 +23,41 @@ class Importacoes:
         self._estados: dict[str, dict] = {}
         self._trava = threading.Lock()
 
-    def estado(self, pais: str) -> dict:
+    def estado(self, chave: str) -> dict:
         with self._trava:
-            return dict(self._estados.get(pais, {"situacao": "parada"}))
+            return dict(self._estados.get(chave, {"situacao": "parada"}))
 
-    def _atualizar(self, pais: str, **campos) -> None:
+    def _atualizar(self, chave: str, **campos) -> None:
         with self._trava:
-            self._estados.setdefault(pais, {}).update(campos)
+            self._estados.setdefault(chave, {}).update(campos)
 
-    def iniciar(self, pais: str) -> bool:
-        """Começa a importação; devolve False se já houver uma rodando para o país."""
+    def _iniciar(self, chave: str, trabalho: Trabalho, mensagem_final: str) -> bool:
+        """Começa a tarefa; devolve False se já houver uma rodando com a mesma chave."""
         with self._trava:
-            if self._estados.get(pais, {}).get("situacao") == "importando":
+            if self._estados.get(chave, {}).get("situacao") == "importando":
                 return False
-            self._estados[pais] = {"situacao": "importando", "mensagem": "Começando",
-                                   "inicio": datetime.now().isoformat(timespec="seconds")}
-        threading.Thread(target=self._rodar, args=(pais,), daemon=True, name=f"importacao-{pais}").start()
+            self._estados[chave] = {"situacao": "importando", "mensagem": "Começando",
+                                    "inicio": datetime.now().isoformat(timespec="seconds")}
+        threading.Thread(target=self._rodar, args=(chave, trabalho, mensagem_final),
+                         daemon=True, name=f"tarefa-{chave}").start()
         return True
 
-    def _rodar(self, pais: str) -> None:
+    def _rodar(self, chave: str, trabalho: Trabalho, mensagem_final: str) -> None:
         try:
-            resultado = importar_pais(self.conexao, pais, self.paises[pais],
-                                      lambda mensagem: self._atualizar(pais, mensagem=mensagem))
-            self._atualizar(pais, situacao="concluida", mensagem="Catálogo atualizado", resultado=resultado,
+            resultado = trabalho(lambda mensagem: self._atualizar(chave, mensagem=mensagem))
+            self._atualizar(chave, situacao="concluida", mensagem=mensagem_final, resultado=resultado,
                             fim=datetime.now().isoformat(timespec="seconds"))
         except Exception as erro:  # noqa: BLE001  (o erro vai para a tela, não derruba o servidor)
-            self._atualizar(pais, situacao="erro", mensagem=f"{type(erro).__name__}: {erro}",
+            self._atualizar(chave, situacao="erro", mensagem=f"{type(erro).__name__}: {erro}",
                             fim=datetime.now().isoformat(timespec="seconds"))
+
+    def iniciar(self, pais: str) -> bool:
+        """Importação do catálogo do país."""
+        return self._iniciar(pais, lambda progresso: importar_pais(self.conexao, pais, self.paises[pais], progresso),
+                             "Catálogo atualizado")
+
+    def pesquisar_temas(self, pais: str) -> bool:
+        """Pesquisa dos principais pontos e dos temas de interesse que faltam no país."""
+        return self._iniciar(f"{pais}/temas",
+                             lambda progresso: pesquisar_pendentes(self.conexao, pais, self.paises[pais], progresso),
+                             "Pesquisa concluída")

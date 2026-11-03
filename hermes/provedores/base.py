@@ -54,6 +54,7 @@ class LugarImportado:
     categoria: str       # uma das chaves de hermes.categorias.CATEGORIAS
     fonte: Fonte
     conteudo_bruto: dict
+    tipo: str | None = None   # uma das chaves de hermes.tipos.TIPOS
     descricao: str | None = None
     fonte_descricao: Fonte | None = None
     imagem: ImagemImportada | None = None

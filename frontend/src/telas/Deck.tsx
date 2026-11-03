@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, ROTULOS_REACAO, type Card, type Categoria, type Regiao, type TipoReacao, type Viagem } from '../api'
+import {
+  api, RESPOSTA_DA_REACAO, ROTULOS_REACAO, ROTULOS_TIPO,
+  type Card, type Categoria, type Importacao, type Regiao, type TipoReacao, type Viagem,
+} from '../api'
 import Cartao from '../componentes/Cartao'
 import CamposRegiao from '../componentes/CamposRegiao'
 
@@ -17,9 +20,10 @@ type Props = {
   categorias: Categoria[]
   aoVoltar: () => void
   aoAbrirSelecao: () => void
+  aoEditarInteresses: () => void
 }
 
-export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: Props) {
+export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoEditarInteresses }: Props) {
   const [fila, setFila] = useState<Card[]>([])
   const [esgotado, setEsgotado] = useState(false)
   const [carregando, setCarregando] = useState(false)
@@ -32,6 +36,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
   const [erro, setErro] = useState<string | null>(null)
   const [dados, setDados] = useState<Viagem>(viagem)
   const [rascunho, setRascunho] = useState<Regiao | null>(null)
+  const [pesquisa, setPesquisa] = useState<Importacao | null>(null)
   const geracao = useRef(0)
 
   useEffect(() => {
@@ -42,6 +47,10 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
       })
       .catch((e: Error) => setErro(e.message))
   }, [viagem.id])
+
+  function atualizarContagem() {
+    api.viagem(viagem.id).then((v) => setContagem(v.reacoes)).catch(() => undefined)
+  }
 
   async function salvarRegiao() {
     if (!rascunho) return
@@ -104,28 +113,72 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
   const reagir = useCallback((tipo: TipoReacao) => {
     const card = fila[0]
     if (!card || saindo) return
+    const resposta = card.especie === 'tipo' ? RESPOSTA_DA_REACAO[tipo] : null
+    if (card.especie === 'tipo' && !resposta) return
     setSaindo(tipo)
     setTimeout(() => {
       setSaindo(null)
       setFila((anterior) => anterior.filter((c) => c.chave !== card.chave))
       setHistorico((anterior) => [...anterior.slice(-19), { card, tipo }])
-      setContagem((anterior) => ({ ...anterior, [tipo]: anterior[tipo] + 1 }))
+      if (!resposta) setContagem((anterior) => ({ ...anterior, [tipo]: anterior[tipo] + 1 }))
     }, DURACAO_SAIDA)
-    api.reagir(viagem.id, card.chave, tipo).catch((e: Error) => setErro(e.message))
+    const pedido = resposta && card.tipo
+      ? api.responderTipo(viagem.id, card.tipo, resposta).then(atualizarContagem)
+      : api.reagir(viagem.id, card.chave, tipo)
+    pedido.catch((e: Error) => setErro(e.message))
+    // atualizarContagem não muda entre renders além de viagem.id
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fila, saindo, viagem.id])
 
   const desfazer = useCallback(async () => {
     const ultimo = historico[historico.length - 1]
     if (!ultimo) return
     try {
-      await api.desfazer(viagem.id, ultimo.card.chave)
+      if (ultimo.card.especie === 'tipo' && ultimo.card.tipo) {
+        await api.desfazerTipo(viagem.id, ultimo.card.tipo)
+        atualizarContagem()
+      } else {
+        await api.desfazer(viagem.id, ultimo.card.chave)
+        setContagem((anterior) => ({ ...anterior, [ultimo.tipo]: Math.max(0, anterior[ultimo.tipo] - 1) }))
+      }
       setHistorico((anterior) => anterior.slice(0, -1))
-      setContagem((anterior) => ({ ...anterior, [ultimo.tipo]: Math.max(0, anterior[ultimo.tipo] - 1) }))
       setFila((anterior) => [ultimo.card, ...anterior.filter((c) => c.chave !== ultimo.card.chave)])
     } catch (e) {
       setErro((e as Error).message)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historico, viagem.id])
+
+  // Pesquisa por tema (principais pontos e interesses) em segundo plano: começa
+  // ao abrir o deck se faltar algo e, ao terminar, recarrega os cards.
+  useEffect(() => {
+    let ativo = true
+    let intervalo: ReturnType<typeof setInterval> | undefined
+    api.pesquisarTemas(viagem.pais)
+      .then((estado) => {
+        if (!ativo || estado.situacao !== 'importando') return
+        setPesquisa(estado)
+        intervalo = setInterval(async () => {
+          const atual = (await api.estadoTemas(viagem.pais)).tarefa
+          if (!ativo) return
+          setPesquisa(atual)
+          if (atual.situacao !== 'importando') {
+            clearInterval(intervalo)
+            setFila([])
+            setEsgotado(false)
+            carregar([], true)
+            setTimeout(() => ativo && setPesquisa(null), 6000)
+          }
+        }, 3000)
+      })
+      .catch(() => undefined)
+    return () => {
+      ativo = false
+      if (intervalo) clearInterval(intervalo)
+    }
+    // Só ao abrir o deck da viagem; `carregar` muda com os filtros.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viagem.id, viagem.pais])
 
   useEffect(() => {
     function tecla(evento: KeyboardEvent) {
@@ -153,11 +206,14 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
         <div className="titulo-viagem">
           <strong>{viagem.nome}</strong>
           <span className="estado">{contagem.curtir} curtidas · {contagem.talvez} talvez</span>
-          <button className="link" onClick={() => setRascunho(rascunho ? null : {
-            dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km,
-          })}>
-            {descricaoRegiao}
-          </button>
+          <span className="links-viagem">
+            <button className="link" onClick={() => setRascunho(rascunho ? null : {
+              dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km,
+            })}>
+              {descricaoRegiao}
+            </button>
+            <button className="link" onClick={aoEditarInteresses}>Interesses</button>
+          </span>
         </div>
         <button onClick={aoAbrirSelecao}>Pronto</button>
       </header>
@@ -169,6 +225,14 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
             <button className="secundario" onClick={() => setRascunho(null)}>Cancelar</button>
             <button onClick={salvarRegiao}>Salvar</button>
           </div>
+        </div>
+      )}
+
+      {pesquisa && (
+        <div className="aviso-pesquisa">
+          {pesquisa.situacao === 'importando' ? `${pesquisa.mensagem ?? 'Pesquisando'}...`
+            : pesquisa.situacao === 'erro' ? `Pesquisa por tema falhou: ${pesquisa.mensagem}`
+              : 'Pesquisa por tema concluída; cards atualizados.'}
         </div>
       )}
 
@@ -215,11 +279,19 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
       </div>
 
       <div className="botoes-reacao">
-        {ORDEM_BOTOES.map((tipo) => (
-          <button key={tipo} className={`reacao reacao-${tipo}`} onClick={() => reagir(tipo)} disabled={!atual}>
-            {ROTULOS_REACAO[tipo]}
-          </button>
-        ))}
+        {ORDEM_BOTOES.map((tipo) => {
+          const ehTipo = atual?.especie === 'tipo'
+          return (
+            <button
+              key={tipo}
+              className={`reacao reacao-${tipo}`}
+              onClick={() => reagir(tipo)}
+              disabled={!atual || (ehTipo && !ROTULOS_TIPO[tipo])}
+            >
+              {ehTipo ? (ROTULOS_TIPO[tipo] ?? ROTULOS_REACAO[tipo]) : ROTULOS_REACAO[tipo]}
+            </button>
+          )
+        })}
       </div>
       <div className="dica">
         <button className="link" onClick={desfazer} disabled={!historico.length} title="Desfazer (Z)">Desfazer</button>

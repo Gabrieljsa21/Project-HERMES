@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ROTULOS_REACAO, type Card, type TipoReacao, type Viagem } from '../api'
+import ListaTipos from '../componentes/ListaTipos'
 
 const ABAS: { tipo: TipoReacao; nome: string }[] = [
   { tipo: 'curtir', nome: 'Curtidas' },
@@ -14,11 +15,17 @@ type Props = {
 }
 
 export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
-  const [aba, setAba] = useState<TipoReacao>('curtir')
+  const [aba, setAba] = useState<TipoReacao | 'tipos'>('curtir')
+  const [base, setBase] = useState<string | null>(null)
   const [cards, setCards] = useState<Card[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
+    api.viagem(viagem.id).then((v) => setBase(v.cidade_base_nome ?? null)).catch(() => undefined)
+  }, [viagem.id])
+
+  useEffect(() => {
+    if (aba === 'tipos') return
     setCards(null)
     api.cards(viagem.id, aba).then(setCards).catch((e: Error) => setErro(e.message))
   }, [viagem.id, aba])
@@ -54,11 +61,14 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
             {a.nome}
           </button>
         ))}
+        <button className={aba === 'tipos' ? 'aba ativa' : 'aba'} onClick={() => setAba('tipos')}>Tipos</button>
       </nav>
 
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
 
-      {cards === null ? (
+      {aba === 'tipos' ? (
+        <ListaTipos viagem={viagem} base={base} />
+      ) : cards === null ? (
         <p className="estado">Carregando...</p>
       ) : cards.length === 0 ? (
         <p className="estado">Nada aqui ainda.</p>
@@ -68,7 +78,7 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
             <li key={card.chave} className="item-selecao">
               {card.imagem ? <img src={card.imagem.url} alt="" /> : <div className="miniatura-vazia" />}
               <div className="info">
-                <span className="categoria">{card.categoria_nome}</span>
+                <span className="categoria">{card.tipo_nome ?? card.categoria_nome}</span>
                 <strong>{card.nome}</strong>
                 <span className="estado">{[card.cidade, card.regiao].filter(Boolean).join(' · ')}</span>
                 <div className="trocas">

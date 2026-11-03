@@ -37,17 +37,17 @@ hermes/api (FastAPI, porta 8790)
 
 Os módulos de fases futuras só são criados quando a fase começa.
 
-O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HOST=0.0.0.0`) e dentro da GAIA (0.20.0+), num `QWebEngineView` aberto pelo botão "✈️ Viagens" (`ui/qt_modais/viagens.py`). A GAIA sobe o HERMES com `pythonw -m hermes.main` quando a janela abre; sem console, `hermes/main.py` manda a saída para `logs/hermes.log`. Se a GAIA precisar conversar com a página, a ponte é o `QWebChannel`, sem criar uma segunda interface.
+O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HOST=0.0.0.0`) e dentro da GAIA (0.20.0+), num `QWebEngineView` aberto pelo botão "✈️ Viagens" (`ui/qt_modais/viagens.py`). A GAIA sobe o HERMES com `pythonw -m hermes.main` quando a janela abre; `hermes/main.py` manda toda a saída para `logs/hermes.log`, além do console quando há um (aberto pela GAIA, o processo tem um console escondido). Se a GAIA precisar conversar com a página, a ponte é o `QWebChannel`, sem criar uma segunda interface.
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 4). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 6). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
 1. **Importação bruta** (`importacao_bruta`): o JSON devolvido por cada provedor, por `(provedor, chave_externa)`.
 2. **Catálogo tratado** (`pais`, `regiao`, `cidade`, `atracao`, `evento`, `imagem`, `traducao`): derivado da camada bruta, pode ser reconstruído.
-3. **Dados do usuário** (`viagem`, `reacao`, `reacao_historico`, `perfil_viagem`): nunca apagados por reimportação.
+3. **Dados do usuário** (`viagem`, `reacao`, `reacao_historico`, `perfil_viagem`, `interesse_tema`, `reacao_tipo`): nunca apagados por reimportação. `atracao_tema` e `pesquisa_tema` guardam o resultado da pesquisa por tema.
 
 ### Chave persistente
 
@@ -84,6 +84,12 @@ A interface mostra quatro estados derivados deles: confirmado, recorrente (sem c
 ## Motor de recomendação (`hermes/recomendacao.py`)
 
 Determinístico, sem LLM.
+
+- **Tipos** (`hermes/tipos.py`): cada atração tem um tipo derivado da classe do Wikidata (`CLASSES` em `provedores/lugares/wikidata.py`). Tipos substituíveis (aquário, templo, castelo, onsen, torre...) viram pergunta; bairro e cultura pop, não.
+- **Card próprio** (`individuais`): tipo não substituível, entre os `IMPERDIVEIS_POR_REGIAO` (20) mais famosos da região, tema "principais" ou tema de interesse. O resto entra só pelo ranking do tipo.
+- **Pergunta por tipo**: só para tipos com algum lugar que não virou card próprio; uma a cada `INTERVALO_TIPO` (3) cards, ordenadas por peso da categoria × fama do melhor; prévia com as 3 melhores. Respostas em `reacao_tipo`; "sim" sem nenhum lugar do tipo já curtido curte o primeiro do ranking e guarda a `escolha`, que "desfazer" apaga. A resposta mexe no peso da categoria como a reação equivalente (sim = curtir, talvez = talvez, não = descartar).
+- **Ranking do tipo**: 70% fama (log dos sitelinks, normalizado no tipo) + 30% proximidade da cidade base (1 − distância/raio). Na Fase 3 a proximidade passa a ser da rota do dia.
+- **Temas de interesse no deck**: fama mínima de 0,8 e bônus de ×1,3, porque lugar achado só no OpenStreetMap tem popularidade 0.
 
 - **Peso por categoria**, 1,0 de partida; a pergunta inicial põe 1,6 nas escolhidas. Ajustes por reação: curtir +0,25, talvez +0,10, já conheço +0,10, descartar -0,15, abrir detalhes +0,05 (uma vez por card e viagem). Limites 0,2 a 3,0. Trocar de reação aplica a diferença; desfazer aplica o inverso.
 - **Nota do card:** peso da categoria × (0,35 + 0,65 × popularidade normalizada em log), com desconto para card sem foto (×0,85) ou sem resumo (×0,9). Popularidade = número de artigos da Wikipedia sobre o lugar (sitelinks).
@@ -127,6 +133,17 @@ Groq, API compatível com OpenAI, resposta em JSON. Hoje o único uso é traduzi
 - **Tradução:** lotes de 8 com `gpt-oss-120b` (`HERMES_MODELO_TRADUCAO`). Resposta com quantidade errada descarta o lote; texto vazio ou com tamanho fora de 50% a 200% do original é descartado. O original fica em `atracao.descricao`; a tradução fica em `traducao` com `hash_original` (SHA-256 do texto de origem) e o modelo. O card só usa a tradução se o hash bater com o texto atual.
 - **Quando roda:** no fim de cada importação e avulso com `uv run python -m hermes.traducao JP`. Só entram descrições cuja fonte não é em português (`proveniencia_campo` com provedor que não termina em `-pt`).
 
+## Pesquisa por tema (`hermes/temas.py`)
+
+Interesses de nicho (otaku, anime e mangá, games, cosplay) e os "principais pontos turísticos" não saem das classes do Wikidata. Por tema e país:
+
+1. O LLM (`gpt-oss-120b`, contas extras do Groq) sugere até 20 a 60 lugares, com nome em inglês, nome local, cidade e uma frase do que é. Os comentários entre parênteses que ele às vezes põe no nome são retirados (`limpar_nome`).
+2. Cada nome é buscado no Wikidata (`wbsearchentities`, inglês e língua local); vale o resultado que está no país, tem coordenada, não é uma das cidades importadas, tem pelo menos 3 artigos e é o mais citado (a busca às vezes devolve antes um item duplicado e vazio).
+3. O que não estiver no Wikidata é buscado no Nominatim (OpenStreetMap), filtrado pelo país, no máximo 1 consulta por segundo. Achado, entra com chave `osm:<tipo>/<id>`, sem foto e com a frase do LLM marcada como fonte `llm-pt` (confiança baixa, sem tradução).
+4. Os lugares do Wikidata passam pela mesma montagem da importação (`detalhar`: resumo, foto, autoria) e todos são gravados por `catalogo.gravar_lugares` e ligados ao tema em `atracao_tema`. A tradução roda no fim.
+
+`pesquisa_tema` marca o que já foi pesquisado por país; `pesquisar_pendentes` faz só o que falta. Roda como tarefa em segundo plano (`Importacoes.pesquisar_temas`, chave `<país>/temas`), disparada ao abrir o deck e ao salvar interesses. Para quando todas as contas batem o limite diário do Groq.
+
 ## Fluxo de extração de eventos (Fase 2)
 
 O LLM é extrator, nunca fonte de verdade:
@@ -155,8 +172,13 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `GET /api/provedores` | Provedores registrados e habilitados por país |
 | `POST /api/paises/{codigo}/importar` | Começa a importação em segundo plano |
 | `GET /api/paises/{codigo}/importacao` | Andamento: `parada`, `importando`, `concluida` ou `erro` |
-| `GET /api/perfil` | Pesos por categoria e se a pergunta inicial já foi respondida |
-| `PUT /api/perfil/interesses` | Resposta da pergunta inicial |
+| `GET /api/perfil` | Pesos por categoria, temas de interesse e se a pergunta inicial já foi respondida |
+| `PUT /api/perfil/interesses` | Categorias (opcional: sem elas, os pesos não mudam) e temas |
+| `GET /api/temas` | Temas de interesse disponíveis |
+| `GET /api/paises/{codigo}/temas` | Andamento da pesquisa por tema e quantos lugares cada tema achou |
+| `POST /api/paises/{codigo}/temas/pesquisar` | Pesquisa os temas que faltam, em segundo plano |
+| `GET /api/viagens/{id}/tipos` | Tipos da região com resposta e ranking |
+| `POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}` | Responde ou apaga a resposta de uma pergunta por tipo |
 | `GET /api/paises/{codigo}/cidades` | Cidades do país, das mais populosas para as menos |
 | `POST /api/viagens`, `GET /api/viagens` | Cria (com `dias`, `cidade_base`, `raio_km` opcionais) e lista viagens |
 | `GET /api/viagens/{id}` | Viagem com contagem por reação, nome da cidade base e lugares na região |

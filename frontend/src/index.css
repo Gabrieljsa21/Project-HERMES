@@ -565,3 +565,88 @@ button.aba.ativa {
 .titulo-viagem button.link {
   font-size: 0.8rem;
 }
+
+/* Pergunta por tipo */
+
+.opcoes-tipo {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.opcoes-tipo li strong {
+  display: block;
+}
+
+.tela-interesses h3 {
+  margin: 20px 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.aviso-pesquisa {
+  margin-bottom: 10px;
+  color: var(--texto-fraco);
+  font-size: 0.85rem;
+}
+
+.links-viagem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+/* Aba Tipos */
+
+.lista-tipos {
+  display: grid;
+  gap: 12px;
+}
+
+.bloco-tipo {
+  padding: 10px 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.bloco-tipo.recusado {
+  opacity: 0.6;
+}
+
+.bloco-tipo header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.bloco-tipo header .trocas {
+  margin: 0 0 0 auto;
+}
+
+.ranking-tipo {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 22px;
+}
+
+.ranking-tipo li {
+  padding: 4px 0;
+}
+
+.ranking-tipo li > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.ranking-tipo li > button {
+  margin-top: 4px;
+}
+
+.ranking-tipo li.escolhido strong {
+  color: var(--ouro);
+}

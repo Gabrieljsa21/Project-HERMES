@@ -13,11 +13,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import __version__, banco, recomendacao
+from hermes import __version__, banco, recomendacao, temas
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
+from hermes.tipos import TEMAS, TIPOS
 
 
 class Regiao(BaseModel):
@@ -33,7 +34,13 @@ class NovaViagem(Regiao):
 
 
 class Interesses(BaseModel):
-    categorias: list[str]
+    categorias: list[str] | None = None   # None: não mexe nos pesos já aprendidos
+    temas: list[str] = []
+
+
+class RespostaTipo(BaseModel):
+    tipo: str
+    resposta: str
 
 
 class NovaReacao(BaseModel):
@@ -127,14 +134,45 @@ def criar_app(
 
     @app.get("/api/perfil")
     def perfil():
-        return {"definido": recomendacao.perfil_definido(conexao), "pesos": recomendacao.pesos(conexao)}
+        return {"definido": recomendacao.perfil_definido(conexao), "pesos": recomendacao.pesos(conexao),
+                "temas": temas.interesses(conexao)}
 
     @app.put("/api/perfil/interesses")
     def definir_interesses(corpo: Interesses):
         try:
-            return {"definido": True, "pesos": recomendacao.definir_interesses(conexao, corpo.categorias)}
+            temas.definir_interesses(conexao, corpo.temas)
+            if corpo.categorias is not None:
+                recomendacao.definir_interesses(conexao, corpo.categorias)
+            return {"definido": recomendacao.perfil_definido(conexao), "pesos": recomendacao.pesos(conexao),
+                    "temas": corpo.temas}
         except ValueError as erro:
             raise HTTPException(422, str(erro)) from erro
+
+    @app.get("/api/temas")
+    def listar_temas():
+        return [{"codigo": codigo, "nome": nome} for codigo, nome in TEMAS.items()]
+
+    @app.get("/api/paises/{codigo}/temas")
+    def estado_temas(codigo: str):
+        """Andamento da pesquisa por tema no país e o que cada tema já encontrou."""
+        exigir_pais(codigo)
+        with banco.trava:
+            feitos = {l["tema"]: dict(l) for l in conexao.execute(
+                "SELECT tema, pesquisado_em, encontrados FROM pesquisa_tema WHERE pais = ?", (codigo,))}
+        escolhidos = set(temas.interesses(conexao))
+        lista = [{"codigo": temas.TEMA_PRINCIPAIS, "nome": "Principais pontos turísticos", "escolhido": True}]
+        lista += [{"codigo": c, "nome": n, "escolhido": c in escolhidos} for c, n in TEMAS.items()]
+        return {"tarefa": importacoes.estado(f"{codigo}/temas"),
+                "pendentes": temas.pendentes(conexao, codigo),
+                "temas": [{**t, **feitos.get(t["codigo"], {})} for t in lista]}
+
+    @app.post("/api/paises/{codigo}/temas/pesquisar")
+    def pesquisar_temas(codigo: str):
+        """Pesquisa os principais pontos e os temas de interesse que ainda faltam no país."""
+        exigir_pais(codigo)
+        if temas.pendentes(conexao, codigo):
+            importacoes.pesquisar_temas(codigo)
+        return importacoes.estado(f"{codigo}/temas")
 
     # --- Viagens -------------------------------------------------------------
 
@@ -215,6 +253,41 @@ def criar_app(
         exigir_viagem(viagem_id)
         if not recomendacao.desfazer(conexao, viagem_id, chave):
             raise HTTPException(404, "Sem reação para desfazer")
+        return {"ok": True}
+
+    @app.get("/api/viagens/{viagem_id}/tipos")
+    def listar_tipos(viagem_id: int):
+        """Tipos substituíveis da região com a resposta (ou None) e o ranking dos lugares."""
+        exigir_viagem(viagem_id)
+        cards = recomendacao.listar_cards(conexao, viagem_id)
+        raio = recomendacao.regiao_da_viagem(conexao, viagem_id)["raio_km"]
+        respostas = recomendacao.respostas_tipo(conexao, viagem_id)
+        resultado = []
+        for tipo, dados in TIPOS.items():
+            if not dados.substituivel:
+                continue
+            ranking = recomendacao.ranking_tipo(cards, tipo, raio)
+            if ranking:
+                resultado.append({"tipo": tipo, "nome": dados.nome, "pergunta": dados.pergunta,
+                                  "resposta": respostas.get(tipo, {}).get("resposta"), "ranking": ranking[:8]})
+        return resultado
+
+    @app.post("/api/viagens/{viagem_id}/tipos")
+    def responder_tipo(viagem_id: int, corpo: RespostaTipo):
+        exigir_viagem(viagem_id)
+        try:
+            recomendacao.responder_tipo(conexao, viagem_id, corpo.tipo, corpo.resposta)
+        except ValueError as erro:
+            raise HTTPException(422, str(erro)) from erro
+        except KeyError as erro:
+            raise HTTPException(404, f"Tipo sem lugares na região: {corpo.tipo}") from erro
+        return {"ok": True}
+
+    @app.delete("/api/viagens/{viagem_id}/tipos/{tipo}")
+    def desfazer_tipo(viagem_id: int, tipo: str):
+        exigir_viagem(viagem_id)
+        if not recomendacao.desfazer_tipo(conexao, viagem_id, tipo):
+            raise HTTPException(404, "Sem resposta para desfazer")
         return {"ok": True}
 
     @app.post("/api/viagens/{viagem_id}/detalhes/{chave}")

@@ -57,7 +57,7 @@ def test_cidade_mais_proxima():
 
 
 def test_importacao_grava_bruto_catalogo_cidades_e_fonte(catalogo):
-    assert catalogo.execute("SELECT COUNT(*) FROM importacao_bruta").fetchone()[0] == 6
+    assert catalogo.execute("SELECT COUNT(*) FROM importacao_bruta").fetchone()[0] == 8
     assert catalogo.execute("SELECT COUNT(*) FROM cidade").fetchone()[0] == 3
     assert catalogo.execute("SELECT COUNT(*) FROM regiao").fetchone()[0] == 3
     linha = catalogo.execute(
@@ -77,7 +77,7 @@ def test_reimportacao_preserva_reacoes_e_nao_acumula_fontes(catalogo):
 
     importar_pais(catalogo, "JP", PAISES["JP"])
 
-    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == 6
+    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == 8
     assert catalogo.execute("SELECT tipo FROM reacao WHERE chave = 'exemplo:2'").fetchone()["tipo"] == "curtir"
     assert catalogo.execute("SELECT COUNT(*) FROM fonte").fetchone()[0] == fontes_antes
 
@@ -101,7 +101,7 @@ def test_api_fluxo_completo(tmp_path):
             break
         time.sleep(0.05)
     assert estado["situacao"] == "concluida", estado
-    assert cliente.get("/api/paises").json()[0]["atracoes"] == 6
+    assert cliente.get("/api/paises").json()[0]["atracoes"] == 8
 
     assert cliente.get("/api/perfil").json()["definido"] is False
     assert cliente.put("/api/perfil/interesses", json={"categorias": ["cultura"]}).json()["pesos"]["cultura"] > 1
@@ -134,8 +134,8 @@ def test_classificacao_wikidata_respeita_ordem_e_exclusoes():
         "Q11691": {"Q11691"},                   # bolsa de valores
         "Q37654": {"Q37654", "Q11691"},         # mercado (inclui bolsa)
     }
-    assert classificar({"Q160742", "Q33506"}, subclasses) == ("Q44539", "cultura")
-    assert classificar({"Q123705"}, subclasses) == ("Q123705", "bairros")
+    assert classificar({"Q160742", "Q33506"}, subclasses) == ("Q44539", "cultura", "templo")
+    assert classificar({"Q123705"}, subclasses) == ("Q123705", "bairros", "bairro")
     assert classificar({"Q494721", "Q123705"}, subclasses) is None
     assert classificar({"Q11691"}, subclasses) is None
     assert classificar({"Q999"}, subclasses) is None
@@ -165,10 +165,24 @@ def test_api_regiao_da_viagem(tmp_path):
 
     viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Semana", "dias": 7,
                                                   "cidade_base": "exemplo:cidade-1", "raio_km": 30}).json()
-    assert (viagem["dias"], viagem["cidade_base_nome"], viagem["atracoes"]) == (7, "Tóquio", 2)
+    assert (viagem["dias"], viagem["cidade_base_nome"], viagem["atracoes"]) == (7, "Tóquio", 3)
 
     ajustada = cliente.patch(f"/api/viagens/{viagem['id']}", json={"dias": 7, "cidade_base": None}).json()
-    assert (ajustada["cidade_base"], ajustada["raio_km"], ajustada["atracoes"]) == (None, None, 6)
+    assert (ajustada["cidade_base"], ajustada["raio_km"], ajustada["atracoes"]) == (None, None, 8)
 
     assert cliente.patch(f"/api/viagens/{viagem['id']}", json={"cidade_base": "nao:existe", "raio_km": 30}).status_code == 422
     assert cliente.patch(f"/api/viagens/{viagem['id']}", json={"dias": 0}).status_code == 422
+
+
+def test_migracao_da_versao_5_sem_coluna_escolha(tmp_path):
+    caminho = tmp_path / "v5.db"
+    antigo = sqlite3.connect(caminho)
+    antigo.executescript(
+        "CREATE TABLE versao_esquema (versao INTEGER NOT NULL); INSERT INTO versao_esquema VALUES (5);"
+        "CREATE TABLE reacao_tipo (viagem_id INTEGER NOT NULL, tipo TEXT NOT NULL, resposta TEXT NOT NULL,"
+        " criado_em TEXT NOT NULL, PRIMARY KEY (viagem_id, tipo));"
+    )
+    antigo.commit()
+    antigo.close()
+    conexao = banco.conectar(caminho)
+    assert "escolha" in {linha["name"] for linha in conexao.execute("PRAGMA table_info(reacao_tipo)")}

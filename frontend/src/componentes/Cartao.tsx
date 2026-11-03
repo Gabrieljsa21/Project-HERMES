@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { ROTULOS_REACAO, type Card, type TipoReacao } from '../api'
+import { ROTULOS_REACAO, ROTULOS_TIPO, type Card, type TipoReacao } from '../api'
 import Creditos from './Creditos'
 
 const LIMITE_HORIZONTAL = 110
@@ -25,8 +25,11 @@ type Props = {
 }
 
 // Card do deck: arrastar para a direita curte, para a esquerda descarta,
-// para cima marca "já conheço" e para baixo "talvez".
+// para cima marca "já conheço" e para baixo "talvez". No card de pergunta por
+// tipo, direita é "sim", esquerda "não", baixo "talvez", e para cima não vale.
 export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }: Props) {
+  const ehTipo = card.especie === 'tipo'
+  const valida = (tipo: TipoReacao | null) => (ehTipo && tipo === 'ja_conheco' ? null : tipo)
   const [arraste, setArraste] = useState({ dx: 0, dy: 0, ativo: false })
   const [aberto, setAberto] = useState(false)
   const inicio = useRef<{ x: number; y: number } | null>(null)
@@ -54,7 +57,7 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
   function soltar() {
     if (!inicio.current) return
     inicio.current = null
-    const tipo = direcao(deslocamento.current.dx, deslocamento.current.dy)
+    const tipo = valida(direcao(deslocamento.current.dx, deslocamento.current.dy))
     setArraste({ dx: 0, dy: 0, ativo: false })
     if (tipo) aoReagir(tipo)
   }
@@ -64,7 +67,7 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
     setAberto(!aberto)
   }
 
-  const indicada = saindo ?? direcao(arraste.dx, arraste.dy)
+  const indicada = saindo ?? valida(direcao(arraste.dx, arraste.dy))
   const destino: Record<TipoReacao, string> = {
     curtir: 'translate(150%, 0) rotate(20deg)',
     descartar: 'translate(-150%, 0) rotate(-20deg)',
@@ -84,7 +87,9 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
       onPointerUp={soltar}
       onPointerCancel={soltar}
     >
-      {indicada && <div className={`selo selo-${indicada}`}>{ROTULOS_REACAO[indicada]}</div>}
+      {indicada && (
+        <div className={`selo selo-${indicada}`}>{ehTipo ? ROTULOS_TIPO[indicada] : ROTULOS_REACAO[indicada]}</div>
+      )}
       <div className="foto">
         {card.imagem ? (
           <img src={card.imagem.url} alt={card.nome} draggable={false} />
@@ -93,6 +98,27 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
         )}
         {card.exploracao && <span className="etiqueta-exploracao">Algo diferente</span>}
       </div>
+      {ehTipo ? (
+        <div className="corpo">
+          <span className="categoria">Pergunta · {card.categoria_nome}</span>
+          <h2>{card.pergunta}</h2>
+          <p className="estado">
+            {card.total === 1 ? '1 opção na região.' : `${card.total} opções na região. As melhores:`}
+          </p>
+          <ol className="opcoes-tipo">
+            {card.opcoes?.map((o) => (
+              <li key={o.chave}>
+                <strong>{o.nome}</strong>
+                <span className="estado">
+                  {[o.cidade, base && o.distancia_km !== null ? `${o.distancia_km} km de ${base}` : null]
+                    .filter(Boolean).join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="estado">Se a resposta for sim, o primeiro já entra na sua seleção; dá para trocar depois.</p>
+        </div>
+      ) : (
       <div className="corpo">
         <span className="categoria">{card.categoria_nome}</span>
         <h2>{card.nome}</h2>
@@ -115,6 +141,7 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
         </button>
         {aberto && <Creditos card={card} />}
       </div>
+      )}
     </article>
   )
 }

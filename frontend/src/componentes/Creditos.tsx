@@ -3,6 +3,8 @@ import type { Card } from '../api'
 const NOMES_FONTE: Record<string, string> = {
   wikidata: 'Wikidata',
   'wikimedia-commons': 'Wikimedia Commons',
+  openstreetmap: 'OpenStreetMap',
+  'llm-pt': 'frase gerada por IA, sem fonte aberta',
   exemplo: 'exemplo',
 }
 
@@ -52,15 +54,20 @@ export default function Creditos({ card }: { card: Card }) {
           {card.traducao && ` · traduzido por IA (${card.traducao.modelo.replace(/^.*\//, '')}), veja o original no link`}
         </div>
       )}
-      <div>
-        Dados:{' '}
-        {card.fonte.url ? (
-          <a href={card.fonte.url} target="_blank" rel="noreferrer">{nome(card.fonte.provedor)}</a>
-        ) : (
-          nome(card.fonte.provedor)
-        )}
-        {card.fonte.licenca && ` · ${card.fonte.licenca}`}
-      </div>
+      {card.fonte && (
+        <div>
+          Dados:{' '}
+          {card.fonte.url ? (
+            <a href={card.fonte.url} target="_blank" rel="noreferrer">{nome(card.fonte.provedor)}</a>
+          ) : (
+            nome(card.fonte.provedor)
+          )}
+          {card.fonte.licenca && ` · ${card.fonte.licenca}`}
+        </div>
+      )}
+      {card.temas?.length ? (
+        <div>Encontrado na pesquisa por tema (sugerido por IA, conferido no Wikidata)</div>
+      ) : null}
     </div>
   )
 }

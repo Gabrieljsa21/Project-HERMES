@@ -56,7 +56,11 @@ function App() {
         <Inicio paises={paises} aoAtualizarPaises={atualizarPaises} aoAbrirViagem={abrirViagem} />
       )}
       {tela.nome === 'interesses' && (
-        <Interesses categorias={categorias} aoConcluir={() => setTela({ nome: 'deck', viagem: tela.viagem })} />
+        <Interesses
+          categorias={categorias}
+          pais={tela.viagem.pais}
+          aoConcluir={() => setTela({ nome: 'deck', viagem: tela.viagem })}
+        />
       )}
       {tela.nome === 'deck' && (
         <Deck
@@ -64,6 +68,7 @@ function App() {
           categorias={categorias}
           aoVoltar={() => setTela({ nome: 'inicio' })}
           aoAbrirSelecao={() => setTela({ nome: 'selecao', viagem: tela.viagem })}
+          aoEditarInteresses={() => setTela({ nome: 'interesses', viagem: tela.viagem })}
         />
       )}
       {tela.nome === 'selecao' && (

@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.4.0 (Fase 1: Descoberta)
+## Versão 0.5.0 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -12,14 +12,17 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 - **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações.
 - **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
 
-### Pergunta inicial
+### Pergunta inicial e interesses
 
-Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura). As escolhidas aparecem primeiro. "Pular" começa com todas iguais.
+Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**: cultura otaku, anime e mangá, games, cosplay. "Pular" começa com tudo igual.
+
+Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O link "Interesses", ao lado da região, edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 
 ### Deck
 
-- Um card por vez: foto, categoria, nome, cidade e prefeitura, e o começo do resumo. O resumo vem da Wikipedia em português quando existe; senão em inglês, espanhol, italiano, francês ou alemão, nessa ordem; senão a descrição curta do Wikidata. Se nenhuma fonte aberta descreve o lugar, o card avisa em vez de ficar só com a foto. Texto em outra língua aparece traduzido para português por IA, com o aviso "traduzido por IA" e o link do artigo original nos créditos ("Ver mais").
-- **Reações:** arraste o card para a direita (curtir), esquerda (descartar), baixo (talvez) ou cima (já conheço). Os quatro botões embaixo fazem o mesmo. No PC: setas do teclado → ← ↓ ↑.
+- Dois tipos de card. **Lugar**: os imperdíveis (os 20 mais famosos da região e os principais pontos turísticos), os lugares dos seus interesses (sempre aparecem, e antes) e os bairros. **Pergunta por tipo**: "Quer visitar um aquário?", a cada três cards, com as três melhores opções da região e a distância. Os demais lugares de tipos como aquário, templo, castelo, onsen ou torre não viram card: entram pela pergunta.
+- Card de lugar: foto, categoria, nome, cidade e prefeitura, e o começo do resumo. O resumo vem da Wikipedia em português quando existe; senão em inglês, espanhol, italiano, francês ou alemão, nessa ordem; senão a descrição curta do Wikidata. Se nenhuma fonte aberta descreve o lugar, o card avisa em vez de ficar só com a foto. Texto em outra língua aparece traduzido para português por IA, com o aviso "traduzido por IA" e o link do artigo original nos créditos ("Ver mais").
+- **Reações:** arraste o card para a direita (curtir), esquerda (descartar), baixo (talvez) ou cima (já conheço). Os quatro botões embaixo fazem o mesmo. No PC: setas do teclado → ← ↓ ↑. Na pergunta por tipo, os botões viram Sim, Não e Talvez ("já conheço" fica desligado); "Sim" já coloca na seleção o primeiro do ranking (fama e proximidade da cidade base), e "Não" tira o tipo do deck.
 - **Desfazer:** botão "Desfazer" ou tecla "Z" devolve o último card.
 - **Ver mais:** mostra o resumo completo e os créditos (autor e licença da foto, fonte do texto e dos dados, com links). Abrir os detalhes conta como um leve interesse na categoria.
 - **Ordem:** o HERMES prioriza as categorias de que você mais gosta e os lugares mais famosos, evita repetir a mesma categoria em sequência e, a cada cinco cards, mostra um "Algo diferente" da categoria que você menos curtiu, para não fechar o perfil cedo demais.
@@ -29,7 +32,7 @@ Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e hi
 
 ### Seleção
 
-Abas Curtidas, Talvez, Já conheço e Descartadas. Em cada lugar: trocar para outra reação ou "Devolver ao deck". O roteiro com dias e cidades chega na Fase 3.
+Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos: a resposta de cada pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
 
 ### Perfil de viagem
 

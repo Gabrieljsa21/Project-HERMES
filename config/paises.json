@@ -8,8 +8,13 @@
     "limite_por_classe": 40,
     "minimo_sitelinks": 6,
     "provedores": {
-      "cidades": ["wikidata"],
-      "lugares": ["wikidata"]
-    }
+      "cidades": [
+        "wikidata"
+      ],
+      "lugares": [
+        "wikidata"
+      ]
+    },
+    "idioma": "ja"
   }
 }
