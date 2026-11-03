@@ -304,13 +304,20 @@ button.chip.escolhido {
   pointer-events: none;
 }
 
+/* A foto ocupa uma fração fixa do card. Sem `min-height: 0` e com a imagem
+   no fluxo, o flexbox não deixa a foto encolher abaixo da altura natural da
+   imagem, e fotos em pé empurravam a descrição para fora do card. */
 .foto {
   position: relative;
-  flex: 0 0 52%;
+  flex: 0 0 48%;
+  min-height: 0;
+  overflow: hidden;
   background: var(--destaque);
 }
 
 .foto img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;

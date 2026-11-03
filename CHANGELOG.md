@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-03
+
+### Corrigido
+
+- **Foto em pé escondia a descrição do card (2026-11-03)** - relato do usuário, com print da janela da GAIA ("acho q o problema é q a imagem n desce, ai n da p ver a descrição"). A foto do card tinha 52% da altura, mas o flexbox não deixava a área da foto encolher abaixo da altura natural da imagem: fotos em pé (como a do 109) ocupavam o card quase inteiro e empurravam nome e descrição para fora. Agora a área da foto tem `min-height: 0` e 48% da altura, e a imagem preenche essa área por cima (`position: absolute`), cortada pelo `object-fit: cover`. Medido na janela de 470x900: foto com 320 px num card de 669 px, descrição visível. No teste anterior, com tela de celular e foto deitada, o problema não aparecia.
+
+### Alterado
+
+- Os nomes dos lugares ficam como estão nas fontes; só a descrição é traduzida (pedido do usuário: "Nem precisava traduzir nome de local, so a descrição"). Pendência removida do `docs/TODO.md`.
+
 ## [0.3.0] - 2026-11-03
 
 ### Adicionado

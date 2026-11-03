@@ -36,4 +36,4 @@ Abas Curtidas, Talvez, Já conheço e Descartadas. Em cada lugar: trocar para ou
 
 ### Catálogo do Japão (importação de 2026-11-03)
 
-644 atrações, 638 com foto e 643 com texto: 227 escritos em português e 400 traduzidos (16 aguardam a próxima rodada de tradução); 159 cidades e 47 prefeituras. Muitos **nomes** ainda vêm em inglês quando o Wikidata não tem rótulo em português ("Mount Tokachi"). Distribuição: natureza 243, cultura 183, arquitetura 99, parques 60, bairros 40, compras 16, gastronomia 3 (lacuna conhecida, ver TODO).
+644 atrações, 638 com foto e 643 com texto: 227 escritos em português e 400 traduzidos (16 aguardam a próxima rodada de tradução); 159 cidades e 47 prefeituras. Os **nomes** dos lugares ficam como estão nas fontes (às vezes em inglês, como "Mount Tokachi"); só a descrição é traduzida. Distribuição: natureza 243, cultura 183, arquitetura 99, parques 60, bairros 40, compras 16, gastronomia 3 (lacuna conhecida, ver TODO).

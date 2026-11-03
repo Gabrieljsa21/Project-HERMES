@@ -13,7 +13,6 @@ Critérios do MVP ainda não confirmados:
 - [ ] Funcionar no celular de verdade (testado só com a tela simulada em 375 px).
 - [ ] Adicionar um provedor real novo (ex.: OSM) sem alterar o motor de descoberta.
 
-- **Nomes de lugares em inglês** - quando o Wikidata não tem rótulo em português, o nome vem em inglês ("Mount Tokachi", "Lake Okutama", "World's Smallest Park"). Traduzir só a parte genérica (Mount, Lake, Park) com o mesmo cache de `traducao` (campo `nome`), mantendo o nome próprio. Complexidade: baixa. Status: não iniciado.
 - **16 descrições sem tradução** - pararam no limite diário do Groq em 2026-11-03; saem na próxima importação ou com `uv run python -m hermes.traducao JP`. Status: aguardando a cota liberar.
 - **Conta do Groq só do HERMES** - com `HERMES_GROQ_API_KEY`, a tradução deixa de usar as contas extras da GAIA, que também são a reserva da Gala. Depende do usuário criar a conta. Status: aguardando o usuário.
 
