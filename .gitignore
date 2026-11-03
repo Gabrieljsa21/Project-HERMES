@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+.pytest_cache/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Banco e dados gerados em runtime
+data/
+
+# Logs
+logs/
+
+# Editores / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
