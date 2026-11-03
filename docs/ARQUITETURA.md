@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 3). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 4). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -79,6 +79,7 @@ A interface mostra quatro estados derivados deles: confirmado, recorrente (sem c
 - Reações: `curtir`, `descartar`, `talvez`, `ja_conheco`. "Já conheço" não conta como desinteresse.
 - `reacao` guarda a última reação por item e viagem; `reacao_historico` guarda todas.
 - `perfil_viagem` é do usuário, não da viagem: o que se aprende no Japão vale para o próximo país.
+- **Região da viagem:** `viagem.cidade_base` (chave de `cidade`) e `viagem.raio_km`. Sem cidade base, vale o país todo. `recomendacao.listar_cards` calcula `distancia_km` (haversine, `catalogo.distancia_km`) de cada card até a cidade base; o deck (sem filtro de reação) só inclui os que estão no raio, e a lista de uma reação mostra tudo.
 
 ## Motor de recomendação (`hermes/recomendacao.py`)
 
@@ -156,8 +157,10 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `GET /api/paises/{codigo}/importacao` | Andamento: `parada`, `importando`, `concluida` ou `erro` |
 | `GET /api/perfil` | Pesos por categoria e se a pergunta inicial já foi respondida |
 | `PUT /api/perfil/interesses` | Resposta da pergunta inicial |
-| `POST /api/viagens`, `GET /api/viagens` | Cria e lista viagens |
-| `GET /api/viagens/{id}` | Viagem com contagem por reação |
+| `GET /api/paises/{codigo}/cidades` | Cidades do país, das mais populosas para as menos |
+| `POST /api/viagens`, `GET /api/viagens` | Cria (com `dias`, `cidade_base`, `raio_km` opcionais) e lista viagens |
+| `GET /api/viagens/{id}` | Viagem com contagem por reação, nome da cidade base e lugares na região |
+| `PATCH /api/viagens/{id}` | Troca dias, cidade base e raio |
 | `GET /api/viagens/{id}/deck` | Próximos cards (`quantidade`, `categoria`, `busca`, `excluir`) |
 | `GET /api/viagens/{id}/cards` | Cards com a reação atual (`reacao`, `categoria`, `busca`) |
 | `POST /api/viagens/{id}/reacoes` | Grava ou troca uma reação |

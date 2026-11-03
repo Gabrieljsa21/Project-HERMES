@@ -152,3 +152,23 @@ def test_descricao_segue_a_ordem_de_idiomas_e_cai_no_wikidata():
     texto, fonte = escolher_descricao("Q1", {"titulo_ja": "滝", "descricao_en": "waterfall"}, resumos)
     assert (texto, fonte.provedor, fonte.url) == ("Waterfall.", "wikidata-descricao-en", "https://www.wikidata.org/wiki/Q1")
     assert escolher_descricao("Q1", {}, resumos) == (None, None)
+
+
+def test_api_regiao_da_viagem(tmp_path):
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente.post("/api/paises/JP/importar")
+    for _ in range(50):
+        if cliente.get("/api/paises/JP/importacao").json()["situacao"] != "importando":
+            break
+        time.sleep(0.05)
+    assert {c["nome"] for c in cliente.get("/api/paises/JP/cidades").json()} == {"Tóquio", "Quioto", "Osaka"}
+
+    viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Semana", "dias": 7,
+                                                  "cidade_base": "exemplo:cidade-1", "raio_km": 30}).json()
+    assert (viagem["dias"], viagem["cidade_base_nome"], viagem["atracoes"]) == (7, "Tóquio", 2)
+
+    ajustada = cliente.patch(f"/api/viagens/{viagem['id']}", json={"dias": 7, "cidade_base": None}).json()
+    assert (ajustada["cidade_base"], ajustada["raio_km"], ajustada["atracoes"]) == (None, None, 6)
+
+    assert cliente.patch(f"/api/viagens/{viagem['id']}", json={"cidade_base": "nao:existe", "raio_km": 30}).status_code == 422
+    assert cliente.patch(f"/api/viagens/{viagem['id']}", json={"dias": 0}).status_code == 422

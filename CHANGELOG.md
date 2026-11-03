@@ -4,6 +4,19 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-03
+
+### Adicionado
+
+- **Região da viagem: cidade base, raio e dias (2026-11-03)** - pedido do usuário ("eu acho q mais de 600 locais é muita coisa, eu so passaria 1 semana la, provavelmente proximo de tokyo"). A viagem ganhou cidade base, raio e quantidade de dias (esquema 4, `viagem.cidade_base` e `viagem.raio_km`; `dias` já existia). Com cidade base, o deck só mostra os lugares dentro do raio e cada card diz a distância ("44 km de Tóquio"); a seleção continua mostrando tudo o que já recebeu reação, mesmo fora do raio. Raios com nome do tipo de passeio: só a cidade (30 km), arredores (80 km), bate-voltas (150 km, o padrão) e fins de semana fora (300 km). No Japão, a partir de Tóquio: 155 lugares a até 30 km, 238 a até 150 km (Kamakura, Hakone, Fuji, Nikko), contra 644 no país todo.
+  - Na criação da viagem: campos "Dias", "Onde" (o país todo ou uma das 60 cidades mais populosas) e "Até onde".
+  - No deck: a linha abaixo do nome da viagem mostra a região, os dias e quantos lugares entram; clicar nela abre o painel para ajustar, e salvar recomeça o deck com a região nova.
+  - API: `GET /api/paises/{codigo}/cidades`, `PATCH /api/viagens/{id}`, e `POST /api/viagens` aceita `dias`, `cidade_base` e `raio_km`. `GET /api/viagens/{id}` devolve `cidade_base_nome` e, em `atracoes`, quantos lugares a região inclui.
+
+### Corrigido
+
+- Migração de esquema que adiciona coluna não falha mais quando a tabela nasce nova num banco antigo (o `ADD COLUMN` é pulado se a coluna já existe).
+
 ## [0.3.1] - 2026-11-03
 
 ### Corrigido

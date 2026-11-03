@@ -115,6 +115,8 @@ CREATE TABLE IF NOT EXISTS viagem (
     nome TEXT NOT NULL,
     dias INTEGER,
     viajantes INTEGER NOT NULL DEFAULT 1,
+    cidade_base TEXT REFERENCES cidade(chave),  -- sem cidade base, o deck usa o país todo
+    raio_km INTEGER,                            -- distância máxima da cidade base
     criado_em TEXT NOT NULL
 );
 

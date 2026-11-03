@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from hermes import __version__, banco, recomendacao
 from hermes.categorias import CATEGORIAS
@@ -20,7 +20,14 @@ from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
 
 
-class NovaViagem(BaseModel):
+class Regiao(BaseModel):
+    """Onde e quanto tempo: sem cidade base, o deck usa o país todo."""
+    dias: int | None = Field(default=None, ge=1, le=90)
+    cidade_base: str | None = None
+    raio_km: int | None = Field(default=None, ge=5, le=3000)
+
+
+class NovaViagem(Regiao):
     pais: str
     nome: str
 
@@ -51,6 +58,14 @@ def criar_app(
     def exigir_pais(codigo: str) -> None:
         if codigo not in paises:
             raise HTTPException(404, f"País não configurado: {codigo}")
+
+    def exigir_cidade(pais: str, chave: str | None) -> None:
+        if chave is None:
+            return
+        with banco.trava:
+            existe = conexao.execute("SELECT 1 FROM cidade WHERE chave = ? AND pais = ?", (chave, pais)).fetchone()
+        if not existe:
+            raise HTTPException(422, f"Cidade não encontrada no país: {chave}")
 
     def exigir_viagem(viagem_id: int) -> dict:
         with banco.trava:
@@ -86,6 +101,17 @@ def criar_app(
             "por_pais": {codigo: dados.get("provedores", {}) for codigo, dados in paises.items()},
         }
 
+    @app.get("/api/paises/{codigo}/cidades")
+    def listar_cidades(codigo: str):
+        """Cidades do país, das mais populosas para as menos (para escolher a cidade base)."""
+        exigir_pais(codigo)
+        with banco.trava:
+            linhas = conexao.execute(
+                "SELECT c.chave, c.nome, r.nome AS regiao, c.populacao FROM cidade c "
+                "LEFT JOIN regiao r ON r.chave = c.regiao WHERE c.pais = ? "
+                "ORDER BY c.populacao DESC NULLS LAST, c.nome", (codigo,)).fetchall()
+        return [dict(linha) for linha in linhas]
+
     @app.post("/api/paises/{codigo}/importar")
     def importar(codigo: str):
         exigir_pais(codigo)
@@ -115,14 +141,28 @@ def criar_app(
     @app.post("/api/viagens")
     def criar_viagem(corpo: NovaViagem):
         exigir_pais(corpo.pais)
+        exigir_cidade(corpo.pais, corpo.cidade_base)
         with banco.trava:
             viagem_id = conexao.execute(
-                "INSERT INTO viagem (pais, nome, criado_em) VALUES (?, ?, ?)",
-                (corpo.pais, corpo.nome.strip() or paises[corpo.pais]["nome"],
-                 datetime.now().isoformat(timespec="seconds")),
+                "INSERT INTO viagem (pais, nome, dias, cidade_base, raio_km, criado_em) VALUES (?, ?, ?, ?, ?, ?)",
+                (corpo.pais, corpo.nome.strip() or paises[corpo.pais]["nome"], corpo.dias, corpo.cidade_base,
+                 corpo.raio_km if corpo.cidade_base else None, datetime.now().isoformat(timespec="seconds")),
             ).lastrowid
             conexao.commit()
-        return exigir_viagem(viagem_id)
+        return obter_viagem(viagem_id)
+
+    @app.patch("/api/viagens/{viagem_id}")
+    def ajustar_viagem(viagem_id: int, corpo: Regiao):
+        """Troca dias, cidade base e raio. Cidade base vazia volta ao país todo."""
+        viagem = exigir_viagem(viagem_id)
+        exigir_cidade(viagem["pais"], corpo.cidade_base)
+        with banco.trava:
+            conexao.execute(
+                "UPDATE viagem SET dias = ?, cidade_base = ?, raio_km = ? WHERE id = ?",
+                (corpo.dias, corpo.cidade_base, corpo.raio_km if corpo.cidade_base else None, viagem_id),
+            )
+            conexao.commit()
+        return obter_viagem(viagem_id)
 
     @app.get("/api/viagens")
     def listar_viagens():
@@ -141,9 +181,11 @@ def criar_app(
         with banco.trava:
             contagem = {linha["tipo"]: linha["total"] for linha in conexao.execute(
                 "SELECT tipo, COUNT(*) AS total FROM reacao WHERE viagem_id = ? GROUP BY tipo", (viagem_id,))}
-            total = conexao.execute("SELECT COUNT(*) FROM atracao WHERE pais = ?", (viagem["pais"],)).fetchone()[0]
+            regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
         return {**viagem, "reacoes": {tipo: contagem.get(tipo, 0) for tipo in recomendacao.TIPOS_REACAO},
-                "atracoes": total}
+                "cidade_base_nome": regiao["base_nome"],
+                # Lugares que o deck considera (dentro do raio, ou o país todo).
+                "atracoes": len(recomendacao.listar_cards(conexao, viagem_id))}
 
     @app.get("/api/viagens/{viagem_id}/deck")
     def deck(viagem_id: int, quantidade: int = 8, categoria: str | None = None,

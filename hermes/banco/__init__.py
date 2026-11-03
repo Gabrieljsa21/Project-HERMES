@@ -1,18 +1,21 @@
 """Acesso ao SQLite do HERMES."""
 
+import re
 import sqlite3
 import threading
 from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 3
+VERSAO_ESQUEMA = 4
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
 MIGRACOES = {
     2: ["ALTER TABLE cidade ADD COLUMN populacao INTEGER"],
     3: [],  # tabela `traducao`: tabela nova, já criada pelo CREATE TABLE IF NOT EXISTS do esquema
+    4: ["ALTER TABLE viagem ADD COLUMN cidade_base TEXT REFERENCES cidade(chave)",
+        "ALTER TABLE viagem ADD COLUMN raio_km INTEGER"],
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo
@@ -39,9 +42,20 @@ def _criar_esquema(conexao: sqlite3.Connection) -> None:
     else:
         for alvo in range(linha["versao"] + 1, VERSAO_ESQUEMA + 1):
             for comando in MIGRACOES[alvo]:
-                conexao.execute(comando)
+                if not _coluna_ja_existe(conexao, comando):
+                    conexao.execute(comando)
             conexao.execute("UPDATE versao_esquema SET versao = ?", (alvo,))
     conexao.commit()
+
+
+def _coluna_ja_existe(conexao: sqlite3.Connection, comando: str) -> bool:
+    """Uma tabela que não existia no banco antigo nasce do esquema já com a
+    coluna nova; o `ADD COLUMN` da migração então falharia."""
+    achado = re.match(r"\s*ALTER TABLE (\w+) ADD COLUMN (\w+)", comando, re.IGNORECASE)
+    if not achado:
+        return False
+    tabela, coluna = achado.groups()
+    return any(linha["name"] == coluna for linha in conexao.execute(f"PRAGMA table_info({tabela})"))
 
 
 def versao(conexao: sqlite3.Connection) -> int:

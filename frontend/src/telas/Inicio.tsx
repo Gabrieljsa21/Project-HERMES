@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, type Importacao, type Pais, type Viagem } from '../api'
+import { api, type Importacao, type Pais, type Regiao, type Viagem } from '../api'
+import CamposRegiao from '../componentes/CamposRegiao'
 
 type Props = {
   paises: Pais[]
@@ -11,6 +12,7 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
   const [viagens, setViagens] = useState<Viagem[]>([])
   const [pais, setPais] = useState('')
   const [nome, setNome] = useState('')
+  const [regiao, setRegiao] = useState<Regiao>({ dias: null, cidade_base: null, raio_km: null })
   const [importacoes, setImportacoes] = useState<Record<string, Importacao>>({})
   const [erro, setErro] = useState<string | null>(null)
 
@@ -21,6 +23,11 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
   useEffect(() => {
     if (!pais && paises.length) setPais(paises[0].codigo)
   }, [paises, pais])
+
+  function trocarPais(codigo: string) {
+    setPais(codigo)
+    setRegiao({ ...regiao, cidade_base: null, raio_km: null })
+  }
 
   // Acompanha as importações em andamento.
   const andamento = Object.entries(importacoes)
@@ -56,7 +63,7 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
 
   async function criar() {
     try {
-      aoAbrirViagem(await api.criarViagem(pais, nome))
+      aoAbrirViagem(await api.criarViagem(pais, nome, regiao))
     } catch (e) {
       setErro((e as Error).message)
     }
@@ -71,12 +78,13 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
       <section className="bloco">
         <h2>Para onde vamos?</h2>
         <div className="formulario">
-          <select value={pais} onChange={(e) => setPais(e.target.value)} aria-label="País">
+          <select value={pais} onChange={(e) => trocarPais(e.target.value)} aria-label="País">
             {paises.map((p) => <option key={p.codigo} value={p.codigo}>{p.nome}</option>)}
           </select>
           <input placeholder="Nome da viagem (opcional)" value={nome} onChange={(e) => setNome(e.target.value)} />
-          <button onClick={criar} disabled={!paisEscolhido?.atracoes}>Começar</button>
         </div>
+        {pais && <CamposRegiao pais={pais} valor={regiao} aoMudar={setRegiao} />}
+        <button onClick={criar} disabled={!paisEscolhido?.atracoes}>Começar</button>
         {paisEscolhido && !paisEscolhido.atracoes && (
           <p className="estado">Importe o catálogo de {paisEscolhido.nome} antes de começar.</p>
         )}

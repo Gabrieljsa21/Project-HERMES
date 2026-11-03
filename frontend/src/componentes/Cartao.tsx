@@ -18,6 +18,7 @@ function direcao(dx: number, dy: number): TipoReacao | null {
 
 type Props = {
   card: Card
+  base: string | null
   saindo: TipoReacao | null
   aoReagir: (tipo: TipoReacao) => void
   aoAbrirDetalhes: () => void
@@ -25,7 +26,7 @@ type Props = {
 
 // Card do deck: arrastar para a direita curte, para a esquerda descarta,
 // para cima marca "já conheço" e para baixo "talvez".
-export default function Cartao({ card, saindo, aoReagir, aoAbrirDetalhes }: Props) {
+export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }: Props) {
   const [arraste, setArraste] = useState({ dx: 0, dy: 0, ativo: false })
   const [aberto, setAberto] = useState(false)
   const inicio = useRef<{ x: number; y: number } | null>(null)
@@ -95,8 +96,14 @@ export default function Cartao({ card, saindo, aoReagir, aoAbrirDetalhes }: Prop
       <div className="corpo">
         <span className="categoria">{card.categoria_nome}</span>
         <h2>{card.nome}</h2>
-        {(card.cidade || card.regiao) && (
-          <div className="local">{[card.cidade, card.regiao].filter(Boolean).join(' · ')}</div>
+        {(card.cidade || card.regiao || card.distancia_km !== null) && (
+          <div className="local">
+            {[
+              card.cidade,
+              card.regiao,
+              base && card.distancia_km !== null ? `${card.distancia_km} km de ${base}` : null,
+            ].filter(Boolean).join(' · ')}
+          </div>
         )}
         {card.descricao ? (
           <p className={aberto ? 'descricao aberta' : 'descricao'}>{card.descricao}</p>

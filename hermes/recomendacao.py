@@ -13,6 +13,7 @@ import unicodedata
 from datetime import datetime
 
 from hermes import banco
+from hermes.catalogo import distancia_km
 from hermes.categorias import CATEGORIAS
 from hermes.traducao import hash_texto
 
@@ -205,11 +206,22 @@ def _card(linha: sqlite3.Row) -> dict:
     }
 
 
-def _pais_da_viagem(conexao: sqlite3.Connection, viagem_id: int) -> str:
-    linha = conexao.execute("SELECT pais FROM viagem WHERE id = ?", (viagem_id,)).fetchone()
+def regiao_da_viagem(conexao: sqlite3.Connection, viagem_id: int) -> dict:
+    """País e, se a viagem tiver, cidade base (nome e coordenadas) e raio em km."""
+    linha = conexao.execute(
+        "SELECT v.pais, v.raio_km, c.nome AS base_nome, c.latitude AS base_lat, c.longitude AS base_lon "
+        "FROM viagem v LEFT JOIN cidade c ON c.chave = v.cidade_base WHERE v.id = ?",
+        (viagem_id,),
+    ).fetchone()
     if linha is None:
         raise KeyError(viagem_id)
-    return linha["pais"]
+    return dict(linha)
+
+
+def _na_regiao(card: dict, regiao: dict) -> bool:
+    if regiao["base_lat"] is None or not regiao["raio_km"]:
+        return True
+    return card["distancia_km"] is not None and card["distancia_km"] <= regiao["raio_km"]
 
 
 def _combina(card: dict, categoria: str | None, busca: str | None) -> bool:
@@ -223,12 +235,23 @@ def _combina(card: dict, categoria: str | None, busca: str | None) -> bool:
 
 def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | None = None,
                  busca: str | None = None, reacao: str | None = None) -> list[dict]:
-    """Cards do país da viagem com a reação atual; `reacao="sem"` só os ainda sem reação."""
+    """Cards do país da viagem com a reação atual; `reacao="sem"` só os ainda sem reação.
+
+    Com cidade base, cada card ganha `distancia_km` e, sem filtro de reação
+    (o deck), só entram os que estão dentro do raio. A lista de uma reação
+    (a seleção) mostra tudo o que já recebeu aquela reação, mesmo fora do raio.
+    """
     with banco.trava:
-        pais = _pais_da_viagem(conexao, viagem_id)
+        regiao = regiao_da_viagem(conexao, viagem_id)
         linhas = conexao.execute(_CONSULTA_CARDS + " ORDER BY a.popularidade DESC, a.nome",
-                                 {"viagem": viagem_id, "pais": pais}).fetchall()
+                                 {"viagem": viagem_id, "pais": regiao["pais"]}).fetchall()
     cards = [_card(linha) for linha in linhas]
+    for card in cards:
+        card["distancia_km"] = (
+            round(distancia_km(regiao["base_lat"], regiao["base_lon"], card["latitude"], card["longitude"]))
+            if regiao["base_lat"] is not None and card["latitude"] is not None else None)
+    if reacao in (None, "sem"):
+        cards = [c for c in cards if _na_regiao(c, regiao)]
     if reacao == "sem":
         cards = [c for c in cards if c["reacao"] is None]
     elif reacao:

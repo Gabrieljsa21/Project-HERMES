@@ -71,3 +71,26 @@ def test_filtros_por_categoria_e_busca_sem_acento(catalogo):
         "Fushimi Inari-taisha", "Kiyomizu-dera"}
     assert [c["nome"] for c in rec.listar_cards(catalogo, 1, busca="quioto inari")] == ["Fushimi Inari-taisha"]
     assert [c["nome"] for c in rec.listar_cards(catalogo, 1, busca="TOQUIO disney")] == ["Tokyo Disneyland"]
+
+
+def _regiao(conexao, cidade, raio):
+    conexao.execute("UPDATE viagem SET cidade_base = ?, raio_km = ? WHERE id = 1", (cidade, raio))
+    conexao.commit()
+
+
+def test_deck_so_mostra_o_que_esta_no_raio_da_cidade_base(catalogo):
+    _regiao(catalogo, "exemplo:cidade-1", 30)                 # Tóquio, 30 km
+    assert {c["nome"] for c in rec.montar_deck(catalogo, 1, 10)} == {"Akihabara", "Tokyo Disneyland"}
+    _regiao(catalogo, "exemplo:cidade-1", 120)                # entra o Monte Fuji (~100 km)
+    nomes = {c["nome"]: c["distancia_km"] for c in rec.montar_deck(catalogo, 1, 10)}
+    assert set(nomes) == {"Akihabara", "Tokyo Disneyland", "Monte Fuji"}
+    assert 90 <= nomes["Monte Fuji"] <= 110
+    _regiao(catalogo, None, None)                             # país todo
+    assert len(rec.montar_deck(catalogo, 1, 10)) == 6
+    assert all(c["distancia_km"] is None for c in rec.montar_deck(catalogo, 1, 10))
+
+
+def test_selecao_mostra_reacoes_fora_do_raio(catalogo):
+    rec.reagir(catalogo, 1, "exemplo:1", "curtir")            # Fushimi Inari, Quioto
+    _regiao(catalogo, "exemplo:cidade-1", 30)
+    assert [c["nome"] for c in rec.listar_cards(catalogo, 1, reacao="curtir")] == ["Fushimi Inari-taisha"]

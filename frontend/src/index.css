@@ -524,3 +524,44 @@ button.aba.ativa {
   margin-top: 20px;
   text-align: center;
 }
+
+/* Região da viagem */
+
+.campos-regiao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.campos-regiao label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campos-regiao label.cresce {
+  flex: 1 1 160px;
+}
+
+.campos-regiao input[type='number'] {
+  width: 72px;
+}
+
+.painel-regiao {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.acoes-painel {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.titulo-viagem button.link {
+  font-size: 0.8rem;
+}

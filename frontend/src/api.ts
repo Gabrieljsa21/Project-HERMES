@@ -14,11 +14,20 @@ export type Importacao = {
 
 export type Perfil = { definido: boolean; pesos: Record<string, number> }
 
-export type Viagem = {
+export type Regiao = {
+  dias: number | null
+  cidade_base: string | null
+  raio_km: number | null
+}
+
+export type Cidade = { chave: string; nome: string; regiao: string | null; populacao: number | null }
+
+export type Viagem = Regiao & {
   id: number
   pais: string
   nome: string
   criado_em: string
+  cidade_base_nome?: string | null
   curtidas?: number
   reacoes?: number | Record<TipoReacao, number>
   atracoes?: number
@@ -36,6 +45,7 @@ export type Card = {
   regiao: string | null
   reacao: TipoReacao | null
   exploracao?: boolean
+  distancia_km: number | null
   fonte: Origem
   fonte_descricao: Origem | null
   traducao: { modelo: string } | null
@@ -81,7 +91,11 @@ export const api = {
   definirInteresses: (categorias: string[]) => pedir<Perfil>('/api/perfil/interesses', 'PUT', { categorias }),
   viagens: () => pedir<Viagem[]>('/api/viagens'),
   viagem: (id: number) => pedir<Viagem & { reacoes: Record<TipoReacao, number> }>(`/api/viagens/${id}`),
-  criarViagem: (pais: string, nome: string) => pedir<Viagem>('/api/viagens', 'POST', { pais, nome }),
+  criarViagem: (pais: string, nome: string, regiao: Regiao) =>
+    pedir<Viagem>('/api/viagens', 'POST', { pais, nome, ...regiao }),
+  ajustarViagem: (id: number, regiao: Regiao) =>
+    pedir<Viagem & { reacoes: Record<TipoReacao, number> }>(`/api/viagens/${id}`, 'PATCH', regiao),
+  cidades: (pais: string) => pedir<Cidade[]>(`/api/paises/${pais}/cidades`),
   deck: (id: number, filtros: { categoria?: string; busca?: string; excluir?: string[] }) =>
     pedir<Card[]>(`/api/viagens/${id}/deck${consulta({
       quantidade: 8, categoria: filtros.categoria, busca: filtros.busca, excluir: filtros.excluir?.join(','),

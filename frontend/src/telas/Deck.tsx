@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, ROTULOS_REACAO, type Card, type Categoria, type TipoReacao, type Viagem } from '../api'
+import { api, ROTULOS_REACAO, type Card, type Categoria, type Regiao, type TipoReacao, type Viagem } from '../api'
 import Cartao from '../componentes/Cartao'
+import CamposRegiao from '../componentes/CamposRegiao'
 
 const TECLAS: Record<string, TipoReacao> = {
   ArrowRight: 'curtir',
@@ -29,11 +30,39 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
   const [saindo, setSaindo] = useState<TipoReacao | null>(null)
   const [historico, setHistorico] = useState<{ card: Card; tipo: TipoReacao }[]>([])
   const [erro, setErro] = useState<string | null>(null)
+  const [dados, setDados] = useState<Viagem>(viagem)
+  const [rascunho, setRascunho] = useState<Regiao | null>(null)
   const geracao = useRef(0)
 
   useEffect(() => {
-    api.viagem(viagem.id).then((v) => setContagem(v.reacoes)).catch((e: Error) => setErro(e.message))
+    api.viagem(viagem.id)
+      .then((v) => {
+        setContagem(v.reacoes)
+        setDados(v)
+      })
+      .catch((e: Error) => setErro(e.message))
   }, [viagem.id])
+
+  async function salvarRegiao() {
+    if (!rascunho) return
+    try {
+      const v = await api.ajustarViagem(viagem.id, rascunho)
+      setDados(v)
+      setRascunho(null)
+      // Cidade base ou raio novos: o deck recomeça com os lugares da região.
+      setFila([])
+      setEsgotado(false)
+      carregar([], true)
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+
+  const descricaoRegiao = [
+    dados.cidade_base_nome ? `${dados.cidade_base_nome}, até ${dados.raio_km} km` : 'País todo',
+    dados.dias ? `${dados.dias} dias` : null,
+    typeof dados.atracoes === 'number' ? `${dados.atracoes} lugares` : null,
+  ].filter(Boolean).join(' · ')
 
   // A busca só vale depois de uma pausa na digitação.
   useEffect(() => {
@@ -124,9 +153,24 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
         <div className="titulo-viagem">
           <strong>{viagem.nome}</strong>
           <span className="estado">{contagem.curtir} curtidas · {contagem.talvez} talvez</span>
+          <button className="link" onClick={() => setRascunho(rascunho ? null : {
+            dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km,
+          })}>
+            {descricaoRegiao}
+          </button>
         </div>
         <button onClick={aoAbrirSelecao}>Pronto</button>
       </header>
+
+      {rascunho && (
+        <div className="painel-regiao">
+          <CamposRegiao pais={viagem.pais} valor={rascunho} aoMudar={setRascunho} />
+          <div className="acoes-painel">
+            <button className="secundario" onClick={() => setRascunho(null)}>Cancelar</button>
+            <button onClick={salvarRegiao}>Salvar</button>
+          </div>
+        </div>
+      )}
 
       <div className="filtros">
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
@@ -153,6 +197,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao }: P
           <Cartao
             key={atual.chave}
             card={atual}
+            base={dados.cidade_base_nome ?? null}
             saindo={saindo}
             aoReagir={reagir}
             aoAbrirDetalhes={() => api.detalhes(viagem.id, atual.chave).catch(() => undefined)}
