@@ -1,87 +1,73 @@
-import { useEffect, useState } from 'react'
-import { api, type Atracao, type Pais, type Saude } from './api'
+import { useCallback, useEffect, useState } from 'react'
+import { api, type Categoria, type Pais, type Saude, type Viagem } from './api'
+import Deck from './telas/Deck'
+import Inicio from './telas/Inicio'
+import Interesses from './telas/Interesses'
+import Selecao from './telas/Selecao'
 
-// Tela da Fase 0: confirma que backend, banco e provedores conversam.
-// O deck de cards substitui a lista na Fase 1.
+type Tela =
+  | { nome: 'inicio' }
+  | { nome: 'interesses'; viagem: Viagem }
+  | { nome: 'deck'; viagem: Viagem }
+  | { nome: 'selecao'; viagem: Viagem }
+
 function App() {
   const [saude, setSaude] = useState<Saude | null>(null)
   const [paises, setPaises] = useState<Pais[]>([])
-  const [pais, setPais] = useState<string | null>(null)
-  const [atracoes, setAtracoes] = useState<Atracao[]>([])
-  const [importando, setImportando] = useState(false)
+  const [categorias, setCategorias] = useState<Categoria[]>([])
+  const [tela, setTela] = useState<Tela>({ nome: 'inicio' })
   const [erro, setErro] = useState<string | null>(null)
 
-  useEffect(() => {
-    Promise.all([api.saude(), api.paises()])
-      .then(([estado, lista]) => {
-        setSaude(estado)
-        setPaises(lista)
-      })
-      .catch((e: Error) => setErro(e.message))
+  const atualizarPaises = useCallback(() => {
+    api.paises().then(setPaises).catch((e: Error) => setErro(e.message))
   }, [])
 
   useEffect(() => {
-    if (!pais) return
-    api.atracoes(pais).then(setAtracoes).catch((e: Error) => setErro(e.message))
-  }, [pais])
+    Promise.all([api.saude(), api.categorias()])
+      .then(([estado, lista]) => {
+        setSaude(estado)
+        setCategorias(lista)
+      })
+      .catch((e: Error) => setErro(e.message))
+    atualizarPaises()
+  }, [atualizarPaises])
 
-  async function importar() {
-    if (!pais) return
-    setImportando(true)
+  async function abrirViagem(viagem: Viagem) {
     try {
-      await api.importar(pais)
-      setAtracoes(await api.atracoes(pais))
+      const perfil = await api.perfil()
+      setTela(perfil.definido ? { nome: 'deck', viagem } : { nome: 'interesses', viagem })
     } catch (e) {
       setErro((e as Error).message)
-    } finally {
-      setImportando(false)
     }
   }
 
   return (
     <main className="app">
-      <header className="cabecalho">
-        <h1>HERMES</h1>
-        <span className={erro ? 'estado erro' : 'estado'}>
-          {erro ?? (saude ? `v${saude.versao} · esquema ${saude.esquema}` : 'conectando...')}
-        </span>
-      </header>
+      {tela.nome === 'inicio' && (
+        <header className="cabecalho">
+          <h1>HERMES</h1>
+          <span className={erro ? 'estado erro' : 'estado'}>
+            {erro ?? (saude ? `v${saude.versao}` : 'conectando...')}
+          </span>
+        </header>
+      )}
 
-      <section className="paises" aria-label="Países">
-        {paises.map((p) => (
-          <button
-            key={p.codigo}
-            className={p.codigo === pais ? 'pais selecionado' : 'pais'}
-            onClick={() => setPais(p.codigo)}
-          >
-            {p.nome}
-          </button>
-        ))}
-      </section>
-
-      {pais && (
-        <>
-          <div className="acoes">
-            <button onClick={importar} disabled={importando}>
-              {importando ? 'Importando...' : 'Importar catálogo'}
-            </button>
-            <span className="estado">{atracoes.length} atrações</span>
-          </div>
-          <ul className="cartoes">
-            {atracoes.map((a) => (
-              <li key={a.chave} className="cartao">
-                <span className="categoria">{a.categoria}</span>
-                <h2>{a.nome}</h2>
-                {a.descricao && <p>{a.descricao}</p>}
-                <div className="fonte">
-                  Fonte: {a.fonte ?? 'desconhecida'}
-                  {a.fonte_tipo && ` (${a.fonte_tipo})`}
-                  {a.licenca && ` · ${a.licenca}`}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
+      {tela.nome === 'inicio' && (
+        <Inicio paises={paises} aoAtualizarPaises={atualizarPaises} aoAbrirViagem={abrirViagem} />
+      )}
+      {tela.nome === 'interesses' && (
+        <Interesses categorias={categorias} aoConcluir={() => setTela({ nome: 'deck', viagem: tela.viagem })} />
+      )}
+      {tela.nome === 'deck' && (
+        <Deck
+          viagem={tela.viagem}
+          categorias={categorias}
+          aoVoltar={() => setTela({ nome: 'inicio' })}
+          aoAbrirSelecao={() => setTela({ nome: 'selecao', viagem: tela.viagem })}
+        />
+      )}
+      {tela.nome === 'selecao' && (
+        <Selecao viagem={tela.viagem} aoVoltarAoDeck={() => setTela({ nome: 'deck', viagem: tela.viagem })} />
       )}
     </main>
   )

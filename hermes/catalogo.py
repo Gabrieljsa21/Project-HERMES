@@ -1,56 +1,146 @@
 """Importação do catálogo: provedores -> camada bruta -> catálogo tratado.
 
-A reimportação atualiza nome, coordenadas e descrição pela chave persistente
-e nunca toca em `reacao`, `perfil_viagem` nem `viagem`.
+A busca nos provedores (lenta, pela rede) acontece fora da trava do banco; a
+gravação acontece de uma vez, numa transação. A reimportação atualiza nome,
+coordenadas, descrição e foto pela chave persistente e nunca toca em
+`reacao`, `perfil_viagem` nem `viagem`.
 """
 
 import json
+import math
 import sqlite3
 from datetime import datetime
 
+from hermes import banco
+from hermes.categorias import CATEGORIAS
 from hermes.provedores import provedores_do_pais
-from hermes.provedores.base import Fonte
+from hermes.provedores.base import CidadeImportada, Fonte, LugarImportado, Progresso
+
+# Atração a mais de 80 km de qualquer cidade importada fica sem cidade.
+DISTANCIA_MAXIMA_CIDADE_KM = 80
 
 
 def _agora() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def _gravar_fonte(conexao: sqlite3.Connection, fonte: Fonte) -> int:
-    cursor = conexao.execute(
-        "INSERT INTO fonte (provedor, url, licenca, autor, trecho, tipo, confianca, verificado_em) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (fonte.provedor, fonte.url, fonte.licenca, fonte.autor, fonte.trecho,
-         fonte.tipo, fonte.confianca, fonte.verificado_em),
-    )
-    return cursor.lastrowid
+def distancia_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Distância em linha reta (haversine)."""
+    raio = 6371.0
+    dlat, dlon = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = (math.sin(dlat / 2) ** 2
+         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2)
+    return 2 * raio * math.asin(math.sqrt(a))
 
 
-def importar_lugares(conexao: sqlite3.Connection, pais: str, config_pais: dict) -> int:
-    """Importa as atrações do país pelos provedores habilitados. Devolve quantas gravou."""
-    total = 0
+def cidade_mais_proxima(latitude, longitude, cidades: list[CidadeImportada]) -> str | None:
+    if latitude is None or longitude is None or not cidades:
+        return None
+    distancia, chave = min((distancia_km(latitude, longitude, c.latitude, c.longitude), c.chave) for c in cidades)
+    return chave if distancia <= DISTANCIA_MAXIMA_CIDADE_KM else None
+
+
+class _Fontes:
+    """Grava cada fonte distinta uma única vez por importação."""
+
+    def __init__(self, conexao: sqlite3.Connection):
+        self.conexao = conexao
+        self.ids: dict[Fonte, int] = {}
+
+    def id(self, fonte: Fonte | None) -> int | None:
+        if fonte is None:
+            return None
+        if fonte not in self.ids:
+            self.ids[fonte] = self.conexao.execute(
+                "INSERT INTO fonte (provedor, url, licenca, autor, trecho, tipo, confianca, verificado_em) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (fonte.provedor, fonte.url, fonte.licenca, fonte.autor, fonte.trecho,
+                 fonte.tipo, fonte.confianca, fonte.verificado_em),
+            ).lastrowid
+        return self.ids[fonte]
+
+
+def buscar_pais(pais: str, config_pais: dict, progresso: Progresso) -> tuple[list[CidadeImportada], list[tuple[str, LugarImportado]]]:
+    """Consulta todos os provedores do país (rede, sem tocar no banco)."""
+    cidades = [cidade for provedor in provedores_do_pais("cidades", config_pais)
+               for cidade in provedor.buscar(pais, config_pais, progresso)]
+    lugares = [(provedor.nome, lugar) for provedor in provedores_do_pais("lugares", config_pais)
+               for lugar in provedor.buscar(pais, config_pais, progresso)]
+    return cidades, lugares
+
+
+def gravar_pais(conexao: sqlite3.Connection, pais: str, cidades: list[CidadeImportada],
+                lugares: list[tuple[str, LugarImportado]]) -> dict:
+    """Grava cidades, regiões e atrações numa transação. Devolve as contagens."""
     agora = _agora()
-    for provedor in provedores_do_pais("lugares", config_pais):
-        fontes_gravadas: dict[Fonte, int] = {}
-        for lugar in provedor.buscar(pais):
+    with banco.trava:
+        fontes = _Fontes(conexao)
+        for cidade in cidades:
+            if cidade.regiao_chave:
+                conexao.execute(
+                    "INSERT INTO regiao (chave, pais, nome) VALUES (?, ?, ?) "
+                    "ON CONFLICT(chave) DO UPDATE SET nome = excluded.nome",
+                    (cidade.regiao_chave, pais, cidade.regiao_nome or cidade.regiao_chave),
+                )
+            conexao.execute(
+                "INSERT INTO cidade (chave, pais, regiao, nome, latitude, longitude, populacao, fonte_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(chave) DO UPDATE SET regiao = excluded.regiao, "
+                "nome = excluded.nome, latitude = excluded.latitude, longitude = excluded.longitude, "
+                "populacao = excluded.populacao, fonte_id = excluded.fonte_id",
+                (cidade.chave, pais, cidade.regiao_chave, cidade.nome, cidade.latitude, cidade.longitude,
+                 cidade.populacao, fontes.id(cidade.fonte)),
+            )
+
+        gravadas = 0
+        for provedor, lugar in lugares:
+            if lugar.categoria not in CATEGORIAS:
+                continue
             conexao.execute(
                 "INSERT INTO importacao_bruta (provedor, chave_externa, conteudo, importado_em) "
                 "VALUES (?, ?, ?, ?) ON CONFLICT(provedor, chave_externa) "
                 "DO UPDATE SET conteudo = excluded.conteudo, importado_em = excluded.importado_em",
-                (provedor.nome, lugar.chave, json.dumps(lugar.conteudo_bruto, ensure_ascii=False), agora),
+                (provedor, lugar.chave, json.dumps(lugar.conteudo_bruto, ensure_ascii=False), agora),
             )
-            if lugar.fonte not in fontes_gravadas:
-                fontes_gravadas[lugar.fonte] = _gravar_fonte(conexao, lugar.fonte)
             conexao.execute(
-                "INSERT INTO atracao (chave, pais, nome, descricao, categoria, latitude, longitude, "
-                "popularidade, fonte_id, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(chave) DO UPDATE SET nome = excluded.nome, descricao = excluded.descricao, "
-                "categoria = excluded.categoria, latitude = excluded.latitude, "
-                "longitude = excluded.longitude, popularidade = excluded.popularidade, "
-                "fonte_id = excluded.fonte_id, atualizado_em = excluded.atualizado_em",
-                (lugar.chave, pais, lugar.nome, lugar.descricao, lugar.categoria, lugar.latitude,
-                 lugar.longitude, lugar.popularidade, fontes_gravadas[lugar.fonte], agora),
+                "INSERT INTO atracao (chave, pais, cidade, nome, descricao, categoria, latitude, longitude, "
+                "popularidade, fonte_id, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(chave) DO UPDATE SET cidade = excluded.cidade, nome = excluded.nome, "
+                "descricao = excluded.descricao, categoria = excluded.categoria, "
+                "latitude = excluded.latitude, longitude = excluded.longitude, "
+                "popularidade = excluded.popularidade, fonte_id = excluded.fonte_id, "
+                "atualizado_em = excluded.atualizado_em",
+                (lugar.chave, pais, cidade_mais_proxima(lugar.latitude, lugar.longitude, cidades),
+                 lugar.nome, lugar.descricao, lugar.categoria, lugar.latitude, lugar.longitude,
+                 lugar.popularidade, fontes.id(lugar.fonte), agora),
             )
-            total += 1
-    conexao.commit()
-    return total
+            conexao.execute("DELETE FROM proveniencia_campo WHERE entidade = 'atracao' AND chave = ?", (lugar.chave,))
+            if lugar.fonte_descricao:
+                conexao.execute(
+                    "INSERT INTO proveniencia_campo (entidade, chave, campo, fonte_id) VALUES ('atracao', ?, 'descricao', ?)",
+                    (lugar.chave, fontes.id(lugar.fonte_descricao)),
+                )
+            conexao.execute("DELETE FROM imagem WHERE entidade = 'atracao' AND chave = ?", (lugar.chave,))
+            if lugar.imagem:
+                fonte_imagem = lugar.imagem.fonte
+                conexao.execute(
+                    "INSERT INTO imagem (entidade, chave, url, autor, licenca, fonte_id) VALUES ('atracao', ?, ?, ?, ?, ?)",
+                    (lugar.chave, lugar.imagem.url, fonte_imagem.autor, fonte_imagem.licenca, fontes.id(fonte_imagem)),
+                )
+            gravadas += 1
+
+        # Fontes de importações anteriores que nada mais referencia.
+        conexao.execute(
+            "DELETE FROM fonte WHERE id NOT IN ("
+            + " UNION ".join(f"SELECT fonte_id FROM {tabela} WHERE fonte_id IS NOT NULL"
+                             for tabela in ("regiao", "cidade", "atracao", "evento", "imagem", "proveniencia_campo"))
+            + ")"
+        )
+        conexao.commit()
+    return {"cidades": len(cidades), "atracoes": gravadas}
+
+
+def importar_pais(conexao: sqlite3.Connection, pais: str, config_pais: dict,
+                  progresso: Progresso = lambda mensagem: None) -> dict:
+    cidades, lugares = buscar_pais(pais, config_pais, progresso)
+    progresso("Gravando o catálogo")
+    return gravar_pais(conexao, pais, cidades, lugares)

@@ -1,4 +1,5 @@
--- Esquema do HERMES, versão 1.
+-- Esquema do HERMES. Bancos criados por este arquivo já nascem na versão
+-- atual (`VERSAO_ESQUEMA`); bancos antigos sobem pelas `MIGRACOES`.
 --
 -- Três camadas:
 --   1. importacao_bruta: o que cada provedor devolveu, sem tratamento.
@@ -64,6 +65,7 @@ CREATE TABLE IF NOT EXISTS cidade (
     nome TEXT NOT NULL,
     latitude REAL,
     longitude REAL,
+    populacao INTEGER,
     fonte_id INTEGER REFERENCES fonte(id)
 );
 

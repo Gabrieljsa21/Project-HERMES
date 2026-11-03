@@ -2,8 +2,14 @@
   "JP": {
     "nome": "Japão",
     "moeda": "JPY",
+    "wikidata": "Q17",
+    "classe_regiao": "Q50337",
+    "populacao_minima_cidade": 150000,
+    "limite_por_classe": 40,
+    "minimo_sitelinks": 6,
     "provedores": {
-      "lugares": ["exemplo"]
+      "cidades": ["wikidata"],
+      "lugares": ["wikidata"]
     }
   }
 }

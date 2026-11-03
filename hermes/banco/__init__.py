@@ -1,16 +1,26 @@
 """Acesso ao SQLite do HERMES."""
 
 import sqlite3
+import threading
 from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 1
+VERSAO_ESQUEMA = 2
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
+
+# Passos para levar um banco da versão anterior até a chave do dicionário.
+MIGRACOES = {
+    2: ["ALTER TABLE cidade ADD COLUMN populacao INTEGER"],
+}
+
+# A API atende cada pedido numa thread e a importação roda em outra; todo
+# acesso à conexão compartilhada passa por esta trava.
+trava = threading.RLock()
 
 
 def conectar(caminho: Path | str = CAMINHO_BANCO) -> sqlite3.Connection:
-    """Abre o banco, criando o esquema na primeira vez."""
+    """Abre o banco, criando o esquema na primeira vez e migrando bancos antigos."""
     if str(caminho) != ":memory:":
         Path(caminho).parent.mkdir(parents=True, exist_ok=True)
     conexao = sqlite3.connect(caminho, check_same_thread=False)
@@ -22,8 +32,14 @@ def conectar(caminho: Path | str = CAMINHO_BANCO) -> sqlite3.Connection:
 
 def _criar_esquema(conexao: sqlite3.Connection) -> None:
     conexao.executescript(_ARQUIVO_ESQUEMA.read_text(encoding="utf-8"))
-    if conexao.execute("SELECT versao FROM versao_esquema").fetchone() is None:
+    linha = conexao.execute("SELECT versao FROM versao_esquema").fetchone()
+    if linha is None:
         conexao.execute("INSERT INTO versao_esquema (versao) VALUES (?)", (VERSAO_ESQUEMA,))
+    else:
+        for alvo in range(linha["versao"] + 1, VERSAO_ESQUEMA + 1):
+            for comando in MIGRACOES[alvo]:
+                conexao.execute(comando)
+            conexao.execute("UPDATE versao_esquema SET versao = ?", (alvo,))
     conexao.commit()
 
 

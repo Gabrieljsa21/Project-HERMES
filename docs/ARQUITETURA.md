@@ -24,23 +24,24 @@ frontend/ (React + TypeScript + Vite, mobile-first)
    ▼
 hermes/api (FastAPI, porta 8790)
    ├── catalogo           importação: provedores -> bruto -> catálogo
-   ├── descoberta         deck de cards (Fase 1)
-   ├── recomendacao       perfil de viagem e ordem do deck (Fase 1)
+   ├── importacao         importação em segundo plano, com andamento
+   ├── recomendacao       perfil de viagem, reações e ordem do deck
+   ├── categorias         categorias genéricas de atração
    ├── sazonalidade       períodos recomendados (Fase 2)
    ├── roteiro            distribuição de noites e dias (Fase 3)
    ├── hospedagem         faixas estimadas por cidade (Fase 4)
    ├── orcamento          custos e câmbio (Fase 4)
-   ├── provedores/        lugares, eventos, imagens, clima, câmbio
+   ├── provedores/        cidades, lugares (e depois eventos, clima, câmbio)
    └── banco/             SQLite (data/hermes.db)
 ```
 
 Os módulos de fases futuras só são criados quando a fase começa.
 
-O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HOST=0.0.0.0`) e, a partir do fim da Fase 1, dentro da GAIA via WebEngine. Se a GAIA precisar conversar com a página, a ponte é o `QWebChannel`, sem criar uma segunda interface.
+O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HOST=0.0.0.0`) e dentro da GAIA (0.20.0+), num `QWebEngineView` aberto pelo botão "✈️ Viagens" (`ui/qt_modais/viagens.py`). A GAIA sobe o HERMES com `pythonw -m hermes.main` quando a janela abre; sem console, `hermes/main.py` manda a saída para `logs/hermes.log`. Se a GAIA precisar conversar com a página, a ponte é o `QWebChannel`, sem criar uma segunda interface.
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema`.
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 2). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -79,6 +80,15 @@ A interface mostra quatro estados derivados deles: confirmado, recorrente (sem c
 - `reacao` guarda a última reação por item e viagem; `reacao_historico` guarda todas.
 - `perfil_viagem` é do usuário, não da viagem: o que se aprende no Japão vale para o próximo país.
 
+## Motor de recomendação (`hermes/recomendacao.py`)
+
+Determinístico, sem LLM.
+
+- **Peso por categoria**, 1,0 de partida; a pergunta inicial põe 1,6 nas escolhidas. Ajustes por reação: curtir +0,25, talvez +0,10, já conheço +0,10, descartar -0,15, abrir detalhes +0,05 (uma vez por card e viagem). Limites 0,2 a 3,0. Trocar de reação aplica a diferença; desfazer aplica o inverso.
+- **Nota do card:** peso da categoria × (0,35 + 0,65 × popularidade normalizada em log), com desconto para card sem foto (×0,85) ou sem resumo (×0,9). Popularidade = número de artigos da Wikipedia sobre o lugar (sitelinks).
+- **Variedade:** cada card da mesma categoria já escolhido no lote (ou nas 4 últimas reações) multiplica a nota por 0,8; repetir a categoria do card anterior, por 0,7.
+- **Exploração:** a cada 5 cards, o lugar mais famoso da categoria de menor peso, marcado como `exploracao`. Com filtro de categoria ou busca, não há exploração nem penalidade de sequência.
+
 ## Provedores
 
 `hermes/provedores/base.py` define o contrato. Um provedor só busca e devolve dados com a `Fonte` de cada um; quem grava é `hermes/catalogo.py`.
@@ -91,7 +101,21 @@ Para adicionar uma fonte:
 
 Os motores (descoberta, recomendação, roteiro) não conhecem provedores nem países. Um país pode usar fontes diferentes de outro sem regra específica no motor.
 
-Tipos: `lugares`, `eventos`, `imagens`, `clima`, `cambio`.
+Tipos: `cidades`, `lugares`, `eventos`, `imagens`, `clima`, `cambio`. A assinatura é `buscar(pais, config_pais, progresso)`; `progresso` recebe mensagens curtas de andamento para a tela.
+
+Configuração por país em `config/paises.json`: QID do país no Wikidata (`wikidata`), classe da região de primeiro nível (`classe_regiao`, prefeitura no Japão), população mínima das cidades, `limite_por_classe` e `minimo_sitelinks`.
+
+### Provedor de lugares do Wikidata
+
+Consultar classe por classe com `wdt:P31/wdt:P279*` estourava o tempo do serviço SPARQL (templos levaram 3 minutos, com novas tentativas). A busca virou três passos:
+
+1. todos os lugares do país com coordenada e pelo menos `minimo_sitelinks` artigos, com as classes de cada um (cerca de 50 s para o Japão);
+2. todas as subclasses das classes de interesse e das excluídas (3 s);
+3. detalhes (nome, coordenada, foto, artigos pt/en) só dos escolhidos, em lotes de 150.
+
+A classificação acontece em Python (`classificar`): vale a primeira classe da lista `CLASSES` que cobre algum tipo do lugar; lugares de classes `EXCLUIDAS` (cidade, município, bolsa de valores) nunca viram card. Depois vêm os resumos da Wikipedia (português, senão inglês, em lotes de 20) e autor e licença das fotos no Commons (lotes de 50). As APIs da Wikimedia exigem User-Agent com contato (`hermes/provedores/http.py`, que também respeita `Retry-After` nos 429).
+
+A cidade de cada atração é a cidade importada mais próxima, até 80 km (`catalogo.cidade_mais_proxima`).
 
 ## Fluxo de extração de eventos (Fase 2)
 
@@ -111,15 +135,25 @@ ICS e RSS são lidos diretamente quando existirem. Scrapers dedicados por site s
 
 PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamento separa **taxa de referência** de **custo efetivo** (spread e IOF configuráveis, sem valor fixo no código).
 
-## API (Fase 0)
+## API
 
 | Rota | Função |
 |---|---|
 | `GET /api/saude` | Estado, versão do app e do esquema |
-| `GET /api/paises` | Países configurados |
+| `GET /api/categorias` | Categorias de atração |
+| `GET /api/paises` | Países configurados, com o total de atrações |
 | `GET /api/provedores` | Provedores registrados e habilitados por país |
-| `POST /api/paises/{codigo}/importar` | Importa as atrações pelos provedores do país |
-| `GET /api/paises/{codigo}/atracoes` | Atrações do catálogo com a fonte |
+| `POST /api/paises/{codigo}/importar` | Começa a importação em segundo plano |
+| `GET /api/paises/{codigo}/importacao` | Andamento: `parada`, `importando`, `concluida` ou `erro` |
+| `GET /api/perfil` | Pesos por categoria e se a pergunta inicial já foi respondida |
+| `PUT /api/perfil/interesses` | Resposta da pergunta inicial |
+| `POST /api/viagens`, `GET /api/viagens` | Cria e lista viagens |
+| `GET /api/viagens/{id}` | Viagem com contagem por reação |
+| `GET /api/viagens/{id}/deck` | Próximos cards (`quantidade`, `categoria`, `busca`, `excluir`) |
+| `GET /api/viagens/{id}/cards` | Cards com a reação atual (`reacao`, `categoria`, `busca`) |
+| `POST /api/viagens/{id}/reacoes` | Grava ou troca uma reação |
+| `DELETE /api/viagens/{id}/reacoes/{chave}` | Desfaz a reação (o card volta ao deck) |
+| `POST /api/viagens/{id}/detalhes/{chave}` | Sinal de interesse ao abrir os detalhes |
 
 ## Decisões e referências
 

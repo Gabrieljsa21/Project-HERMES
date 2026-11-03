@@ -2,7 +2,7 @@
 
 Planejador de viagens pessoal. Você escolhe o país, o HERMES apresenta atrações, eventos e locais famosos em cards, aprende com suas reações e transforma as escolhas em uma viagem concreta: quando ir, quanto custa, onde ficar e o que fazer em cada dia.
 
-> Estado atual: **Fase 0 (Fundação)**. Backend, banco, camada de provedores e uma tela de verificação funcionam. O deck de cards chega na Fase 1. Ver [docs/TODO.md](docs/TODO.md).
+> Estado atual: **Fase 1 (Descoberta)**. Catálogo real do Japão (Wikidata, Wikipedia e Commons), deck com as quatro reações, perfil de viagem e seleção. Também abre pela GAIA (Painel → "✈️ Viagens"). Período ideal, roteiro e orçamento chegam nas próximas fases. Ver [docs/FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md) e [docs/TODO.md](docs/TODO.md).
 
 ## Como funciona (visão do produto)
 

@@ -5,16 +5,33 @@ GAIA via WebEngine: o FastAPI entrega `frontend/dist` na raiz e a API em `/api`.
 """
 
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from hermes import __version__, banco
-from hermes.catalogo import importar_lugares
+from hermes import __version__, banco, recomendacao
+from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
+from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
+
+
+class NovaViagem(BaseModel):
+    pais: str
+    nome: str
+
+
+class Interesses(BaseModel):
+    categorias: list[str]
+
+
+class NovaReacao(BaseModel):
+    chave: str
+    tipo: str
 
 
 def criar_app(
@@ -25,17 +42,42 @@ def criar_app(
     paises = carregar_paises() if paises is None else paises
     conexao: sqlite3.Connection = banco.conectar(caminho_banco)
     banco.sincronizar_paises(conexao, paises)
+    importacoes = Importacoes(conexao, paises)
 
     app = FastAPI(title="HERMES", version=__version__)
+    app.state.conexao = conexao
+    app.state.importacoes = importacoes
+
+    def exigir_pais(codigo: str) -> None:
+        if codigo not in paises:
+            raise HTTPException(404, f"País não configurado: {codigo}")
+
+    def exigir_viagem(viagem_id: int) -> dict:
+        with banco.trava:
+            linha = conexao.execute("SELECT * FROM viagem WHERE id = ?", (viagem_id,)).fetchone()
+        if linha is None:
+            raise HTTPException(404, f"Viagem não encontrada: {viagem_id}")
+        return dict(linha)
 
     @app.get("/api/saude")
     def saude():
-        return {"status": "ok", "versao": __version__, "esquema": banco.versao(conexao)}
+        with banco.trava:
+            esquema = banco.versao(conexao)
+        return {"status": "ok", "versao": __version__, "esquema": esquema}
+
+    @app.get("/api/categorias")
+    def listar_categorias():
+        return [{"codigo": codigo, "nome": nome} for codigo, nome in CATEGORIAS.items()]
+
+    # --- Países e catálogo ---------------------------------------------------
 
     @app.get("/api/paises")
     def listar_paises():
-        return [{"codigo": codigo, "nome": dados["nome"], "moeda": dados["moeda"]}
-                for codigo, dados in paises.items()]
+        with banco.trava:
+            contagem = {linha["pais"]: linha["total"] for linha in
+                        conexao.execute("SELECT pais, COUNT(*) AS total FROM atracao GROUP BY pais")}
+        return [{"codigo": codigo, "nome": dados["nome"], "moeda": dados["moeda"],
+                 "atracoes": contagem.get(codigo, 0)} for codigo, dados in paises.items()]
 
     @app.get("/api/provedores")
     def listar_provedores():
@@ -46,22 +88,102 @@ def criar_app(
 
     @app.post("/api/paises/{codigo}/importar")
     def importar(codigo: str):
-        if codigo not in paises:
-            raise HTTPException(404, f"País não configurado: {codigo}")
-        return {"importadas": importar_lugares(conexao, codigo, paises[codigo])}
+        exigir_pais(codigo)
+        importacoes.iniciar(codigo)
+        return importacoes.estado(codigo)
 
-    @app.get("/api/paises/{codigo}/atracoes")
-    def listar_atracoes(codigo: str):
-        if codigo not in paises:
-            raise HTTPException(404, f"País não configurado: {codigo}")
-        linhas = conexao.execute(
-            "SELECT a.chave, a.nome, a.descricao, a.categoria, a.latitude, a.longitude, "
-            "f.provedor AS fonte, f.tipo AS fonte_tipo, f.licenca, f.url AS fonte_url "
-            "FROM atracao a LEFT JOIN fonte f ON f.id = a.fonte_id "
-            "WHERE a.pais = ? ORDER BY a.popularidade DESC, a.nome",
-            (codigo,),
-        ).fetchall()
+    @app.get("/api/paises/{codigo}/importacao")
+    def estado_importacao(codigo: str):
+        exigir_pais(codigo)
+        return importacoes.estado(codigo)
+
+    # --- Perfil --------------------------------------------------------------
+
+    @app.get("/api/perfil")
+    def perfil():
+        return {"definido": recomendacao.perfil_definido(conexao), "pesos": recomendacao.pesos(conexao)}
+
+    @app.put("/api/perfil/interesses")
+    def definir_interesses(corpo: Interesses):
+        try:
+            return {"definido": True, "pesos": recomendacao.definir_interesses(conexao, corpo.categorias)}
+        except ValueError as erro:
+            raise HTTPException(422, str(erro)) from erro
+
+    # --- Viagens -------------------------------------------------------------
+
+    @app.post("/api/viagens")
+    def criar_viagem(corpo: NovaViagem):
+        exigir_pais(corpo.pais)
+        with banco.trava:
+            viagem_id = conexao.execute(
+                "INSERT INTO viagem (pais, nome, criado_em) VALUES (?, ?, ?)",
+                (corpo.pais, corpo.nome.strip() or paises[corpo.pais]["nome"],
+                 datetime.now().isoformat(timespec="seconds")),
+            ).lastrowid
+            conexao.commit()
+        return exigir_viagem(viagem_id)
+
+    @app.get("/api/viagens")
+    def listar_viagens():
+        with banco.trava:
+            linhas = conexao.execute(
+                "SELECT v.*, "
+                "(SELECT COUNT(*) FROM reacao r WHERE r.viagem_id = v.id AND r.tipo = 'curtir') AS curtidas, "
+                "(SELECT COUNT(*) FROM reacao r WHERE r.viagem_id = v.id) AS reacoes "
+                "FROM viagem v ORDER BY v.id DESC"
+            ).fetchall()
         return [dict(linha) for linha in linhas]
+
+    @app.get("/api/viagens/{viagem_id}")
+    def obter_viagem(viagem_id: int):
+        viagem = exigir_viagem(viagem_id)
+        with banco.trava:
+            contagem = {linha["tipo"]: linha["total"] for linha in conexao.execute(
+                "SELECT tipo, COUNT(*) AS total FROM reacao WHERE viagem_id = ? GROUP BY tipo", (viagem_id,))}
+            total = conexao.execute("SELECT COUNT(*) FROM atracao WHERE pais = ?", (viagem["pais"],)).fetchone()[0]
+        return {**viagem, "reacoes": {tipo: contagem.get(tipo, 0) for tipo in recomendacao.TIPOS_REACAO},
+                "atracoes": total}
+
+    @app.get("/api/viagens/{viagem_id}/deck")
+    def deck(viagem_id: int, quantidade: int = 8, categoria: str | None = None,
+             busca: str | None = None, excluir: str = ""):
+        exigir_viagem(viagem_id)
+        return recomendacao.montar_deck(conexao, viagem_id, min(quantidade, 30), categoria or None,
+                                        busca or None, frozenset(filter(None, excluir.split(","))))
+
+    @app.get("/api/viagens/{viagem_id}/cards")
+    def cards(viagem_id: int, reacao: str | None = None, categoria: str | None = None, busca: str | None = None):
+        exigir_viagem(viagem_id)
+        return recomendacao.listar_cards(conexao, viagem_id, categoria or None, busca or None, reacao or None)
+
+    @app.post("/api/viagens/{viagem_id}/reacoes")
+    def reagir(viagem_id: int, corpo: NovaReacao):
+        exigir_viagem(viagem_id)
+        try:
+            recomendacao.reagir(conexao, viagem_id, corpo.chave, corpo.tipo)
+        except ValueError as erro:
+            raise HTTPException(422, str(erro)) from erro
+        except KeyError as erro:
+            raise HTTPException(404, f"Atração não encontrada: {corpo.chave}") from erro
+        return {"ok": True}
+
+    @app.delete("/api/viagens/{viagem_id}/reacoes/{chave}")
+    def desfazer(viagem_id: int, chave: str):
+        exigir_viagem(viagem_id)
+        if not recomendacao.desfazer(conexao, viagem_id, chave):
+            raise HTTPException(404, "Sem reação para desfazer")
+        return {"ok": True}
+
+    @app.post("/api/viagens/{viagem_id}/detalhes/{chave}")
+    def detalhes(viagem_id: int, chave: str):
+        exigir_viagem(viagem_id)
+        try:
+            return {"contou": recomendacao.registrar_detalhes(conexao, viagem_id, chave)}
+        except KeyError as erro:
+            raise HTTPException(404, f"Atração não encontrada: {chave}") from erro
+
+    # --- Frontend ------------------------------------------------------------
 
     if (pasta_frontend / "index.html").exists():
         app.mount("/assets", StaticFiles(directory=pasta_frontend / "assets"), name="assets")

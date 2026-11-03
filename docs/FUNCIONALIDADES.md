@@ -2,21 +2,38 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.1.0 (Fase 0: Fundação)
+## Versão 0.2.0 (Fase 1: Descoberta)
 
-### Tela de verificação
+Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
-Abre em `http://localhost:8790` (ou pelo IP do PC, no celular).
+### Início
 
-- **Cabeçalho:** mostra a versão do app e do esquema do banco, ou o erro se o backend não responder.
-- **Países:** um botão por país configurado em `config/paises.json` (hoje só o Japão).
-- **Importar catálogo:** roda os provedores de lugares habilitados para o país e grava o resultado. Hoje o único provedor é o de exemplo, com três lugares fixos (Fushimi Inari-taisha, Akihabara e Dotonbori).
-- **Lista de atrações:** categoria, nome, descrição e a fonte de cada uma (provedor, tipo e licença).
+- **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
+- **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações.
+- **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela. Leva cerca de 2 minutos para o Japão. Atualizar não apaga reações nem viagens.
 
-Ainda não há deck de cards, reações pela interface, perfil de viagem nem roteiro.
+### Pergunta inicial
 
-### Backend
+Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura). As escolhidas aparecem primeiro. "Pular" começa com todas iguais.
 
-- API local na porta `8790` (rotas em [ARQUITETURA.md](ARQUITETURA.md#api-fase-0)).
-- Banco SQLite em `data/hermes.db`, criado na primeira execução.
-- Reimportar o catálogo atualiza as atrações sem apagar reações.
+### Deck
+
+- Um card por vez: foto, categoria, nome, cidade e prefeitura, e o começo do resumo.
+- **Reações:** arraste o card para a direita (curtir), esquerda (descartar), baixo (talvez) ou cima (já conheço). Os quatro botões embaixo fazem o mesmo. No PC: setas do teclado → ← ↓ ↑.
+- **Desfazer:** botão "Desfazer" ou tecla "Z" devolve o último card.
+- **Ver mais:** mostra o resumo completo e os créditos (autor e licença da foto, fonte do texto e dos dados, com links). Abrir os detalhes conta como um leve interesse na categoria.
+- **Ordem:** o HERMES prioriza as categorias de que você mais gosta e os lugares mais famosos, evita repetir a mesma categoria em sequência e, a cada cinco cards, mostra um "Algo diferente" da categoria que você menos curtiu, para não fechar o perfil cedo demais.
+- **Filtros:** categoria e busca por nome, cidade ou prefeitura (sem diferenciar acento nem maiúsculas). Com filtro, a ordem é só por popularidade.
+- **Pronto:** abre a seleção a qualquer momento.
+
+### Seleção
+
+Abas Curtidas, Talvez, Já conheço e Descartadas. Em cada lugar: trocar para outra reação ou "Devolver ao deck". O roteiro com dias e cidades chega na Fase 3.
+
+### Perfil de viagem
+
+É do usuário, não da viagem: o que se aprende no Japão vale para o próximo país. Cada reação muda o peso da categoria do card (curtir +0,25, talvez e já conheço +0,10, descartar -0,15), entre 0,2 e 3,0.
+
+### Catálogo do Japão (importação de 2026-11-03)
+
+644 atrações, 638 com foto e quase todas com resumo; 159 cidades e 47 prefeituras. Distribuição: natureza 243, cultura 183, arquitetura 99, parques 60, bairros 40, compras 16, gastronomia 3 (lacuna conhecida, ver TODO).

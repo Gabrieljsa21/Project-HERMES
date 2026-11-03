@@ -6,11 +6,15 @@ Para adicionar uma fonte, crie a classe, decore com `@registrar` e habilite o
 nome dela no país em `config/paises.json`.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
-TIPOS_PROVEDOR = ("lugares", "eventos", "imagens", "clima", "cambio")
+TIPOS_PROVEDOR = ("cidades", "lugares", "eventos", "imagens", "clima", "cambio")
+
+# Recebe uma mensagem curta de andamento ("Santuários: 60 lugares").
+Progresso = Callable[[str], None]
 
 
 @dataclass(frozen=True)
@@ -26,22 +30,48 @@ class Fonte:
 
 
 @dataclass(frozen=True)
+class ImagemImportada:
+    url: str
+    fonte: Fonte         # autor, licença e página da imagem
+
+
+@dataclass(frozen=True)
+class CidadeImportada:
+    chave: str
+    nome: str
+    fonte: Fonte
+    latitude: float
+    longitude: float
+    populacao: int | None = None
+    regiao_chave: str | None = None
+    regiao_nome: str | None = None
+
+
+@dataclass(frozen=True)
 class LugarImportado:
     chave: str           # persistente: "wikidata:Q123", "osm:node/456"
     nome: str
-    categoria: str
+    categoria: str       # uma das chaves de hermes.categorias.CATEGORIAS
     fonte: Fonte
     conteudo_bruto: dict
     descricao: str | None = None
+    fonte_descricao: Fonte | None = None
+    imagem: ImagemImportada | None = None
     latitude: float | None = None
     longitude: float | None = None
     popularidade: float = 0.0
 
 
+class ProvedorCidades(Protocol):
+    nome: str
+
+    def buscar(self, pais: str, config_pais: dict, progresso: Progresso) -> list[CidadeImportada]: ...
+
+
 class ProvedorLugares(Protocol):
     nome: str
 
-    def buscar(self, pais: str) -> list[LugarImportado]: ...
+    def buscar(self, pais: str, config_pais: dict, progresso: Progresso) -> list[LugarImportado]: ...
 
 
 _REGISTRO: dict[str, dict[str, type]] = {tipo: {} for tipo in TIPOS_PROVEDOR}

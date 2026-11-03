@@ -1,20 +1,14 @@
+import sqlite3
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import PAISES
 from hermes import banco
 from hermes.api import criar_app
-from hermes.catalogo import importar_lugares
-from hermes.provedores import provedores_do_pais, provedores_registrados
-
-PAISES = {"JP": {"nome": "Japão", "moeda": "JPY", "provedores": {"lugares": ["exemplo"]}}}
-
-
-@pytest.fixture
-def conexao():
-    conexao = banco.conectar(":memory:")
-    banco.sincronizar_paises(conexao, PAISES)
-    yield conexao
-    conexao.close()
+from hermes.catalogo import cidade_mais_proxima, importar_pais
+from hermes.provedores import CidadeImportada, Fonte, provedores_do_pais, provedores_registrados
 
 
 def test_esquema_criado_com_versao(conexao):
@@ -24,8 +18,27 @@ def test_esquema_criado_com_versao(conexao):
     assert conexao.execute("SELECT COUNT(*) FROM versao_esquema").fetchone()[0] == 1
 
 
-def test_provedor_exemplo_registrado():
-    assert "exemplo" in provedores_registrados()["lugares"]
+def test_migracao_da_versao_1(tmp_path):
+    caminho = tmp_path / "antigo.db"
+    antigo = sqlite3.connect(caminho)
+    antigo.executescript(
+        "CREATE TABLE versao_esquema (versao INTEGER NOT NULL); INSERT INTO versao_esquema VALUES (1);"
+        "CREATE TABLE cidade (chave TEXT PRIMARY KEY, pais TEXT NOT NULL, regiao TEXT, nome TEXT NOT NULL,"
+        " latitude REAL, longitude REAL, fonte_id INTEGER);"
+    )
+    antigo.commit()
+    antigo.close()
+
+    conexao = banco.conectar(caminho)
+    assert banco.versao(conexao) == banco.VERSAO_ESQUEMA
+    colunas = {linha["name"] for linha in conexao.execute("PRAGMA table_info(cidade)")}
+    assert "populacao" in colunas
+
+
+def test_provedores_registrados():
+    registrados = provedores_registrados()
+    assert {"exemplo", "wikidata"} <= set(registrados["lugares"])
+    assert {"exemplo", "wikidata"} <= set(registrados["cidades"])
 
 
 def test_provedor_desconhecido_no_pais_falha():
@@ -33,43 +46,96 @@ def test_provedor_desconhecido_no_pais_falha():
         provedores_do_pais("lugares", {"provedores": {"lugares": ["inexistente"]}})
 
 
-def test_importacao_grava_bruto_catalogo_e_fonte(conexao):
-    assert importar_lugares(conexao, "JP", PAISES["JP"]) == 3
-    assert conexao.execute("SELECT COUNT(*) FROM importacao_bruta").fetchone()[0] == 3
-    linha = conexao.execute(
-        "SELECT f.tipo FROM atracao a JOIN fonte f ON f.id = a.fonte_id WHERE a.chave = 'exemplo:1'"
+def test_cidade_mais_proxima():
+    fonte = Fonte(provedor="teste", tipo="exemplo", confianca="baixa")
+    cidades = [CidadeImportada("a", "Quioto", fonte, 35.0116, 135.7681),
+               CidadeImportada("b", "Tóquio", fonte, 35.6895, 139.6917)]
+    assert cidade_mais_proxima(34.9671, 135.7727, cidades) == "a"
+    # Monte Fuji fica a mais de 80 km de Quioto e de Tóquio.
+    assert cidade_mais_proxima(35.3606, 138.7274, cidades) is None
+    assert cidade_mais_proxima(None, None, cidades) is None
+
+
+def test_importacao_grava_bruto_catalogo_cidades_e_fonte(catalogo):
+    assert catalogo.execute("SELECT COUNT(*) FROM importacao_bruta").fetchone()[0] == 6
+    assert catalogo.execute("SELECT COUNT(*) FROM cidade").fetchone()[0] == 3
+    assert catalogo.execute("SELECT COUNT(*) FROM regiao").fetchone()[0] == 3
+    linha = catalogo.execute(
+        "SELECT f.tipo, c.nome AS cidade FROM atracao a JOIN fonte f ON f.id = a.fonte_id "
+        "JOIN cidade c ON c.chave = a.cidade WHERE a.nome = 'Fushimi Inari-taisha'"
     ).fetchone()
-    assert linha["tipo"] == "exemplo"
+    assert (linha["tipo"], linha["cidade"]) == ("exemplo", "Quioto")
 
 
-def test_reimportacao_preserva_reacoes(conexao):
-    importar_lugares(conexao, "JP", PAISES["JP"])
-    conexao.execute("INSERT INTO viagem (id, pais, nome, criado_em) VALUES (1, 'JP', 'Teste', '2026-11-03')")
-    conexao.execute(
+def test_reimportacao_preserva_reacoes_e_nao_acumula_fontes(catalogo):
+    catalogo.execute(
         "INSERT INTO reacao (viagem_id, entidade, chave, tipo, criado_em) "
         "VALUES (1, 'atracao', 'exemplo:2', 'curtir', '2026-11-03')"
     )
-    conexao.commit()
+    catalogo.commit()
+    fontes_antes = catalogo.execute("SELECT COUNT(*) FROM fonte").fetchone()[0]
 
-    importar_lugares(conexao, "JP", PAISES["JP"])
+    importar_pais(catalogo, "JP", PAISES["JP"])
 
-    assert conexao.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == 3
-    assert conexao.execute("SELECT tipo FROM reacao WHERE chave = 'exemplo:2'").fetchone()["tipo"] == "curtir"
+    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == 6
+    assert catalogo.execute("SELECT tipo FROM reacao WHERE chave = 'exemplo:2'").fetchone()["tipo"] == "curtir"
+    assert catalogo.execute("SELECT COUNT(*) FROM fonte").fetchone()[0] == fontes_antes
 
 
 def test_evento_rejeita_estado_invalido(conexao):
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         conexao.execute(
             "INSERT INTO evento (chave, pais, nome, categoria, estado_edicao, tipo_data, recorrencia, "
             "atualizado_em) VALUES ('x', 'JP', 'X', 'festival', 'talvez', 'oficial', 'anual', '2026-11-03')"
         )
 
 
-def test_api_saude_paises_e_atracoes(tmp_path):
+def test_api_fluxo_completo(tmp_path):
     cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
     assert cliente.get("/api/saude").json()["status"] == "ok"
-    assert cliente.get("/api/paises").json() == [{"codigo": "JP", "nome": "Japão", "moeda": "JPY"}]
-    assert cliente.post("/api/paises/JP/importar").json() == {"importadas": 3}
-    atracoes = cliente.get("/api/paises/JP/atracoes").json()
-    assert {a["nome"] for a in atracoes} == {"Fushimi Inari-taisha", "Akihabara", "Dotonbori"}
-    assert cliente.get("/api/paises/XX/atracoes").status_code == 404
+
+    cliente.post("/api/paises/JP/importar")
+    for _ in range(50):
+        estado = cliente.get("/api/paises/JP/importacao").json()
+        if estado["situacao"] != "importando":
+            break
+        time.sleep(0.05)
+    assert estado["situacao"] == "concluida", estado
+    assert cliente.get("/api/paises").json()[0]["atracoes"] == 6
+
+    assert cliente.get("/api/perfil").json()["definido"] is False
+    assert cliente.put("/api/perfil/interesses", json={"categorias": ["cultura"]}).json()["pesos"]["cultura"] > 1
+    assert cliente.put("/api/perfil/interesses", json={"categorias": ["inexistente"]}).status_code == 422
+
+    viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Japão 2027"}).json()
+    deck = cliente.get(f"/api/viagens/{viagem['id']}/deck", params={"quantidade": 3}).json()
+    assert len(deck) == 3 and deck[0]["categoria"] == "cultura"
+
+    chave = deck[0]["chave"]
+    assert cliente.post(f"/api/viagens/{viagem['id']}/reacoes", json={"chave": chave, "tipo": "curtir"}).json()["ok"]
+    assert cliente.post(f"/api/viagens/{viagem['id']}/reacoes", json={"chave": chave, "tipo": "x"}).status_code == 422
+    curtidas = cliente.get(f"/api/viagens/{viagem['id']}/cards", params={"reacao": "curtir"}).json()
+    assert [c["chave"] for c in curtidas] == [chave]
+    assert cliente.get(f"/api/viagens/{viagem['id']}").json()["reacoes"]["curtir"] == 1
+
+    assert cliente.delete(f"/api/viagens/{viagem['id']}/reacoes/{chave}").json()["ok"]
+    assert cliente.get(f"/api/viagens/{viagem['id']}/cards", params={"reacao": "curtir"}).json() == []
+    assert cliente.get("/api/viagens/999/deck").status_code == 404
+
+
+def test_classificacao_wikidata_respeita_ordem_e_exclusoes():
+    from hermes.provedores.lugares.wikidata import classificar
+
+    subclasses = {
+        "Q44539": {"Q44539", "Q160742"},        # templo, mosteiro budista
+        "Q33506": {"Q33506"},                   # museu
+        "Q123705": {"Q123705"},                 # bairro
+        "Q515": {"Q515", "Q494721"},            # cidade, cidade do Japão
+        "Q11691": {"Q11691"},                   # bolsa de valores
+        "Q37654": {"Q37654", "Q11691"},         # mercado (inclui bolsa)
+    }
+    assert classificar({"Q160742", "Q33506"}, subclasses) == ("Q44539", "cultura")
+    assert classificar({"Q123705"}, subclasses) == ("Q123705", "bairros")
+    assert classificar({"Q494721", "Q123705"}, subclasses) is None
+    assert classificar({"Q11691"}, subclasses) is None
+    assert classificar({"Q999"}, subclasses) is None

@@ -6,9 +6,10 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 
 | Categoria | Principal | Complementar | Fase |
 |---|---|---|---|
-| Atrações | OpenStreetMap (importação por região) | Wikidata, OpenTripMap | 1 |
-| Locais históricos | Wikidata | Wikivoyage | 1 |
-| Fotos | Wikimedia Commons | - | 1 |
+| Atrações | Wikidata (**em uso** desde a 0.2.0) | OpenStreetMap, OpenTripMap (a fazer) | 1 |
+| Cidades e regiões | Wikidata (**em uso**) | - | 1 |
+| Resumos | Wikipedia pt, senão en (**em uso**) | Wikivoyage | 1 |
+| Fotos | Wikimedia Commons (**em uso**) | - | 1 |
 | Clima histórico | Open-Meteo Historical Weather API | - | 2 |
 | Eventos | Páginas oficiais (ICS, RSS, extração com LLM) | Ticketmaster Discovery, Wikipedia/Wikivoyage | 2 |
 | Rotas | OSRM | OpenStreetMap | 3 |
@@ -19,7 +20,8 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 ## Observações por fonte
 
 - **OpenStreetMap / Overpass:** importar e guardar em cache por região. Nunca consultar o Overpass durante o swipe: os servidores públicos têm política de uso e não garantem disponibilidade.
-- **Wikidata:** fonte da chave persistente (`wikidata:Q...`) sempre que o lugar tiver QID.
+- **Wikidata:** fonte da chave persistente (`wikidata:Q...`) sempre que o lugar tiver QID. Licença CC0. O serviço SPARQL corta consultas longas (cerca de 60 s) e devolve 429 para consultas seguidas; ver a estratégia de três passos em [ARQUITETURA.md](ARQUITETURA.md#provedor-de-lugares-do-wikidata). A cobertura de gastronomia é fraca (3 lugares no Japão).
+- **Wikipedia:** resumo de 3 frases (`prop=extracts`), CC BY-SA 4.0, com o link do artigo nos créditos do card.
 - **Wikimedia Commons:** guardar autor e licença de cada imagem em `imagem`/`fonte`. Algumas licenças exigem atribuição e compartilhamento pela mesma licença.
 - **Wikivoyage:** licença CC BY-SA 4.0. A atribuição aparece nos cards desde a Fase 1. As seções de hospedagem por cidade já trazem faixas econômica, média e confortável.
 - **Open-Meteo:** usar a **Historical Weather API** (reanálise desde 1940) para médias por mês. A Climate API é outra coisa (projeções de longo prazo).

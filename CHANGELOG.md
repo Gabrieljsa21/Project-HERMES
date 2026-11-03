@@ -4,6 +4,25 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-03
+
+### Adicionado
+
+- **Fase 1: Descoberta (2026-11-03)** - pedido do usuário ("Sim, Fase 1").
+  - **Catálogo real do Japão** pelo Wikidata, com resumo da Wikipedia (português, ou inglês quando não há artigo em português) e foto do Wikimedia Commons com autor e licença. Primeira importação: 644 atrações (638 com foto), 159 cidades e as 47 prefeituras, em cerca de 2 minutos. A busca é feita em três consultas rápidas (lugares populares do país, subclasses das classes de interesse, detalhes em lotes), porque consultar classe por classe estourava o tempo do serviço SPARQL (templos levaram 3 minutos). Cidades inteiras e bolsas de valores ficam de fora mesmo cabendo numa classe. Cada atração recebe a cidade importada mais próxima (até 80 km).
+  - **Importação em segundo plano**, com andamento na tela (`POST /api/paises/{codigo}/importar`, `GET .../importacao`). A gravação acontece de uma vez, numa transação, e não toca nas reações.
+  - **Perfil de viagem**: peso por categoria, ajustado por cada reação (curtir +0,25, talvez e já conheço +0,10, descartar -0,15; abrir os detalhes +0,05 uma vez por card). Trocar de reação desfaz o ajuste anterior. Pergunta inicial de interesses (as categorias escolhidas começam em 1,6).
+  - **Deck**: ordem por peso da categoria × popularidade, penalidade para categoria repetida em sequência e um card de exploração a cada cinco ("Algo diferente": o lugar mais famoso da categoria de menor peso). Filtros por categoria e busca sem acento.
+  - **Telas**: início (países, catálogo, viagens), interesses, deck (arrastar para os quatro lados, botões, setas do teclado e "Z" para desfazer) e seleção por reação (trocar a reação ou devolver ao deck). Atribuição de foto, texto e dados ao abrir "Ver mais".
+  - **Esquema 2** do banco (`cidade.populacao`) com migração automática de bancos da versão 1.
+  - **Abertura pela GAIA**: sob `pythonw` (sem console) a saída vai para `logs/hermes.log`. A GAIA 0.20.0 ganhou o botão "✈️ Viagens", que abre esta página.
+  - 19 testes (`tests/`), incluindo reações, limites de peso, deck, filtros, classificação do Wikidata e migração.
+
+### Alterado
+
+- `httpx` passou a ser dependência principal (provedores).
+- Categorias de atração definidas em `hermes/categorias.py`: cultura, natureza, parques, bairros, gastronomia, compras e arquitetura.
+
 ## [0.1.0] - 2026-11-03
 
 ### Adicionado
