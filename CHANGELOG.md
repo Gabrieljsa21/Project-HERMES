@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-03
+
+### Corrigido
+
+- **Cards só com a foto, sem texto (2026-11-03)** - relato do usuário ("tem locais q aparecem sem descrição, so a imagem"). Eram 11 lugares do Japão cujo item no Wikidata não tem artigo na Wikipedia em português nem em inglês, só em japonês, chinês e mais uma ou duas línguas europeias. O resumo agora segue a ordem português, inglês, espanhol, italiano, francês e alemão (cada língua só busca os lugares que ainda ficaram sem texto) e, sem nenhum artigo, usa a descrição curta do próprio Wikidata ("Park in Yokohama, Japan."). Na reimportação, 10 dos 11 ganharam texto; o que sobrou (Aquacity Odaiba) não tem texto em nenhuma fonte aberta, e o card passa a dizer isso em vez de ficar vazio. Os créditos do card nomeiam a língua do texto ("Wikipedia (espanhol)"). Reações e viagens continuaram intactas na reimportação.
+
 ## [0.2.0] - 2026-11-03
 
 ### Adicionado

@@ -113,7 +113,7 @@ Consultar classe por classe com `wdt:P31/wdt:P279*` estourava o tempo do serviç
 2. todas as subclasses das classes de interesse e das excluídas (3 s);
 3. detalhes (nome, coordenada, foto, artigos pt/en) só dos escolhidos, em lotes de 150.
 
-A classificação acontece em Python (`classificar`): vale a primeira classe da lista `CLASSES` que cobre algum tipo do lugar; lugares de classes `EXCLUIDAS` (cidade, município, bolsa de valores) nunca viram card. Depois vêm os resumos da Wikipedia (português, senão inglês, em lotes de 20) e autor e licença das fotos no Commons (lotes de 50). As APIs da Wikimedia exigem User-Agent com contato (`hermes/provedores/http.py`, que também respeita `Retry-After` nos 429).
+A classificação acontece em Python (`classificar`): vale a primeira classe da lista `CLASSES` que cobre algum tipo do lugar; lugares de classes `EXCLUIDAS` (cidade, município, bolsa de valores) nunca viram card. Depois vêm os resumos da Wikipedia na ordem de `IDIOMAS_RESUMO` (português, inglês, espanhol, italiano, francês, alemão; cada língua só busca os lugares ainda sem texto, em lotes de 20) e, sem nenhum artigo, a descrição curta do Wikidata em português ou inglês (`escolher_descricao`) e autor e licença das fotos no Commons (lotes de 50). As APIs da Wikimedia exigem User-Agent com contato (`hermes/provedores/http.py`, que também respeita `Retry-After` nos 429).
 
 A cidade de cada atração é a cidade importada mais próxima, até 80 km (`catalogo.cidade_mais_proxima`).
 

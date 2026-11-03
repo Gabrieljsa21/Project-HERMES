@@ -1,15 +1,28 @@
 import type { Card } from '../api'
 
 const NOMES_FONTE: Record<string, string> = {
-  'wikipedia-pt': 'Wikipedia',
-  'wikipedia-en': 'Wikipedia (inglês)',
   wikidata: 'Wikidata',
   'wikimedia-commons': 'Wikimedia Commons',
   exemplo: 'exemplo',
 }
 
+const IDIOMAS: Record<string, string> = {
+  en: 'inglês',
+  es: 'espanhol',
+  it: 'italiano',
+  fr: 'francês',
+  de: 'alemão',
+}
+
+// "wikipedia-es" -> "Wikipedia (espanhol)"; "wikidata-descricao-en" -> "Wikidata (inglês)".
 function nome(provedor: string | null): string {
-  return provedor ? (NOMES_FONTE[provedor] ?? provedor) : 'desconhecida'
+  if (!provedor) return 'desconhecida'
+  const texto = provedor.match(/^(wikipedia|wikidata-descricao)-(\w+)$/)
+  if (texto) {
+    const base = texto[1] === 'wikipedia' ? 'Wikipedia' : 'Wikidata'
+    return IDIOMAS[texto[2]] ? `${base} (${IDIOMAS[texto[2]]})` : base
+  }
+  return NOMES_FONTE[provedor] ?? provedor
 }
 
 // Atribuição exigida pelas licenças CC BY-SA (texto) e pelas licenças de cada foto.

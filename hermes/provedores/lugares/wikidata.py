@@ -66,14 +66,32 @@ SELECT ?subclasse ?classe WHERE {{
 }}
 """
 
-CONSULTA_DETALHES = """
-SELECT ?item ?itemLabel (SAMPLE(?coord) AS ?coordenada) (SAMPLE(?img) AS ?imagem)
-       (SAMPLE(?pt) AS ?titulo_pt) (SAMPLE(?en) AS ?titulo_en) WHERE {{
+# Ordem de preferência do resumo. Depois do português e do inglês vêm as
+# línguas que um leitor brasileiro entende melhor: muitos lugares só têm
+# artigo em japonês, chinês e mais uma ou duas línguas europeias.
+IDIOMAS_RESUMO = ["pt", "en", "es", "it", "fr", "de"]
+# Último recurso: a descrição curta do próprio Wikidata ("cachoeira", "ponte no mar de Seto").
+IDIOMAS_DESCRICAO_CURTA = ["pt", "en"]
+
+def consulta_detalhes(codigos: list[str]) -> str:
+    """Nome, coordenada, foto, título do artigo em cada língua de `IDIOMAS_RESUMO`
+    e descrição curta do Wikidata dos lugares escolhidos."""
+    titulos = " ".join(f"(SAMPLE(?t_{i}) AS ?titulo_{i})" for i in IDIOMAS_RESUMO)
+    descricoes = " ".join(f"(SAMPLE(?d_{i}) AS ?descricao_{i})" for i in IDIOMAS_DESCRICAO_CURTA)
+    artigos = "\n".join(
+        f"  OPTIONAL {{ ?a_{i} schema:about ?item; schema:isPartOf <https://{i}.wikipedia.org/>; schema:name ?t_{i} }}"
+        for i in IDIOMAS_RESUMO)
+    curtas = "\n".join(
+        f'  OPTIONAL {{ ?item schema:description ?d_{i} FILTER(lang(?d_{i}) = "{i}") }}'
+        for i in IDIOMAS_DESCRICAO_CURTA)
+    itens = " ".join(f"wd:{c}" for c in codigos)
+    return f"""
+SELECT ?item ?itemLabel (SAMPLE(?coord) AS ?coordenada) (SAMPLE(?img) AS ?imagem) {titulos} {descricoes} WHERE {{
   VALUES ?item {{ {itens} }}
   ?item wdt:P625 ?coord.
   OPTIONAL {{ ?item wdt:P18 ?img }}
-  OPTIONAL {{ ?artigo_pt schema:about ?item; schema:isPartOf <https://pt.wikipedia.org/>; schema:name ?pt }}
-  OPTIONAL {{ ?artigo_en schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?en }}
+{artigos}
+{curtas}
   SERVICE wikibase:label {{ bd:serviceParam wikibase:language "pt,en,ja". }}
 }} GROUP BY ?item ?itemLabel
 """
@@ -83,6 +101,24 @@ LOTE_DETALHES = 150
 
 def _url_wikipedia(idioma: str, titulo: str) -> str:
     return f"https://{idioma}.wikipedia.org/wiki/{titulo.replace(' ', '_')}"
+
+
+def escolher_descricao(codigo: str, linha: dict, resumos: dict[str, dict[str, str]]) -> tuple[str | None, Fonte | None]:
+    """Resumo da Wikipedia na primeira língua de `IDIOMAS_RESUMO` que tiver; sem
+    nenhum, a descrição curta do Wikidata; sem ela, nada."""
+    for idioma in IDIOMAS_RESUMO:
+        titulo = linha.get(f"titulo_{idioma}")
+        if titulo in resumos.get(idioma, {}):
+            return resumos[idioma][titulo], Fonte(
+                provedor=f"wikipedia-{idioma}", tipo="aberta", confianca="media",
+                url=_url_wikipedia(idioma, titulo), licenca="CC BY-SA 4.0")
+    for idioma in IDIOMAS_DESCRICAO_CURTA:
+        curta = (linha.get(f"descricao_{idioma}") or "").strip()
+        if curta:
+            return curta[0].upper() + curta[1:] + ".", Fonte(
+                provedor=f"wikidata-descricao-{idioma}", tipo="aberta", confianca="media",
+                url=f"https://www.wikidata.org/wiki/{codigo}", licenca="CC0 1.0")
+    return None, None
 
 
 def classificar(tipos: set[str], subclasses: dict[str, set[str]]) -> tuple[str, str] | None:
@@ -125,17 +161,22 @@ class ProvedorWikidata:
         for inicio in range(0, len(codigos), LOTE_DETALHES):
             lote = codigos[inicio:inicio + LOTE_DETALHES]
             progresso(f"Wikidata: detalhes {inicio + len(lote)}/{len(codigos)}")
-            for linha in sparql(CONSULTA_DETALHES.format(itens=" ".join(f"wd:{c}" for c in lote))):
+            for linha in sparql(consulta_detalhes(lote)):
                 codigo = qid(linha["item"])
                 # Sem rótulo, o serviço devolve o próprio QID: lugar sem nome útil.
                 if linha.get("itemLabel", codigo) != codigo:
                     linhas[codigo] = linha
 
-        progresso(f"Wikipedia: resumos de {len(linhas)} lugares")
-        resumos_pt = resumos_wikipedia("pt", [l["titulo_pt"] for l in linhas.values() if "titulo_pt" in l])
-        faltando = [l["titulo_en"] for l in linhas.values()
-                    if "titulo_en" in l and l.get("titulo_pt") not in resumos_pt]
-        resumos_en = resumos_wikipedia("en", faltando)
+        # Cada língua só busca os lugares que ainda ficaram sem resumo.
+        resumos: dict[str, dict[str, str]] = {}
+        sem_resumo = dict(linhas)
+        for idioma in IDIOMAS_RESUMO:
+            titulos = {c: l[f"titulo_{idioma}"] for c, l in sem_resumo.items() if f"titulo_{idioma}" in l}
+            if not titulos:
+                continue
+            progresso(f"Wikipedia ({idioma}): resumos de {len(titulos)} lugares")
+            resumos[idioma] = resumos_wikipedia(idioma, list(titulos.values()))
+            sem_resumo = {c: l for c, l in sem_resumo.items() if titulos.get(c) not in resumos[idioma]}
 
         progresso("Commons: autoria e licença das fotos")
         arquivos = {codigo: arquivo_commons(l["imagem"]) for codigo, l in linhas.items() if "imagem" in l}
@@ -145,14 +186,7 @@ class ProvedorWikidata:
         for codigo, linha in linhas.items():
             sitelinks, categoria = escolhidos[codigo]
             coordenada = ponto(linha.get("coordenada", ""))
-            descricao, fonte_descricao = None, None
-            for idioma, resumos in (("pt", resumos_pt), ("en", resumos_en)):
-                titulo = linha.get(f"titulo_{idioma}")
-                if titulo in resumos:
-                    descricao = resumos[titulo]
-                    fonte_descricao = Fonte(provedor=f"wikipedia-{idioma}", tipo="aberta", confianca="media",
-                                            url=_url_wikipedia(idioma, titulo), licenca="CC BY-SA 4.0")
-                    break
+            descricao, fonte_descricao = escolher_descricao(codigo, linha, resumos)
             imagem = None
             if codigo in arquivos and arquivos[codigo] in metadados:
                 dados = metadados[arquivos[codigo]]

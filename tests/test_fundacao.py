@@ -139,3 +139,16 @@ def test_classificacao_wikidata_respeita_ordem_e_exclusoes():
     assert classificar({"Q494721", "Q123705"}, subclasses) is None
     assert classificar({"Q11691"}, subclasses) is None
     assert classificar({"Q999"}, subclasses) is None
+
+
+def test_descricao_segue_a_ordem_de_idiomas_e_cai_no_wikidata():
+    from hermes.provedores.lugares.wikidata import escolher_descricao
+
+    resumos = {"en": {"Falls": "English text."}, "es": {"Cascada": "Texto en español."}}
+    texto, fonte = escolher_descricao("Q1", {"titulo_en": "Falls", "titulo_es": "Cascada"}, resumos)
+    assert (texto, fonte.provedor) == ("English text.", "wikipedia-en")
+    texto, fonte = escolher_descricao("Q1", {"titulo_es": "Cascada", "titulo_de": "Fall"}, resumos)
+    assert (texto, fonte.provedor, fonte.licenca) == ("Texto en español.", "wikipedia-es", "CC BY-SA 4.0")
+    texto, fonte = escolher_descricao("Q1", {"titulo_ja": "滝", "descricao_en": "waterfall"}, resumos)
+    assert (texto, fonte.provedor, fonte.url) == ("Waterfall.", "wikidata-descricao-en", "https://www.wikidata.org/wiki/Q1")
+    assert escolher_descricao("Q1", {}, resumos) == (None, None)

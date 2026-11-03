@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.2.0 (Fase 1: Descoberta)
+## Versão 0.2.1 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -18,7 +18,7 @@ Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e hi
 
 ### Deck
 
-- Um card por vez: foto, categoria, nome, cidade e prefeitura, e o começo do resumo.
+- Um card por vez: foto, categoria, nome, cidade e prefeitura, e o começo do resumo. O resumo vem da Wikipedia em português quando existe; senão em inglês, espanhol, italiano, francês ou alemão, nessa ordem; senão a descrição curta do Wikidata. Se nenhuma fonte aberta descreve o lugar, o card avisa em vez de ficar só com a foto.
 - **Reações:** arraste o card para a direita (curtir), esquerda (descartar), baixo (talvez) ou cima (já conheço). Os quatro botões embaixo fazem o mesmo. No PC: setas do teclado → ← ↓ ↑.
 - **Desfazer:** botão "Desfazer" ou tecla "Z" devolve o último card.
 - **Ver mais:** mostra o resumo completo e os créditos (autor e licença da foto, fonte do texto e dos dados, com links). Abrir os detalhes conta como um leve interesse na categoria.
@@ -36,4 +36,4 @@ Abas Curtidas, Talvez, Já conheço e Descartadas. Em cada lugar: trocar para ou
 
 ### Catálogo do Japão (importação de 2026-11-03)
 
-644 atrações, 638 com foto e quase todas com resumo; 159 cidades e 47 prefeituras. Distribuição: natureza 243, cultura 183, arquitetura 99, parques 60, bairros 40, compras 16, gastronomia 3 (lacuna conhecida, ver TODO).
+644 atrações, 638 com foto e 643 com texto (227 em português, 406 em inglês, o resto em outras línguas ou pela descrição curta do Wikidata); 159 cidades e 47 prefeituras. Distribuição: natureza 243, cultura 183, arquitetura 99, parques 60, bairros 40, compras 16, gastronomia 3 (lacuna conhecida, ver TODO).

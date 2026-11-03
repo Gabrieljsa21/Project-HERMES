@@ -98,8 +98,10 @@ export default function Cartao({ card, saindo, aoReagir, aoAbrirDetalhes }: Prop
         {(card.cidade || card.regiao) && (
           <div className="local">{[card.cidade, card.regiao].filter(Boolean).join(' · ')}</div>
         )}
-        {card.descricao && (
+        {card.descricao ? (
           <p className={aberto ? 'descricao aberta' : 'descricao'}>{card.descricao}</p>
+        ) : (
+          <p className="descricao vazia">Nenhuma fonte aberta descreve este lugar ainda. "Ver mais" leva ao registro dele.</p>
         )}
         <button className="link" onClick={alternarDetalhes}>
           {aberto ? 'Ver menos' : 'Ver mais'}

@@ -366,6 +366,11 @@ button.chip.escolhido {
   display: block;
 }
 
+.descricao.vazia {
+  color: var(--texto-fraco);
+  font-style: italic;
+}
+
 .creditos {
   margin-top: 10px;
   display: grid;
