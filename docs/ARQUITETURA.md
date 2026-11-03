@@ -41,12 +41,12 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 2). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 3). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
 1. **Importação bruta** (`importacao_bruta`): o JSON devolvido por cada provedor, por `(provedor, chave_externa)`.
-2. **Catálogo tratado** (`pais`, `regiao`, `cidade`, `atracao`, `evento`, `imagem`): derivado da camada bruta, pode ser reconstruído.
+2. **Catálogo tratado** (`pais`, `regiao`, `cidade`, `atracao`, `evento`, `imagem`, `traducao`): derivado da camada bruta, pode ser reconstruído.
 3. **Dados do usuário** (`viagem`, `reacao`, `reacao_historico`, `perfil_viagem`): nunca apagados por reimportação.
 
 ### Chave persistente
@@ -116,6 +116,15 @@ Consultar classe por classe com `wdt:P31/wdt:P279*` estourava o tempo do serviç
 A classificação acontece em Python (`classificar`): vale a primeira classe da lista `CLASSES` que cobre algum tipo do lugar; lugares de classes `EXCLUIDAS` (cidade, município, bolsa de valores) nunca viram card. Depois vêm os resumos da Wikipedia na ordem de `IDIOMAS_RESUMO` (português, inglês, espanhol, italiano, francês, alemão; cada língua só busca os lugares ainda sem texto, em lotes de 20) e, sem nenhum artigo, a descrição curta do Wikidata em português ou inglês (`escolher_descricao`) e autor e licença das fotos no Commons (lotes de 50). As APIs da Wikimedia exigem User-Agent com contato (`hermes/provedores/http.py`, que também respeita `Retry-After` nos 429).
 
 A cidade de cada atração é a cidade importada mais próxima, até 80 km (`catalogo.cidade_mais_proxima`).
+
+## LLM (`hermes/llm.py`) e tradução (`hermes/traducao.py`)
+
+Groq, API compatível com OpenAI, resposta em JSON. Hoje o único uso é traduzir descrições para português.
+
+- **Contas:** `HERMES_GROQ_API_KEY` (própria, opcional) e depois as contas extras da GAIA (`GROQ_API_KEY_LLM_EXTRAS`), lidas do ambiente, do `.env` do HERMES ou do `.env` da GAIA (`PROJETO_GAIA_DIR`). A conta principal da GAIA (`GROQ_API_KEY_LLM`) nunca é usada: em 2026-11-03 a primeira tradução do catálogo esgotou o limite diário do `gpt-oss-120b` em todas as contas, inclusive a da Gala.
+- **Limites:** 429 por minuto espera o `Retry-After` (até 30 s) e tenta de novo, até 3 voltas pela lista; limite diário em todas as contas levanta `LimiteDiario` e a tradução para na hora. Cada rodada traduz no máximo `HERMES_TRADUCOES_POR_RODADA` textos (120).
+- **Tradução:** lotes de 8 com `gpt-oss-120b` (`HERMES_MODELO_TRADUCAO`). Resposta com quantidade errada descarta o lote; texto vazio ou com tamanho fora de 50% a 200% do original é descartado. O original fica em `atracao.descricao`; a tradução fica em `traducao` com `hash_original` (SHA-256 do texto de origem) e o modelo. O card só usa a tradução se o hash bater com o texto atual.
+- **Quando roda:** no fim de cada importação e avulso com `uv run python -m hermes.traducao JP`. Só entram descrições cuja fonte não é em português (`proveniencia_campo` com provedor que não termina em `-pt`).
 
 ## Fluxo de extração de eventos (Fase 2)
 

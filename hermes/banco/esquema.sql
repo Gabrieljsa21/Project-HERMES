@@ -144,3 +144,18 @@ CREATE TABLE IF NOT EXISTS perfil_viagem (
     peso REAL NOT NULL DEFAULT 1.0,
     atualizado_em TEXT NOT NULL
 );
+
+-- Tradução de um campo do catálogo (hoje, a descrição para português). O
+-- original continua no catálogo; `hash_original` diz de qual versão do texto
+-- esta tradução saiu, para a tela nunca mostrar tradução de um texto velho.
+CREATE TABLE IF NOT EXISTS traducao (
+    entidade TEXT NOT NULL,
+    chave TEXT NOT NULL,
+    campo TEXT NOT NULL,
+    idioma TEXT NOT NULL,
+    hash_original TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    modelo TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    PRIMARY KEY (entidade, chave, campo, idioma)
+);

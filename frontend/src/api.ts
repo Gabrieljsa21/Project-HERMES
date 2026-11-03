@@ -38,6 +38,7 @@ export type Card = {
   exploracao?: boolean
   fonte: Origem
   fonte_descricao: Origem | null
+  traducao: { modelo: string } | null
   imagem: { url: string; autor: string | null; licenca: string | null; pagina: string | null } | null
 }
 

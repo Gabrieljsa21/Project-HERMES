@@ -1,0 +1,122 @@
+import pytest
+
+from hermes import llm, recomendacao, traducao
+
+
+def _descricao_em_ingles(conexao, chave, texto):
+    """Simula uma atração cuja descrição veio da Wikipedia em inglês."""
+    fonte = conexao.execute(
+        "INSERT INTO fonte (provedor, tipo, confianca, verificado_em) VALUES ('wikipedia-en', 'aberta', 'media', '2026-11-03')"
+    ).lastrowid
+    conexao.execute("UPDATE atracao SET descricao = ? WHERE chave = ?", (texto, chave))
+    conexao.execute(
+        "INSERT OR REPLACE INTO proveniencia_campo (entidade, chave, campo, fonte_id) VALUES ('atracao', ?, 'descricao', ?)",
+        (chave, fonte),
+    )
+    conexao.commit()
+
+
+@pytest.fixture
+def groq_falso(monkeypatch):
+    chamadas = []
+
+    def chamar_json(mensagens, modelo, max_tokens=4000):
+        import json
+        textos = json.loads(mensagens[-1]["content"])["textos"]
+        chamadas.append(textos)
+        return {"traducoes": [f"PT: {t}" for t in textos]}
+
+    monkeypatch.setattr(llm, "chaves", lambda: ["chave-de-teste"])
+    monkeypatch.setattr(llm, "chamar_json", chamar_json)
+    return chamadas
+
+
+def _card(conexao, chave):
+    return next(c for c in recomendacao.listar_cards(conexao, 1) if c["chave"] == chave)
+
+
+def test_traduz_so_texto_fora_do_portugues_e_card_mostra_traducao(catalogo, groq_falso):
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 1, "falhas": 0}
+    card = _card(catalogo, "exemplo:4")
+    assert card["descricao"] == "PT: Mount Fuji is the highest mountain in Japan."
+    assert card["traducao"] == {"modelo": traducao.MODELO}
+    # Já traduzida: a segunda rodada não chama o LLM.
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 0, "falhas": 0}
+    assert len(groq_falso) == 1
+
+
+def test_texto_novo_da_fonte_invalida_a_traducao_antiga(catalogo, groq_falso):
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    traducao.traduzir_catalogo(catalogo, "JP")
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is an active volcano in Japan.")
+    card = _card(catalogo, "exemplo:4")
+    assert card["descricao"] == "Mount Fuji is an active volcano in Japan." and card["traducao"] is None
+    assert [c for c, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]
+
+
+def test_sem_chave_nao_traduz_e_mostra_original(catalogo, monkeypatch):
+    monkeypatch.setattr(llm, "chaves", lambda: [])
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 0, "falhas": 1}
+    assert _card(catalogo, "exemplo:4")["traducao"] is None
+
+
+def test_traducao_implausivel_e_descartada():
+    original = "Mount Fuji is the highest mountain in Japan."
+    assert traducao.traducao_plausivel(original, "O Monte Fuji é a montanha mais alta do Japão.")
+    assert not traducao.traducao_plausivel(original, "")
+    assert not traducao.traducao_plausivel(original, "Fuji.")
+    assert not traducao.traducao_plausivel(original, None)
+
+
+def test_chaves_preferem_hermes_e_extras_antes_da_principal(monkeypatch, tmp_path):
+    monkeypatch.setenv("PROJETO_GAIA_DIR", str(tmp_path))
+    (tmp_path / ".env").write_text("GROQ_API_KEY_LLM=principal\nGROQ_API_KEY_LLM_EXTRAS=a@b.com:extra1, extra2\n",
+                                   encoding="utf-8")
+    monkeypatch.setenv("HERMES_GROQ_API_KEY", "propria")
+    monkeypatch.delenv("GROQ_API_KEY_LLM", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY_LLM_EXTRAS", raising=False)
+    # A conta principal da GAIA nunca entra: a Gala depende dela.
+    assert llm.chaves() == ["propria", "extra1", "extra2"]
+
+
+def test_hifen_inseparavel_vira_hifen_comum(monkeypatch):
+    monkeypatch.setattr(llm, "chamar_json", lambda m, modelo, max_tokens=4000: {
+        "traducoes": ["Jardins Hama‑rikyū são um jardim em Tóquio."]})
+    assert traducao.traduzir_textos(["Hama-rikyū Gardens is a garden in Tokyo."]) == [
+        "Jardins Hama-rikyū são um jardim em Tóquio."]
+
+
+def test_limite_diario_pausa_a_traducao(catalogo, monkeypatch):
+    def sem_cota(mensagens, modelo, max_tokens=4000):
+        raise llm.LimiteDiario("sem cota")
+
+    monkeypatch.setattr(llm, "chaves", lambda: ["chave-de-teste"])
+    monkeypatch.setattr(llm, "chamar_json", sem_cota)
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 0, "falhas": 0, "pausada": True}
+
+
+def test_rodada_respeita_o_teto(catalogo, groq_falso, monkeypatch):
+    monkeypatch.setattr(traducao, "MAXIMO_POR_RODADA", 1)
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    _descricao_em_ingles(catalogo, "exemplo:5", "Kiyomizu-dera is a Buddhist temple in Kyoto.")
+    assert traducao.traduzir_catalogo(catalogo, "JP")["traduzidas"] == 1
+    assert len(traducao.pendentes(catalogo, "JP")) == 1
+
+
+class _Resposta:
+    def __init__(self, status, texto="", retry_after="5"):
+        self.status_code, self.text, self.headers = status, texto, {"Retry-After": retry_after}
+
+
+def test_chamar_json_desiste_no_limite_diario_sem_esperar(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(llm, "chaves", lambda: ["a", "b"])
+    monkeypatch.setattr(llm.time, "sleep", lambda s: chamadas.append(("dormiu", s)))
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: chamadas.append("post") or _Resposta(
+        429, "Rate limit reached ... on tokens per day (TPD)"))
+    with pytest.raises(llm.LimiteDiario):
+        llm.chamar_json([], "openai/gpt-oss-120b")
+    assert chamadas == ["post", "post"]

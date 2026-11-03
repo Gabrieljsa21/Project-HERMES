@@ -49,6 +49,7 @@ export default function Creditos({ card }: { card: Card }) {
             nome(card.fonte_descricao.provedor)
           )}
           {card.fonte_descricao.licenca && ` · ${card.fonte_descricao.licenca}`}
+          {card.traducao && ` · traduzido por IA (${card.traducao.modelo.replace(/^.*\//, '')}), veja o original no link`}
         </div>
       )}
       <div>

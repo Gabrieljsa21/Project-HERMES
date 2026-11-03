@@ -37,7 +37,11 @@ uv run hermes                 # backend na porta 8790
 cd frontend; npm run dev      # frontend com recarga automática, repassa /api ao backend
 ```
 
-Variáveis opcionais: `HERMES_PORTA` (padrão `8790`), `HERMES_HOST` (padrão `0.0.0.0`) e `HERMES_DADOS` (pasta do banco, padrão `data/`).
+Variáveis opcionais (no ambiente ou num `.env` na raiz):
+
+- `HERMES_PORTA` (padrão `8790`), `HERMES_HOST` (padrão `0.0.0.0`) e `HERMES_DADOS` (pasta do banco, padrão `data/`).
+- `HERMES_GROQ_API_KEY`: conta do Groq só do HERMES, para traduzir sem tocar nas contas da GAIA. Sem ela, usa as contas extras da GAIA (`GROQ_API_KEY_LLM_EXTRAS`, lidas do `.env` da GAIA em `PROJETO_GAIA_DIR`); nunca a conta principal.
+- `HERMES_MODELO_TRADUCAO` (padrão `openai/gpt-oss-120b`) e `HERMES_TRADUCOES_POR_RODADA` (padrão `120`).
 
 ## Documentação
 

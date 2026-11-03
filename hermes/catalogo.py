@@ -15,6 +15,7 @@ from hermes import banco
 from hermes.categorias import CATEGORIAS
 from hermes.provedores import provedores_do_pais
 from hermes.provedores.base import CidadeImportada, Fonte, LugarImportado, Progresso
+from hermes.traducao import traduzir_catalogo
 
 # Atração a mais de 80 km de qualquer cidade importada fica sem cidade.
 DISTANCIA_MAXIMA_CIDADE_KM = 80
@@ -143,4 +144,5 @@ def importar_pais(conexao: sqlite3.Connection, pais: str, config_pais: dict,
                   progresso: Progresso = lambda mensagem: None) -> dict:
     cidades, lugares = buscar_pais(pais, config_pais, progresso)
     progresso("Gravando o catálogo")
-    return gravar_pais(conexao, pais, cidades, lugares)
+    resultado = gravar_pais(conexao, pais, cidades, lugares)
+    return {**resultado, **traduzir_catalogo(conexao, pais, progresso)}

@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-03
+
+### Adicionado
+
+- **Descrições traduzidas para português (2026-11-03)** - pedido do usuário ("Sim, traduzir"): 406 dos 644 lugares do Japão tinham o resumo em inglês. O LLM (Groq, `openai/gpt-oss-120b`) traduz em lotes de 8, com regras para usar os nomes consagrados em português (Quioto, Monte Fuji), traduzir glosas e termos como Mount/Lake/Temple e não acrescentar nem tirar informação. O original continua no catálogo; a tradução fica na tabela nova `traducao` (esquema 3) com o hash do texto de origem, então uma reimportação que mude o texto volta a mostrar o original até a próxima tradução. Respostas vazias ou de tamanho muito diferente do original são descartadas. A importação traduz no fim; `uv run python -m hermes.traducao JP` traduz o que falta. O card mostra "traduzido por IA (gpt-oss-120b)" nos créditos, ao lado do link do artigo original. Resultado: 400 descrições traduzidas; 16 ficaram para a próxima rodada (ver abaixo).
+- Comparação de modelos no mesmo lote: o `gpt-oss-20b` invertia nomes ("Okayama Castelo", "Kasai Rinkai Parque") e errava concordância; o `gpt-oss-120b` acertou. Modelo configurável em `HERMES_MODELO_TRADUCAO`.
+
+### Corrigido
+
+- **A tradução esgotou a cota diária do Groq da GAIA (2026-11-03)** - a primeira rodada usava também a conta principal da GAIA e foi até o fim: as 9 contas bateram o limite diário de tokens do `gpt-oss-120b`, o mesmo modelo que a Gala usa, que ficou limitada até a janela de 24 h liberar espaço. Agora: a conta principal (`GROQ_API_KEY_LLM`) nunca é usada pelo HERMES (só `HERMES_GROQ_API_KEY` e as contas extras); quando todas as contas respondem limite diário, a tradução para na hora em vez de insistir; e cada rodada traduz no máximo 120 textos (`HERMES_TRADUCOES_POR_RODADA`). No limite por minuto, a chamada espera o tempo pedido pelo Groq (até 30 s) e tenta de novo.
+- O modelo às vezes trocava o hífen comum pelo hífen inseparável (U+2011); a tradução gravada usa o hífen comum.
+
 ## [0.2.1] - 2026-11-03
 
 ### Corrigido

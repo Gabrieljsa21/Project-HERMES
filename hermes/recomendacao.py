@@ -14,6 +14,7 @@ from datetime import datetime
 
 from hermes import banco
 from hermes.categorias import CATEGORIAS
+from hermes.traducao import hash_texto
 
 PESO_INICIAL = 1.0
 PESO_INTERESSE = 1.6          # categorias marcadas na pergunta inicial
@@ -162,7 +163,8 @@ SELECT a.chave, a.nome, a.descricao, a.categoria, a.latitude, a.longitude, a.pop
        f.provedor AS fonte_provedor, f.url AS fonte_url, f.licenca AS fonte_licenca,
        fd.provedor AS descricao_provedor, fd.url AS descricao_url, fd.licenca AS descricao_licenca,
        i.url AS imagem_url, i.autor AS imagem_autor, i.licenca AS imagem_licenca, fi.url AS imagem_pagina,
-       re.tipo AS reacao
+       re.tipo AS reacao, tr.texto AS traducao_texto, tr.hash_original AS traducao_hash,
+       tr.modelo AS traducao_modelo
 FROM atracao a
 LEFT JOIN cidade c ON c.chave = a.cidade
 LEFT JOIN regiao r ON r.chave = c.regiao
@@ -171,6 +173,7 @@ LEFT JOIN proveniencia_campo pc ON pc.entidade = 'atracao' AND pc.chave = a.chav
 LEFT JOIN fonte fd ON fd.id = pc.fonte_id
 LEFT JOIN imagem i ON i.id = (SELECT MIN(id) FROM imagem WHERE entidade = 'atracao' AND chave = a.chave)
 LEFT JOIN fonte fi ON fi.id = i.fonte_id
+LEFT JOIN traducao tr ON tr.entidade = 'atracao' AND tr.chave = a.chave AND tr.campo = 'descricao' AND tr.idioma = 'pt'
 LEFT JOIN reacao re ON re.viagem_id = :viagem AND re.entidade = 'atracao' AND re.chave = a.chave
 WHERE a.pais = :pais
 """
@@ -178,10 +181,14 @@ WHERE a.pais = :pais
 
 def _card(linha: sqlite3.Row) -> dict:
     dados = dict(linha)
+    # Tradução só vale para a versão do texto de onde ela saiu.
+    traduzida = (dados["traducao_texto"] is not None and dados["descricao"] is not None
+                 and dados["traducao_hash"] == hash_texto(dados["descricao"]))
     return {
         "chave": dados["chave"],
         "nome": dados["nome"],
-        "descricao": dados["descricao"],
+        "descricao": dados["traducao_texto"] if traduzida else dados["descricao"],
+        "traducao": {"modelo": dados["traducao_modelo"]} if traduzida else None,
         "categoria": dados["categoria"],
         "categoria_nome": CATEGORIAS.get(dados["categoria"], dados["categoria"]),
         "cidade": dados["cidade"],

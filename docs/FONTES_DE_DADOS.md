@@ -15,7 +15,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Rotas | OSRM | OpenStreetMap | 3 |
 | Hospedagem | Faixas do Wikivoyage (estimativa) + links de busca | - | 4 |
 | Câmbio | PTAX (Banco Central) | Frankfurter | 4 |
-| Texto e classificação | Groq `gpt-oss-120b` | - | 1 |
+| Tradução das descrições | Groq `gpt-oss-120b` (**em uso**, contas extras da GAIA, nunca a principal) | - | 1 |
 
 ## Observações por fonte
 
