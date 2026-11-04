@@ -98,7 +98,7 @@ Determinístico, sem LLM.
 - **Card próprio** (`individuais`): lugar de tema de interesse, qualquer que seja o tipo; fora isso, tipo não substituível que não seja bairro. Lugar de tipo substituível entra só pelo ranking da pergunta, mesmo famoso.
 - **Bairro** (`_marcar_bairros`): cada card ganha `bairro`, o bairro mais perto a até `RAIO_BAIRRO_KM` (1 km).
 - **Pergunta por tipo**: só para perguntas com algum lugar que não virou card próprio; todas vêm antes dos lugares, ordenadas por peso da categoria × fama do melhor; prévia com as 3 melhores. Respostas em `reacao_tipo`; "sim" sem nenhum lugar do tipo já curtido curte o primeiro do ranking e guarda a `escolha`, que "desfazer" apaga. A resposta mexe no peso da categoria como a reação equivalente (sim = curtir, talvez = talvez, não = descartar).
-- **Ranking do tipo**: 70% fama (log dos sitelinks, normalizado no tipo) + 30% proximidade da cidade base (1 − distância/raio). Na Fase 3 a proximidade passa a ser da rota do dia.
+- **Ranking do tipo**: cada item traz `fama_estrelas` (1 a 5, interpolado em log entre o menos e o mais famoso do tipo na região; 3 quando são todos iguais). Ordem: 70% fama (log dos sitelinks, normalizado no tipo) + 30% proximidade da cidade base (1 − distância/raio). Na Fase 3 a proximidade passa a ser da rota do dia.
 - **Temas de interesse no deck**: fama mínima de 0,8 e bônus de ×1,3, porque lugar achado só no OpenStreetMap tem popularidade 0.
 
 - **Peso por categoria**, 1,0 de partida; a pergunta inicial põe 1,6 nas escolhidas. Ajustes por reação: curtir +0,25, talvez +0,10, já conheço +0,10, descartar -0,15, abrir detalhes +0,05 (uma vez por card e viagem). Limites 0,2 a 3,0. Trocar de reação aplica a diferença; desfazer aplica o inverso.

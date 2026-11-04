@@ -77,6 +77,8 @@ def test_ranking_pesa_fama_e_proximidade(catalogo):
     cards = rec.listar_cards(catalogo, 1)
     # A partir de Tóquio, o Sumida (7 km) passa o Kamogawa (~75 km), um pouco mais famoso.
     assert [c["nome"] for c in rec.ranking_tipo(cards, "aquario", 150)] == ["Aquário de Sumida", "Kamogawa Sea World"]
+    # Estrelas do menos (Sumida, 12 artigos) ao mais conhecido (Kamogawa, 15) do tipo na região.
+    assert [c["fama_estrelas"] for c in rec.ranking_tipo(cards, "aquario", 150)] == [1, 5]
 
 
 def test_sim_curte_o_melhor_e_desfazer_tira_a_curtida(catalogo):

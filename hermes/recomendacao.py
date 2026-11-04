@@ -357,7 +357,17 @@ def ranking_tipo(cards: list[dict], pergunta: str, raio_km: int | None) -> list[
         perto = 1 - c["distancia_km"] / raio_km if raio_km and c["distancia_km"] is not None else 1.0
         return PESO_FAMA_NO_RANKING * fama + (1 - PESO_FAMA_NO_RANKING) * perto
 
-    return [{**c, "escolhido": c["reacao"] == "curtir"} for c in sorted(do_tipo, key=nota, reverse=True)]
+    # Fama de 1 a 5 estrelas dentro do tipo, do menos ao mais conhecido da região (artigos da
+    # Wikipedia, em escala log). Não é avaliação de visitante; ajuda a comparar as opções.
+    menor = min(math.log1p(c["popularidade"]) for c in do_tipo)
+
+    def estrelas(c: dict) -> int:
+        if maior == menor:
+            return 3
+        return 1 + round(4 * (math.log1p(c["popularidade"]) - menor) / (maior - menor))
+
+    return [{**c, "escolhido": c["reacao"] == "curtir", "fama_estrelas": estrelas(c)}
+            for c in sorted(do_tipo, key=nota, reverse=True)]
 
 
 def respostas_tipo(conexao: sqlite3.Connection, viagem_id: int) -> dict[str, dict]:

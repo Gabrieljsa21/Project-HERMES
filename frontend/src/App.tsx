@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Categoria, type Pais, type Saude, type Viagem } from './api'
+import type { Etapa } from './componentes/Etapas'
 import Deck from './telas/Deck'
 import Inicio from './telas/Inicio'
 import Interesses from './telas/Interesses'
+import Quando from './telas/Quando'
 import Selecao from './telas/Selecao'
 
 type Tela =
@@ -10,6 +12,14 @@ type Tela =
   | { nome: 'interesses'; viagem: Viagem }
   | { nome: 'deck'; viagem: Viagem }
   | { nome: 'selecao'; viagem: Viagem }
+  | { nome: 'quando'; viagem: Viagem }
+
+// Cada etapa da viagem é uma tela; as que ainda não existem não navegam.
+const TELA_DA_ETAPA: Partial<Record<Etapa, 'deck' | 'selecao' | 'quando'>> = {
+  descobrir: 'deck',
+  revisar: 'selecao',
+  quando: 'quando',
+}
 
 function App() {
   const [saude, setSaude] = useState<Saude | null>(null)
@@ -31,6 +41,14 @@ function App() {
       .catch((e: Error) => setErro(e.message))
     atualizarPaises()
   }, [atualizarPaises])
+
+  function irEtapa(etapa: Etapa, viagem: Viagem) {
+    const nome = TELA_DA_ETAPA[etapa]
+    if (nome) {
+      setTela({ nome, viagem })
+      window.scrollTo(0, 0)
+    }
+  }
 
   async function abrirViagem(viagem: Viagem) {
     try {
@@ -67,12 +85,17 @@ function App() {
           viagem={tela.viagem}
           categorias={categorias}
           aoVoltar={() => setTela({ nome: 'inicio' })}
-          aoAbrirSelecao={() => setTela({ nome: 'selecao', viagem: tela.viagem })}
+          aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)}
           aoEditarInteresses={() => setTela({ nome: 'interesses', viagem: tela.viagem })}
         />
       )}
       {tela.nome === 'selecao' && (
-        <Selecao viagem={tela.viagem} aoVoltarAoDeck={() => setTela({ nome: 'deck', viagem: tela.viagem })} />
+        <Selecao viagem={tela.viagem} aoInicio={() => setTela({ nome: 'inicio' })}
+          aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)} />
+      )}
+      {tela.nome === 'quando' && (
+        <Quando viagem={tela.viagem} aoInicio={() => setTela({ nome: 'inicio' })}
+          aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)} />
       )}
     </main>
   )

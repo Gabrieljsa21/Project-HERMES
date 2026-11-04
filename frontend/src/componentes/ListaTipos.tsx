@@ -62,12 +62,18 @@ export default function ListaTipos({ viagem, base }: Props) {
             <ol className="ranking-tipo">
               {t.ranking.map((c) => (
                 <li key={c.chave} className={c.escolhido ? 'escolhido' : ''}>
-                  <div>
+                  {c.imagem ? <img src={c.imagem.url} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
+                  <div className="info-opcao">
                     <strong>{c.nome}</strong>
+                    <span className="fama" title="Fama: quanto o lugar é conhecido (artigos na Wikipedia em várias línguas). Não é nota de visitante.">
+                      {'★'.repeat(c.fama_estrelas)}<span className="apagada">{'★'.repeat(5 - c.fama_estrelas)}</span>
+                      <span className="estado"> fama</span>
+                    </span>
                     <span className="estado">
                       {[c.cidade, base && c.distancia_km !== null ? `${c.distancia_km} km de ${base}` : null]
                         .filter(Boolean).join(' · ')}
                     </span>
+                    {c.descricao && <p className="resumo-opcao" title={c.descricao}>{c.descricao}</p>}
                   </div>
                   <button
                     className={c.escolhido ? 'pequeno' : 'secundario pequeno'}
@@ -83,7 +89,8 @@ export default function ListaTipos({ viagem, base }: Props) {
           )}
         </section>
       ))}
-      <p className="estado nota">O ranking pesa a fama do lugar e a distância da cidade base; na Fase 3 ele passa a seguir a rota de cada dia.</p>
+      <p className="estado nota">O ranking pesa a fama do lugar (as estrelas) e a distância da cidade base. As estrelas não
+        são nota de visitantes: medem o quanto o lugar é conhecido. Na etapa do roteiro, o ranking passa a seguir a rota de cada dia.</p>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import {
 } from '../api'
 import Cartao from '../componentes/Cartao'
 import CamposRegiao from '../componentes/CamposRegiao'
+import Etapas, { type Etapa } from '../componentes/Etapas'
 
 const TECLAS: Record<string, TipoReacao> = {
   ArrowRight: 'curtir',
@@ -19,11 +20,12 @@ type Props = {
   viagem: Viagem
   categorias: Categoria[]
   aoVoltar: () => void
-  aoAbrirSelecao: () => void
+  aoIrEtapa: (etapa: Etapa) => void
   aoEditarInteresses: () => void
 }
 
-export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoEditarInteresses }: Props) {
+export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditarInteresses }: Props) {
+  const aoAbrirSelecao = () => aoIrEtapa('revisar')
   const [fila, setFila] = useState<Card[]>([])
   const [esgotado, setEsgotado] = useState(false)
   const [carregando, setCarregando] = useState(false)
@@ -206,13 +208,15 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
   return (
     <div className="tela-deck">
       <header className="barra">
-        <button className="secundario" onClick={aoVoltar}>Voltar</button>
+        <button className="secundario" onClick={aoVoltar}>Início</button>
         <div className="titulo-viagem">
           <strong>{viagem.nome}</strong>
           <span className="estado">{contagem.curtir} curtidas · {contagem.talvez} talvez</span>
         </div>
-        <button onClick={aoAbrirSelecao}>Pronto</button>
+        <button onClick={aoAbrirSelecao}>Revisar →</button>
       </header>
+
+      <Etapas atual="descobrir" aoIr={aoIrEtapa} />
 
       {/* Resumo da viagem no formato de barra de busca (Airbnb, Booking): o todo é clicável. */}
       <button
@@ -293,7 +297,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
             {carregando ? 'Carregando...' : (
               <>
                 <p>{categoria || buscaAplicada ? 'Nada mais com esse filtro.' : 'Você já reagiu a todos os lugares deste país.'}</p>
-                <button onClick={aoAbrirSelecao}>Ver minha seleção</button>
+                <button onClick={aoAbrirSelecao}>Próximo: Revisar →</button>
               </>
             )}
           </div>

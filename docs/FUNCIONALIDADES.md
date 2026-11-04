@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.11.0 (Fases 1 e 2: Descoberta e Quando ir)
+## Versão 0.12.0 (Fases 1 e 2: Descoberta e Quando ir)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -32,13 +32,17 @@ Para cada interesse, sempre para os "principais pontos turísticos" do país e p
 - **Região:** com cidade base, o deck só mostra os lugares dentro do raio e cada card diz a distância ("44 km de Tóquio"). A barra abaixo do nome da viagem resume o destino ("Tóquio · até 150 km · 7 dias · 238 lugares", ou "Destino não definido"); clique nela (ou em "Editar") para mudar, e o deck recomeça com a região nova. Exemplo do Japão a partir de Tóquio: 155 lugares a até 30 km, 238 a até 150 km, 644 no país todo.
 - **Pronto:** abre a seleção a qualquer momento. A seleção mostra tudo o que já recebeu reação, mesmo fora do raio atual.
 
-### Seleção
+### Etapas da viagem
 
-Abas Curtidas, Talvez, Já conheço, Descartadas, **Tipos** e **Quando ir**. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos: a resposta de cada pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
+Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro** e **5 Hospedagem e custo**. As duas últimas aparecem apagadas, com "em breve". A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". "Início" volta para a lista de viagens.
+
+### Seleção (etapa Revisar)
+
+Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**, cada uma com a quantidade de itens; aba vazia não aparece, e a tela abre na primeira que tem algo. No ranking de cada tipo, cada opção mostra foto, a **fama** em estrelas (1 a 5, do menos ao mais conhecido daquele tipo na região, pelos artigos na Wikipedia; não é nota de visitante) e duas linhas do resumo. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos: a resposta de cada pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
 
 ### Quando ir (Fase 2)
 
-Aba da seleção. Mostra os **três melhores meses** a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
+Etapa 3 da viagem. Mostra os **três melhores meses** a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
 
 - **Eventos em meses diferentes:** quais eventos curtidos não cabem na mesma viagem e quantos dá para pegar juntos, no máximo.
 - **Evento num mês ruim:** por exemplo, "Comiket em agosto pega tufões e calor forte, e pode pegar Obon. Em dezembro também tem." "Pode pegar" é para temporadas de poucos dias do mês (Golden Week, Obon, ano-novo).

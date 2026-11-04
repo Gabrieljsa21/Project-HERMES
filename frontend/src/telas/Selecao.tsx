@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ROTULOS_REACAO, type Card, type TipoReacao, type Viagem } from '../api'
 import ListaTipos from '../componentes/ListaTipos'
-import QuandoIr from '../componentes/QuandoIr'
+import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
 
 const ABAS: { tipo: TipoReacao; nome: string }[] = [
   { tipo: 'curtir', nome: 'Curtidas' },
@@ -12,21 +12,39 @@ const ABAS: { tipo: TipoReacao; nome: string }[] = [
 
 type Props = {
   viagem: Viagem
-  aoVoltarAoDeck: () => void
+  aoInicio: () => void
+  aoIrEtapa: (etapa: Etapa) => void
 }
 
-export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
-  const [aba, setAba] = useState<TipoReacao | 'tipos' | 'quando'>('curtir')
+// Etapa 2: revisar o que foi escolhido no deck, antes de ver quando ir.
+export default function Selecao({ viagem, aoInicio, aoIrEtapa }: Props) {
+  const [aba, setAba] = useState<TipoReacao | 'tipos' | null>(null)
+  const [contagem, setContagem] = useState<Record<TipoReacao | 'tipos', number> | null>(null)
   const [base, setBase] = useState<string | null>(null)
   const [cards, setCards] = useState<Card[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
+  // Contagem de cada aba: aba vazia não aparece, e a primeira com algo abre sozinha.
   useEffect(() => {
-    api.viagem(viagem.id).then((v) => setBase(v.cidade_base_nome ?? null)).catch(() => undefined)
+    Promise.all([api.viagem(viagem.id), api.tipos(viagem.id)])
+      .then(([v, tipos]) => {
+        setBase(v.cidade_base_nome ?? null)
+        const numeros = { ...(v.reacoes as Record<TipoReacao, number>), tipos: tipos.filter((t) => t.resposta !== null).length }
+        setContagem(numeros)
+        const primeira = [...ABAS.map((a) => a.tipo), 'tipos' as const].find((a) => numeros[a] > 0)
+        setAba((atual) => atual ?? primeira ?? 'curtir')
+      })
+      .catch((e: Error) => setErro(e.message))
   }, [viagem.id])
 
+  function mover(de: TipoReacao, para: TipoReacao | null) {
+    setContagem((anterior) => anterior && {
+      ...anterior, [de]: anterior[de] - 1, ...(para ? { [para]: anterior[para] + 1 } : {}),
+    })
+  }
+
   useEffect(() => {
-    if (aba === 'tipos' || aba === 'quando') return
+    if (aba === null || aba === 'tipos') return
     setCards(null)
     api.cards(viagem.id, aba).then(setCards).catch((e: Error) => setErro(e.message))
   }, [viagem.id, aba])
@@ -35,6 +53,7 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
     try {
       await api.reagir(viagem.id, card.chave, tipo)
       setCards((anterior) => (anterior ?? []).filter((c) => c.chave !== card.chave))
+      if (aba && aba !== 'tipos') mover(aba, tipo)
     } catch (e) {
       setErro((e as Error).message)
     }
@@ -44,32 +63,37 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
     try {
       await api.desfazer(viagem.id, card.chave)
       setCards((anterior) => (anterior ?? []).filter((c) => c.chave !== card.chave))
+      if (aba && aba !== 'tipos') mover(aba, null)
     } catch (e) {
       setErro((e as Error).message)
     }
   }
 
   return (
-    <div className="tela-selecao">
+    <div className="tela-selecao tela-etapa">
       <header className="barra">
-        <button className="secundario" onClick={aoVoltarAoDeck}>Voltar ao deck</button>
+        <button className="secundario" onClick={aoInicio}>Início</button>
         <strong>{viagem.nome}</strong>
+        <span className="espaco-barra" />
       </header>
 
+      <Etapas atual="revisar" aoIr={aoIrEtapa} />
+
       <nav className="abas">
-        {ABAS.map((a) => (
-          <button key={a.tipo} className={a.tipo === aba ? 'aba ativa' : 'aba'} onClick={() => setAba(a.tipo)}>
-            {a.nome}
-          </button>
-        ))}
-        <button className={aba === 'tipos' ? 'aba ativa' : 'aba'} onClick={() => setAba('tipos')}>Tipos</button>
-        <button className={aba === 'quando' ? 'aba ativa' : 'aba'} onClick={() => setAba('quando')}>Quando ir</button>
+        {[...ABAS, { tipo: 'tipos' as const, nome: 'Tipos' }]
+          .filter((a) => !contagem || contagem[a.tipo] > 0 || a.tipo === aba)
+          .map((a) => (
+            <button key={a.tipo} className={a.tipo === aba ? 'aba ativa' : 'aba'} onClick={() => setAba(a.tipo)}>
+              {a.nome}
+              {contagem && <span className="contagem-aba">{contagem[a.tipo]}</span>}
+            </button>
+          ))}
       </nav>
 
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
 
-      {aba === 'quando' ? (
-        <QuandoIr viagem={viagem} />
+      {aba === null ? (
+        <p className="estado">Carregando...</p>
       ) : aba === 'tipos' ? (
         <ListaTipos viagem={viagem} base={base} />
       ) : cards === null ? (
@@ -98,7 +122,7 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
           ))}
         </ul>
       )}
-      <p className="estado nota">O roteiro com dias e cidades chega na Fase 3.</p>
+      <RodapeEtapa atual="revisar" aoIr={aoIrEtapa} />
     </div>
   )
 }

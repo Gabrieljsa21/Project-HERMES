@@ -4,6 +4,14 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-04
+
+### Alterado
+
+- **Viagem em etapas, como num checkout (2026-11-04)** - pedido do usuário ("Eu nem tinha reparado que tinha Tipos e Quando ir no final do Pronto... deveria ter as etapas igual qnd vc ta fazendo uma compra"). Uma barra de etapas no topo de cada tela da viagem: **1 Descobrir** (o deck), **2 Revisar** (a seleção), **3 Quando ir**, **4 Roteiro** e **5 Hospedagem e custo** (as duas últimas apagadas, com "em breve"). A etapa atual fica dourada, as feitas ganham ✓ e a linha entre elas fica dourada; clicar numa etapa pronta leva até ela. "Quando ir" deixou de ser aba da seleção e virou tela própria. O botão "Pronto" do deck virou "Revisar →", e Revisar e Quando ir têm uma barra fixa embaixo com "← etapa anterior" e "Próximo: etapa seguinte →". "Voltar" virou "Início".
+- **Abas da revisão com contagem (2026-11-04)** - pedido do usuário ("poderia informar o numero em cd aba, da qnt de coisa nela. E se n tiver nd, nem listar"). Cada aba mostra quantos itens tem (Curtidas 35, Tipos 19), as vazias somem e a revisão abre na primeira que tem algo. A contagem acompanha quando um lugar troca de reação ou volta ao deck.
+- **Ranking de cada tipo com foto, fama e resumo (2026-11-04)** - pedido do usuário ("esses locais do tipo não tem info nenhuma, tipo estrelas, p saber qual melhor"). Cada opção do ranking ganhou miniatura, as estrelas de **fama** (1 a 5, do menos ao mais conhecido do tipo na região, pelos artigos da Wikipedia em escala log; passar o mouse explica que não é nota de visitante) e duas linhas do resumo. A API devolve `fama_estrelas` em cada item do ranking.
+
 ## [0.11.0] - 2026-11-04
 
 ### Adicionado
