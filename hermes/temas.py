@@ -39,6 +39,10 @@ URL_NOMINATIM = "https://nominatim.openstreetmap.org/search"
 PAUSA_NOMINATIM = 1.1  # a política de uso do Nominatim pede no máximo 1 consulta por segundo
 TEMA_PRINCIPAIS = "principais"
 MINIMO_SITELINKS = 3   # menos que isso costuma ser item duplicado ou sem conteúdo
+# Acontecimentos que o LLM às vezes sugere como "lugar" (o incêndio de um prédio
+# em Kabukichō entrou como lugar de cosplay). Não dá para excluir "acontecimento"
+# inteiro: no Wikidata, mercado também é um.
+ACONTECIMENTOS_EXCLUIDOS = ["Q3839081", "Q83267", "Q171558", "Q3196"]  # desastre, crime, acidente, incêndio
 
 # O que pedir ao LLM em cada tema, e quantos candidatos.
 PEDIDOS = {
@@ -63,6 +67,15 @@ INSTRUCOES = (
     "inglês, como aparece na Wikipedia ou no mapa, \"nome_local\": nome na língua do país, \"cidade\": "
     "cidade, \"descricao\": uma frase em português dizendo o que o lugar é}]}, dos mais conhecidos para os menos."
 )
+
+CONSULTA_ACONTECIMENTOS = """
+SELECT DISTINCT ?item WHERE {{
+  VALUES ?item {{ {itens} }}
+  VALUES ?raiz {{ {raizes} }}
+  ?item wdt:P31 ?classe.
+  ?classe wdt:P279* ?raiz. hint:Prior hint:gearing "forward".
+}}
+"""
 
 CONSULTA_CONFIRMACAO = """
 SELECT ?item (MAX(?sl) AS ?sitelinks) (GROUP_CONCAT(DISTINCT ?tipo) AS ?tipos) WHERE {{
@@ -110,9 +123,13 @@ def confirmar(candidatos: list[dict], pais_qid: str, idioma_local: str,
     validos: dict[str, tuple[float, set[str]]] = {}
     for inicio in range(0, len(todos), 150):
         lote = todos[inicio:inicio + 150]
-        for linha in sparql(CONSULTA_CONFIRMACAO.format(itens=" ".join(f"wd:{i}" for i in lote), pais=pais_qid)):
+        itens = " ".join(f"wd:{i}" for i in lote)
+        for linha in sparql(CONSULTA_CONFIRMACAO.format(itens=itens, pais=pais_qid)):
             validos[qid(linha["item"])] = (float(linha["sitelinks"]),
                                            {qid(t) for t in linha.get("tipos", "").split()})
+        raizes = " ".join(f"wd:{r}" for r in ACONTECIMENTOS_EXCLUIDOS)
+        for linha in sparql(CONSULTA_ACONTECIMENTOS.format(itens=itens, raizes=raizes)):
+            validos.pop(qid(linha["item"]), None)
     # Entre os resultados válidos de cada candidato fica o mais citado: a busca
     # às vezes devolve antes um item duplicado e quase vazio ("Kiyomizu-dera
     # Temple", 2 artigos) do que o principal (Kiyomizu-dera, 77).

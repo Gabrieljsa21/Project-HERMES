@@ -283,7 +283,9 @@ def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | N
         regiao = regiao_da_viagem(conexao, viagem_id)
         linhas = conexao.execute(_CONSULTA_CARDS + " ORDER BY a.popularidade DESC, a.nome",
                                  {"viagem": viagem_id, "pais": regiao["pais"]}).fetchall()
-    cards = [_card(linha) for linha in linhas]
+    # Erros conhecidos da pesquisa (lugar fechado, evento extinto) ficam fora de tudo.
+    ignorados = _config_pais(regiao["pais"]).get("ignorar", {})
+    cards = [_card(linha) for linha in linhas if linha["chave"] not in ignorados]
     _marcar_bairros(cards)
     for card in cards:
         card["distancia_km"] = (

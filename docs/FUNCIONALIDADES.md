@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.7.2 (Fase 1: Descoberta)
+## Versão 0.7.3 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -16,7 +16,7 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**: cultura otaku, anime e mangá, games, cosplay. Marcar a categoria "Anime, games e cultura pop" já marca os quatro interesses (dá para desmarcar). "Pular" começa com tudo igual.
 
-Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O link "Interesses", ao lado da região, edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
+Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O botão "Interesses ✎", ao lado do destino no topo do deck, edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 
 ### Deck
 
@@ -29,7 +29,7 @@ Para cada interesse, e sempre para os "principais pontos turísticos" do país, 
 - **Ver mais:** mostra o resumo completo e os créditos (autor e licença da foto, fonte do texto e dos dados, com links). Abrir os detalhes conta como um leve interesse na categoria.
 - **Ordem:** o HERMES prioriza as categorias de que você mais gosta e os lugares mais famosos, evita repetir a mesma categoria em sequência e, a cada cinco cards, mostra um "Algo diferente" da categoria que você menos curtiu, para não fechar o perfil cedo demais.
 - **Filtros:** categoria e busca por nome, cidade ou prefeitura (sem diferenciar acento nem maiúsculas). Com filtro, a ordem é só por popularidade.
-- **Região:** com cidade base, o deck só mostra os lugares dentro do raio e cada card diz a distância ("44 km de Tóquio"). A linha abaixo do nome da viagem resume o destino ("Destino: Tóquio, até 150 km", ou "Destino não definido"), os dias e quantos lugares entram; clique nela para mudar, e o deck recomeça com a região nova. Exemplo do Japão a partir de Tóquio: 155 lugares a até 30 km, 238 a até 150 km, 644 no país todo.
+- **Região:** com cidade base, o deck só mostra os lugares dentro do raio e cada card diz a distância ("44 km de Tóquio"). A linha abaixo do nome da viagem resume o destino ("Destino: Tóquio, até 150 km", ou "Destino não definido"), os dias e quantos lugares entram; é um botão com borda e lápis: clique para mudar, e o deck recomeça com a região nova. Exemplo do Japão a partir de Tóquio: 155 lugares a até 30 km, 238 a até 150 km, 644 no país todo.
 - **Pronto:** abre a seleção a qualquer momento. A seleção mostra tudo o que já recebeu reação, mesmo fora do raio atual.
 
 ### Seleção

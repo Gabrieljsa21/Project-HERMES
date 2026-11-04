@@ -576,6 +576,20 @@ button.aba.ativa {
   font-size: 0.8rem;
 }
 
+/* Ações da viagem no cabeçalho: com borda, para não parecer texto solto. */
+button.pilula {
+  padding: 3px 10px;
+  border: 1px solid var(--ouro);
+  border-radius: 999px;
+  color: var(--ouro);
+  background: none;
+  font-size: 0.8rem;
+}
+
+button.pilula:hover {
+  background: var(--destaque);
+}
+
 /* Pergunta por tipo */
 
 .opcoes-tipo {

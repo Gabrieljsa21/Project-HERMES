@@ -129,16 +129,23 @@ def test_interesses_e_temas_pendentes(conexao):
 def test_confirmar_fica_com_o_mais_citado_e_descarta_cidades(monkeypatch):
     buscas = {"Kiyomizu-dera": ["Q2", "Q1"], "Tokyo": ["Q10"], "Lugar inventado": ["Q99"], "Quase vazio": ["Q5"]}
     monkeypatch.setattr(temas, "_buscar_ids", lambda texto, idioma: buscas.get(texto, []))
-    monkeypatch.setattr(temas, "sparql", lambda consulta: [
-        {"item": "http://www.wikidata.org/entity/Q1", "sitelinks": "77", "tipos": "http://www.wikidata.org/entity/Q44539"},
-        {"item": "http://www.wikidata.org/entity/Q2", "sitelinks": "2", "tipos": ""},
-        {"item": "http://www.wikidata.org/entity/Q10", "sitelinks": "300", "tipos": ""},
-        {"item": "http://www.wikidata.org/entity/Q5", "sitelinks": "1", "tipos": ""},
-    ])
+    def sparql(consulta):
+        if "gearing" in consulta:                                   # acontecimentos: o incêndio
+            return [{"item": "http://www.wikidata.org/entity/Q7"}]
+        return [
+            {"item": "http://www.wikidata.org/entity/Q1", "sitelinks": "77", "tipos": "http://www.wikidata.org/entity/Q44539"},
+            {"item": "http://www.wikidata.org/entity/Q2", "sitelinks": "2", "tipos": ""},
+            {"item": "http://www.wikidata.org/entity/Q10", "sitelinks": "300", "tipos": ""},
+            {"item": "http://www.wikidata.org/entity/Q5", "sitelinks": "1", "tipos": ""},
+            {"item": "http://www.wikidata.org/entity/Q7", "sitelinks": "20", "tipos": ""},
+        ]
+
+    buscas["Incêndio famoso"] = ["Q7"]
+    monkeypatch.setattr(temas, "sparql", sparql)
     candidatos = [{"nome": n} for n in buscas]
     confirmados, sem_wikidata = temas.confirmar(candidatos, "Q17", "ja", {"wikidata:Q10"})
     assert confirmados == {"Q1": (77.0, {"Q44539"})}
-    assert [c["nome"] for c in sem_wikidata] == ["Tokyo", "Lugar inventado", "Quase vazio"]
+    assert [c["nome"] for c in sem_wikidata] == ["Tokyo", "Lugar inventado", "Quase vazio", "Incêndio famoso"]
 
 
 def test_limpar_nome_tira_comentarios():

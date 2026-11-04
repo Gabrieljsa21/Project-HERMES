@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-11-03
+
+### Corrigido
+
+- **Erros da pesquisa por tema fora do deck (2026-11-03)** - pedido do usuário ("Sim, filtrar"). A pesquisa de cosplay trouxe o incêndio de 2001 num prédio de Kabukichō como lugar; a confirmação no Wikidata agora descarta itens que são desastre, crime, acidente ou incêndio. Filtros mais largos foram testados e descartados: "acontecimento" tiraria os mercados e "data de fim" tiraria o Castelo de Osaka. Para o que o Wikidata não marca, `config/paises.json` ganhou `ignorar` (chave e motivo), aplicado em todos os cards: J-World Tokyo (fechou em 2019), Tokyo International Anime Fair (virou a AnimeJapan) e o incêndio.
+
+### Alterado
+
+- **Destino e Interesses viraram botões (2026-11-03)** - pedido do usuário ("eu não ia achar q esses textos fossem clicaveis"). No cabeçalho do deck, a linha do destino e o "Interesses" ganharam borda dourada arredondada e um lápis, em vez de texto solto.
+
 ## [0.7.2] - 2026-11-03
 
 ### Corrigido

@@ -207,12 +207,14 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
           <strong>{viagem.nome}</strong>
           <span className="estado">{contagem.curtir} curtidas · {contagem.talvez} talvez</span>
           <span className="links-viagem">
-            <button className="link" onClick={() => setRascunho(rascunho ? null : {
+            <button className="pilula" title="Mudar destino, raio e dias" onClick={() => setRascunho(rascunho ? null : {
               dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km,
             })}>
-              {descricaoRegiao}
+              {descricaoRegiao} ✎
             </button>
-            <button className="link" onClick={aoEditarInteresses}>Interesses</button>
+            <button className="pilula" title="Mudar interesses (otaku, anime, games, cosplay)" onClick={aoEditarInteresses}>
+              Interesses ✎
+            </button>
           </span>
         </div>
         <button onClick={aoAbrirSelecao}>Pronto</button>

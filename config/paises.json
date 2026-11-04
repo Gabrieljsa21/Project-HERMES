@@ -15,6 +15,11 @@
         "wikidata"
       ]
     },
-    "idioma": "ja"
+    "idioma": "ja",
+    "ignorar": {
+      "osm:node/3350332480": "J-World Tokyo: fechou em 2019",
+      "wikidata:Q1202921": "Tokyo International Anime Fair: substituída pela AnimeJapan em 2014",
+      "wikidata:Q3022490": "Incêndio do edifício Myojo 56: acontecimento, não lugar"
+    }
   }
 }

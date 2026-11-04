@@ -148,6 +148,8 @@ Interesses de nicho (otaku, anime e mangá, games, cosplay) e os "principais pon
 
 Cada tema também tem a pesquisa de eventos (`eventos:<tema>`, ver "Eventos"), feita depois dos lugares; os eventos ficam ligados ao mesmo tema em `atracao_tema`.
 
+Erros conhecidos: a confirmação descarta itens cuja classe desce de desastre, crime, acidente ou incêndio (`ACONTECIMENTOS_EXCLUIDOS`, consulta com `hint:gearing "forward"` para o `P279*` não varrer a árvore toda). O que o Wikidata não marca vai em `ignorar` de `config/paises.json` (chave e motivo), filtrado em `listar_cards`.
+
 `pesquisa_tema` marca o que já foi pesquisado por país; `pesquisar_pendentes` faz só o que falta. Roda como tarefa em segundo plano (`Importacoes.pesquisar_temas`, chave `<país>/temas`), disparada ao abrir o deck e ao salvar interesses. Para quando todas as contas batem o limite diário do Groq.
 
 ## Fluxo de extração de eventos (Fase 2)
