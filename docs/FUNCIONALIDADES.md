@@ -2,14 +2,14 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.5.0 (Fase 1: Descoberta)
+## Versão 0.6.0 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
 ### Início
 
 - **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Destino" (a cidade onde a viagem começa, entre as 60 mais populosas, ou "Não definido", que usa o país todo) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
-- **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações.
+- **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações. "Excluir" apaga a viagem e as reações dela depois de um segundo clique em "Excluir de vez" ("Cancelar" desiste). O perfil de viagem e os interesses continuam.
 - **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
 
 ### Pergunta inicial e interesses

@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-03
+
+### Adicionado
+
+- **Excluir viagem (2026-11-03)** - pedido do usuário ("Tem q ser possivel excluir as viagens criadas"). Cada viagem da lista "Suas viagens" ganhou o botão "Excluir"; o primeiro clique troca o botão por "Excluir de vez" e "Cancelar", porque a exclusão não tem volta. Apaga a viagem e as reações, o histórico e as respostas por tipo dela (`DELETE /api/viagens/{id}`). O perfil de viagem (pesos por categoria) e os interesses continuam: são do usuário, não da viagem.
+
 ## [0.5.1] - 2026-11-03
 
 ### Alterado

@@ -202,6 +202,18 @@ def criar_app(
             conexao.commit()
         return obter_viagem(viagem_id)
 
+    @app.delete("/api/viagens/{viagem_id}")
+    def excluir_viagem(viagem_id: int):
+        """Apaga a viagem e as reações dela. O perfil de viagem (pesos por
+        categoria) e os interesses são do usuário e continuam."""
+        exigir_viagem(viagem_id)
+        with banco.trava:
+            for tabela in ("reacao", "reacao_historico", "reacao_tipo"):
+                conexao.execute(f"DELETE FROM {tabela} WHERE viagem_id = ?", (viagem_id,))
+            conexao.execute("DELETE FROM viagem WHERE id = ?", (viagem_id,))
+            conexao.commit()
+        return {"ok": True}
+
     @app.get("/api/viagens")
     def listar_viagens():
         with banco.trava:

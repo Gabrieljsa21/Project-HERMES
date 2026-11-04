@@ -186,3 +186,28 @@ def test_migracao_da_versao_5_sem_coluna_escolha(tmp_path):
     antigo.close()
     conexao = banco.conectar(caminho)
     assert "escolha" in {linha["name"] for linha in conexao.execute("PRAGMA table_info(reacao_tipo)")}
+
+
+def test_api_excluir_viagem_apaga_reacoes_e_mantem_perfil(tmp_path):
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente.post("/api/paises/JP/importar")
+    for _ in range(50):
+        if cliente.get("/api/paises/JP/importacao").json()["situacao"] != "importando":
+            break
+        time.sleep(0.05)
+    fica = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Fica"}).json()["id"]
+    sai = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Sai"}).json()["id"]
+    for viagem in (fica, sai):
+        cliente.post(f"/api/viagens/{viagem}/reacoes", json={"chave": "exemplo:1", "tipo": "curtir"})
+    cliente.post(f"/api/viagens/{sai}/tipos", json={"tipo": "aquario", "resposta": "nao"})
+    peso = cliente.get("/api/perfil").json()["pesos"]["cultura"]
+
+    assert cliente.delete(f"/api/viagens/{sai}").json()["ok"]
+    assert [v["nome"] for v in cliente.get("/api/viagens").json()] == ["Fica"]
+    assert cliente.get(f"/api/viagens/{sai}").status_code == 404
+    assert cliente.delete(f"/api/viagens/{sai}").status_code == 404
+    assert cliente.get(f"/api/viagens/{fica}").json()["reacoes"]["curtir"] == 1
+    assert cliente.get("/api/perfil").json()["pesos"]["cultura"] == peso
+    banco_aberto = sqlite3.connect(tmp_path / "hermes.db")
+    for tabela in ("reacao", "reacao_historico", "reacao_tipo"):
+        assert banco_aberto.execute(f"SELECT COUNT(*) FROM {tabela} WHERE viagem_id = ?", (sai,)).fetchone()[0] == 0

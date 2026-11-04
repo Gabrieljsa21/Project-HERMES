@@ -650,3 +650,35 @@ button.aba.ativa {
 .ranking-tipo li.escolhido strong {
   color: var(--ouro);
 }
+
+/* Excluir viagem */
+
+.linha-viagem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.linha-viagem button.linha {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.confirmar-exclusao {
+  display: flex;
+  gap: 6px;
+}
+
+.linha-viagem > button,
+.confirmar-exclusao button {
+  white-space: nowrap;
+}
+
+button.perigo {
+  color: var(--texto);
+  background: #8f2f3a;
+}
+
+button.perigo:hover {
+  background: #a83a47;
+}

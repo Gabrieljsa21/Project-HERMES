@@ -147,6 +147,7 @@ export const api = {
   cards: (id: number, reacao: TipoReacao) => pedir<Card[]>(`/api/viagens/${id}/cards${consulta({ reacao })}`),
   reagir: (id: number, chave: string, tipo: TipoReacao) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/reacoes`, 'POST', { chave, tipo }),
+  excluirViagem: (id: number) => pedir<{ ok: boolean }>(`/api/viagens/${id}`, 'DELETE'),
   desfazer: (id: number, chave: string) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/reacoes/${codificar(chave)}`, 'DELETE'),
   detalhes: (id: number, chave: string) =>

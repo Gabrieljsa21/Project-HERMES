@@ -183,6 +183,7 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `POST /api/viagens`, `GET /api/viagens` | Cria (com `dias`, `cidade_base`, `raio_km` opcionais) e lista viagens |
 | `GET /api/viagens/{id}` | Viagem com contagem por reação, nome da cidade base e lugares na região |
 | `PATCH /api/viagens/{id}` | Troca dias, cidade base e raio |
+| `DELETE /api/viagens/{id}` | Apaga a viagem com `reacao`, `reacao_historico` e `reacao_tipo` dela; o perfil e os interesses ficam |
 | `GET /api/viagens/{id}/deck` | Próximos cards (`quantidade`, `categoria`, `busca`, `excluir`) |
 | `GET /api/viagens/{id}/cards` | Cards com a reação atual (`reacao`, `categoria`, `busca`) |
 | `POST /api/viagens/{id}/reacoes` | Grava ou troca uma reação |

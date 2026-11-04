@@ -15,6 +15,8 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
   const [regiao, setRegiao] = useState<Regiao>({ dias: null, cidade_base: null, raio_km: null })
   const [importacoes, setImportacoes] = useState<Record<string, Importacao>>({})
   const [erro, setErro] = useState<string | null>(null)
+  // Viagem cujo "Excluir" já foi clicado uma vez e espera a confirmação.
+  const [confirmando, setConfirmando] = useState<number | null>(null)
 
   useEffect(() => {
     api.viagens().then(setViagens).catch((e: Error) => setErro(e.message))
@@ -69,6 +71,22 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
     }
   }
 
+  // Excluir pede um segundo clique: as reações da viagem somem e não dá para desfazer.
+  async function excluir(viagem: Viagem) {
+    if (confirmando !== viagem.id) {
+      setConfirmando(viagem.id)
+      return
+    }
+    try {
+      await api.excluirViagem(viagem.id)
+      setViagens((anterior) => anterior.filter((v) => v.id !== viagem.id))
+    } catch (e) {
+      setErro((e as Error).message)
+    } finally {
+      setConfirmando(null)
+    }
+  }
+
   const paisEscolhido = paises.find((p) => p.codigo === pais)
 
   return (
@@ -95,11 +113,21 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
           <h2>Suas viagens</h2>
           <ul className="lista">
             {viagens.map((v) => (
-              <li key={v.id}>
+              <li key={v.id} className="linha-viagem">
                 <button className="linha" onClick={() => aoAbrirViagem(v)}>
                   <strong>{v.nome}</strong>
                   <span className="estado">{v.curtidas ?? 0} curtidas · {typeof v.reacoes === 'number' ? v.reacoes : 0} reações</span>
                 </button>
+                {confirmando === v.id ? (
+                  <span className="confirmar-exclusao">
+                    <button className="perigo pequeno" onClick={() => excluir(v)}>Excluir de vez</button>
+                    <button className="secundario pequeno" onClick={() => setConfirmando(null)}>Cancelar</button>
+                  </span>
+                ) : (
+                  <button className="secundario pequeno" onClick={() => excluir(v)} title="Excluir a viagem e as reações dela">
+                    Excluir
+                  </button>
+                )}
               </li>
             ))}
           </ul>
