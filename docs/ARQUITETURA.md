@@ -197,4 +197,4 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 - **React + Vite:** o mapa e o roteiro com arrastar e soltar ficam bem mais simples com react-leaflet e dnd-kit. O custo é ter Node no build.
 - **Código e documentação em português**, como nos outros satélites.
 - **Modo individual:** a colaboração em grupo (como no Roameo) fica fora do MVP.
-- **Referências no GitHub:** [liketrek/TREK](https://github.com/liketrek/TREK) (AGPL-3.0: só referência de funcionamento, sem copiar código), [itskovacs/trip](https://github.com/itskovacs/trip) (MIT) e [Furo/TravelSwipe](https://github.com/DEBANJAN-KAKATI/Furo---TravelSwipe) (sem licença: só inspiração de UX).
+- **Referências no GitHub:** [liketrek/TREK](https://github.com/liketrek/TREK), [itskovacs/trip](https://github.com/itskovacs/trip), [Furo/TravelSwipe](https://github.com/DEBANJAN-KAKATI/Furo---TravelSwipe) e [travel-hacking-toolkit](https://github.com/borski/travel-hacking-toolkit) (servidores MCP de voo e hotel, coordenadas de aeroportos). Como o HERMES é de uso pessoal, dá para reaproveitar código e dados deles (decisão do usuário em 2026-11-03); a atribuição fica no código.

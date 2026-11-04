@@ -8,7 +8,7 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 ### Início
 
-- **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Onde" (o país todo ou uma cidade base, entre as 60 mais populosas) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
+- **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Destino" (a cidade onde a viagem começa, entre as 60 mais populosas, ou "Não definido", que usa o país todo) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
 - **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações.
 - **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
 
@@ -27,7 +27,7 @@ Para cada interesse, e sempre para os "principais pontos turísticos" do país, 
 - **Ver mais:** mostra o resumo completo e os créditos (autor e licença da foto, fonte do texto e dos dados, com links). Abrir os detalhes conta como um leve interesse na categoria.
 - **Ordem:** o HERMES prioriza as categorias de que você mais gosta e os lugares mais famosos, evita repetir a mesma categoria em sequência e, a cada cinco cards, mostra um "Algo diferente" da categoria que você menos curtiu, para não fechar o perfil cedo demais.
 - **Filtros:** categoria e busca por nome, cidade ou prefeitura (sem diferenciar acento nem maiúsculas). Com filtro, a ordem é só por popularidade.
-- **Região:** com cidade base, o deck só mostra os lugares dentro do raio e cada card diz a distância ("44 km de Tóquio"). A linha abaixo do nome da viagem resume a região, os dias e quantos lugares entram; clique nela para mudar, e o deck recomeça com a região nova. Exemplo do Japão a partir de Tóquio: 155 lugares a até 30 km, 238 a até 150 km, 644 no país todo.
+- **Região:** com cidade base, o deck só mostra os lugares dentro do raio e cada card diz a distância ("44 km de Tóquio"). A linha abaixo do nome da viagem resume o destino ("Destino: Tóquio, até 150 km", ou "Destino não definido"), os dias e quantos lugares entram; clique nela para mudar, e o deck recomeça com a região nova. Exemplo do Japão a partir de Tóquio: 155 lugares a até 30 km, 238 a até 150 km, 644 no país todo.
 - **Pronto:** abre a seleção a qualquer momento. A seleção mostra tudo o que já recebeu reação, mesmo fora do raio atual.
 
 ### Seleção

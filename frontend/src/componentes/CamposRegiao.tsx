@@ -17,7 +17,8 @@ type Props = {
   aoMudar: (regiao: Regiao) => void
 }
 
-// Quantos dias e onde: cidade base e raio, ou o país todo.
+// Quantos dias, a cidade de destino e até onde ir a partir dela. Sem destino
+// definido ("Não definido"), o deck usa o país todo.
 export default function CamposRegiao({ pais, valor, aoMudar }: Props) {
   const [cidades, setCidades] = useState<Cidade[]>([])
 
@@ -40,7 +41,7 @@ export default function CamposRegiao({ pais, valor, aoMudar }: Props) {
         />
       </label>
       <label className="cresce">
-        <span className="estado">Onde</span>
+        <span className="estado">Destino</span>
         <select
           value={valor.cidade_base ?? ''}
           onChange={(e) => aoMudar({
@@ -49,7 +50,7 @@ export default function CamposRegiao({ pais, valor, aoMudar }: Props) {
             raio_km: e.target.value ? (valor.raio_km ?? RAIO_PADRAO) : null,
           })}
         >
-          <option value="">O país todo</option>
+          <option value="">Não definido</option>
           {cidades.map((c) => (
             <option key={c.chave} value={c.chave}>{c.regiao && c.regiao !== c.nome ? `${c.nome} (${c.regiao})` : c.nome}</option>
           ))}

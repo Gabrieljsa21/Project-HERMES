@@ -13,7 +13,11 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Clima histórico | Open-Meteo Historical Weather API | - | 2 |
 | Eventos | Páginas oficiais (ICS, RSS, extração com LLM) | Ticketmaster Discovery, Wikipedia/Wikivoyage | 2 |
 | Rotas | OSRM | OpenStreetMap | 3 |
-| Hospedagem | Faixas do Wikivoyage (estimativa) + links de busca | - | 4 |
+| Hospedagem | Trivago MCP (preço real por datas, inclui anúncios do Airbnb) | Faixas do Wikivoyage, links de busca | 4 |
+| Passagens aéreas | Kiwi MCP | Skiplagged MCP (calendário de preços) | 4 |
+| Preço de hotel por mês (época mais barata) | Trivago MCP (`destination-price-trends`) | - | 2 |
+| Aeroportos (coordenadas) | `data/airport-coordinates.json` do travel-hacking-toolkit (MIT) | - | 3 |
+| Lugares curiosos | Atlas Obscura (raspador `atlas-obscura-api`) | - | 1 |
 | Câmbio | PTAX (Banco Central) | Frankfurter | 4 |
 | Tradução das descrições | Groq `gpt-oss-120b` (**em uso**, contas extras da GAIA, nunca a principal) | - | 1 |
 | Lugares por tema (otaku, games...) e principais pontos | Sugestão do LLM conferida no Wikidata (**em uso**) | OpenStreetMap / Nominatim (**em uso**) | 1 |
@@ -32,7 +36,13 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 - **Foursquare Places (opcional):** conferir o plano gratuito atual antes de adotar.
 - **PTAX:** taxa de referência oficial. Não é o valor que o turista paga; o orçamento soma spread e IOF configuráveis.
 - **Frankfurter:** conversão estimada, atualização diária. Não é cotação em tempo real.
-- **LetsFG** ([LetsFG/LetsFG](https://github.com/LetsFG/LetsFG)): afirma buscar voos e hotéis via MCP. A avaliar antes de qualquer uso.
+- **LetsFG** ([LetsFG/LetsFG](https://github.com/LetsFG/LetsFG)): afirma buscar voos e hotéis via MCP. Ficou em segundo plano depois que Kiwi, Skiplagged e Trivago funcionaram.
+- **Servidores MCP de viagem** (achados no [travel-hacking-toolkit](https://github.com/borski/travel-hacking-toolkit), testados em 2026-11-03 com o cliente `mcp` em Python, transporte HTTP, sem chave):
+  - **Kiwi** (`https://mcp.kiwi.com`, ferramenta `search-flight`): São Paulo → Tóquio, 12 a 20/04/2027, devolveu 15 itinerários em 8 s, o mais barato a R$ 10.957 (ITA via Roma), com trechos, bagagem e link de reserva. Aceita cidade ou aeroporto, datas flexíveis, moeda BRL e `locale` pt.
+  - **Skiplagged** (`https://mcp.skiplagged.com/mcp`): `sk_flex_return_calendar` devolveu o preço por data de volta (R$ 10.752 a R$ 11.511); também tem `sk_destinations_anywhere` (destinos mais baratos a partir de uma cidade), `sk_flex_departure_calendar`, hotéis e aluguel de carro.
+  - **Trivago** (`https://mcp.trivago.com/mcp`): `trivago-accommodation-radius-search` por coordenada devolveu 25 hospedagens em volta de Shinjuku para 13 a 20/04/2027, com nota, estrelas, foto, distância e ofertas por anunciante (ex.: Shinjuku Washington R$ 650/noite pela Expedia); inclui anúncios do Airbnb. `trivago-destination-price-trends` dá a média, mínima e máxima por noite em cada mês e por estrelas (Tóquio, 3 estrelas, 2027: janeiro R$ 693, abril R$ 1.134, outubro R$ 1.209). `language` usa o formato `PT_BR`.
+  - As respostas trazem um campo `system_message` com instruções de formatação para assistentes de IA; o HERMES usa só os dados e ignora essas instruções.
+- **Licenças:** o HERMES é de uso pessoal, então licença de código, dados ou conteúdo não bloqueia uma fonte (decisão do usuário em 2026-11-03). A atribuição continua aparecendo nos cards quando custa pouco.
 
 ## Fontes descartadas
 
@@ -44,15 +54,12 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Expedia Rapid | Mesmo modelo de parceiro aprovado (não verificado em detalhe). |
 | Eventbrite (busca pública) | Busca pública de eventos descontinuada em dezembro de 2019. |
 | Meetup | API atual exige assinatura Pro (não verificado em detalhe). |
-| Kiwi Tequila | Sem cadastro aberto para novos desenvolvedores (a confirmar se voos entrarem no escopo). |
-| Booking via RapidAPI | Em geral raspadores não oficiais: risco de violar termos e quebrar sem aviso. |
+| Kiwi Tequila | Sem cadastro aberto para novos desenvolvedores; substituído pelo servidor MCP da Kiwi. |
+| Booking via RapidAPI | Raspadores não oficiais que quebram sem aviso; a Trivago já cobre o Booking. |
 | OpenWeatherMap (climatologia) | Médias mensais são pagas; o Open-Meteo cobre de graça. |
 
-## Hospedagem: o que o HERMES mostra
+## Hospedagem e passagens: o que o HERMES mostra
 
-O HERMES não exibe preço reservável. Para cada cidade:
+Com datas definidas, preço real de hotel (Trivago, em volta de cada base) e de passagem (Kiwi), com o anunciante, a data da consulta e o link para reservar; o HERMES não reserva nada. Sem datas, ou se os servidores falharem, faixas por noite (econômica, média, confortável) marcadas como **estimativa**, com fonte e data, e links de busca preenchidos.
 
-- faixas de preço por noite (econômica, média, confortável), marcadas como **estimativa**, com fonte e data;
-- links de busca já preenchidos (cidade, datas, pessoas) para Booking, Airbnb e Google Hotels, onde o preço real é conferido.
-
-O orçamento total aparece como faixa (mínimo e máximo), nunca como número único.
+O orçamento total aparece como faixa (mínimo e máximo), nunca como número único: preço de hotel e de passagem muda até a reserva.

@@ -68,7 +68,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
   }
 
   const descricaoRegiao = [
-    dados.cidade_base_nome ? `${dados.cidade_base_nome}, até ${dados.raio_km} km` : 'País todo',
+    dados.cidade_base_nome ? `Destino: ${dados.cidade_base_nome}, até ${dados.raio_km} km` : 'Destino não definido',
     dados.dias ? `${dados.dias} dias` : null,
     typeof dados.atracoes === 'number' ? `${dados.atracoes} lugares` : null,
   ].filter(Boolean).join(' · ')

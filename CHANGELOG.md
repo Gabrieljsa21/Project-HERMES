@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-03
+
+### Alterado
+
+- **Campo "Onde" virou "Destino" (2026-11-03)** - pergunta do usuário ("Pq o onde ainda tem a opção o pais todo?") e pedido seguinte ("Troca Onde por Destino"). "Onde" e "O país todo" pareciam a pergunta sobre para onde ir, quando o campo é a cidade de onde a viagem parte e o raio sai dela. Agora o campo se chama "Destino", a opção sem cidade virou "Não definido" (pedido: "e Ainda não sei por Não definido"), para quando o destino depende do preço da passagem e o deck usa o país todo, e a linha do deck diz "Destino: Tóquio, até 150 km" ou "Destino não definido". O ajuste tinha sido proposto antes e ficou de fora da 0.5.0.
+- Documentação: servidores MCP de voo e hotel (Kiwi, Skiplagged, Trivago) testados em 2026-11-03 e registrados nos planos das Fases 2 e 4, Atlas Obscura e "destino mais barato" como pendências, e a decisão de que licença não bloqueia fonte num projeto de uso pessoal (`docs/FONTES_DE_DADOS.md`, `docs/TODO.md`, `docs/ARQUITETURA.md`).
+
 ## [0.5.0] - 2026-11-03
 
 ### Adicionado
