@@ -4,8 +4,9 @@ O mesmo frontend serve o navegador (inclusive o celular na rede local) e a
 GAIA via WebEngine: o FastAPI entrega `frontend/dist` na raiz e a API em `/api`.
 """
 
+import json
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -13,7 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import __version__, banco, edicoes, llm, quando, recomendacao, roteiro, temas
+from hermes import __version__, banco, cotacoes, edicoes, llm, quando, recomendacao, roteiro, temas
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
@@ -31,6 +32,16 @@ class Regiao(BaseModel):
 
 class MesDaViagem(BaseModel):
     mes: int | None = Field(default=None, ge=1, le=12)
+
+
+class DatasViagem(BaseModel):
+    inicio: date | None = None
+    origem: str | None = Field(default=None, max_length=80)
+
+
+class Escolha(BaseModel):
+    tipo: str = Field(pattern="^(hotel|voo)$")
+    item: dict | None = None
 
 
 class AjusteRoteiro(BaseModel):
@@ -301,6 +312,49 @@ def criar_app(
         exigir_viagem(viagem_id)
         pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
         return quando.avaliar(conexao, viagem_id, paises.get(pais, {}))
+
+    @app.put("/api/viagens/{viagem_id}/datas")
+    def definir_datas(viagem_id: int, corpo: DatasViagem):
+        """Data de chegada e cidade de origem do voo (etapa de hospedagem e custo)."""
+        exigir_viagem(viagem_id)
+        with banco.trava:
+            conexao.execute("UPDATE viagem SET inicio = ?, origem = ? WHERE id = ?",
+                            (corpo.inicio.isoformat() if corpo.inicio else None, (corpo.origem or "").strip() or None,
+                             viagem_id))
+            conexao.commit()
+        return {"ok": True}
+
+    @app.get("/api/viagens/{viagem_id}/hospedagem")
+    def ver_hospedagem(viagem_id: int):
+        """Fase 4: hotéis (Trivago), passagens (Kiwi) e o orçamento da viagem em faixa."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        config_pais = paises.get(pais, {})
+        dados_roteiro = roteiro.montar(conexao, viagem_id, config_pais)
+        tipos = [i["tipo"] for d in dados_roteiro["dias"] for i in d["itens"]]
+        resultado = cotacoes.montar(conexao, viagem_id, config_pais, dados_roteiro["dias"], tipos)
+        resultado["sugestao_inicio"] = sugerir_inicio(viagem_id, dados_roteiro)
+        resultado["mes_nome"] = dados_roteiro["mes_nome"]
+        return resultado
+
+    def sugerir_inicio(viagem_id: int, dados_roteiro: dict) -> str:
+        """Chegada sugerida: a véspera do primeiro evento do roteiro, ou o dia 10 do mês da viagem."""
+        ano = edicoes.ano_da_viagem(conexao, viagem_id)
+        datas = sorted(p[0] for d in dados_roteiro["dias"] for i in d["itens"] for p in (i["evento_periodos"] or []))
+        if datas:
+            return (date.fromisoformat(datas[0]) - timedelta(days=1)).isoformat()
+        return date(ano, dados_roteiro["mes"], 10).isoformat()
+
+    @app.put("/api/viagens/{viagem_id}/escolha")
+    def escolher(viagem_id: int, corpo: Escolha):
+        """Guarda (ou limpa) o hotel ou a passagem escolhida; o orçamento passa a usar o preço dela."""
+        exigir_viagem(viagem_id)
+        coluna = "hospedagem" if corpo.tipo == "hotel" else "voo"
+        with banco.trava:
+            conexao.execute(f"UPDATE viagem SET {coluna} = ? WHERE id = ?",
+                            (json.dumps(corpo.item, ensure_ascii=False) if corpo.item else None, viagem_id))
+            conexao.commit()
+        return {"ok": True}
 
     @app.put("/api/viagens/{viagem_id}/mes")
     def escolher_mes(viagem_id: int, corpo: MesDaViagem):

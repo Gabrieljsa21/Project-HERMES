@@ -103,6 +103,51 @@ export type Roteiro = {
   avisos: string[]
 }
 
+export type Hotel = {
+  id: string
+  nome: string
+  estrelas: number | null
+  nota: number | null
+  avaliacoes: number
+  local: string | null
+  imagem: string | null
+  comodidades: string | null
+  anunciante: string | null
+  total: number
+  por_noite: number
+  link: string
+  cancelamento_gratis: boolean
+  cafe: boolean
+}
+
+export type Voo = {
+  preco: number
+  horas: number
+  ida: { saida: string | null; chegada: string | null; paradas: number | null; rota: string[] | null }
+  volta: { saida: string | null; chegada: string | null; paradas: number | null; rota: string[] | null }
+  companhias: string[]
+  link: string
+}
+
+export type Hospedagem = {
+  inicio: string | null
+  fim?: string
+  noites?: number
+  dias: number
+  origem: string | null
+  sugestao_inicio: string | null
+  mes_nome: string
+  ponto?: { latitude: number; longitude: number; descricao: string }
+  hoteis: Hotel[]
+  voos: Voo[]
+  escolhidos: { hotel: Hotel | null; voo: Voo | null }
+  orcamento?: { partes: Record<string, number[]>; total: number[] }
+  custos_locais?: { fonte?: string }
+  erros: Record<string, string>
+  consultas: { hoteis?: string; voos?: string }
+  falta?: string
+}
+
 export type QuandoIr = {
   cidade: string | null
   erro_clima: string | null
@@ -225,6 +270,11 @@ export const api = {
   pesquisarTemas: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/temas/pesquisar`, 'POST'),
   tipos: (id: number) => pedir<TipoNaRegiao[]>(`/api/viagens/${id}/tipos`),
   quando: (id: number) => pedir<QuandoIr>(`/api/viagens/${id}/quando`),
+  hospedagem: (id: number) => pedir<Hospedagem>(`/api/viagens/${id}/hospedagem`),
+  definirDatas: (id: number, inicio: string | null, origem: string | null) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/datas`, 'PUT', { inicio, origem }),
+  escolher: (id: number, tipo: 'hotel' | 'voo', item: Hotel | Voo | null) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/escolha`, 'PUT', { tipo, item }),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
   roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),
   ajustarRoteiro: (id: number, chave: string, dia: number | null) =>

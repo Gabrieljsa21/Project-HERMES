@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 11). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 12). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -97,6 +97,10 @@ Para cada evento curtido ou talvez da viagem, o LLM pesquisa na web a edição d
 ## Roteiro (`hermes/roteiro.py`)
 
 Fase 3, determinística. `montar` junta os curtidos com coordenada (eventos só se a edição, ou o mês da IA, cair em `viagem.mes`; sem mês, o primeiro recomendado de `quando.avaliar`, sem clima), com duração por tipo (`DURACAO_H`), distância da base e importância (imperdível 100, evento 10, mais log dos sitelinks). Ordem: itens travados em `roteiro_ajuste` (dia > 0; dia 0 tira do roteiro); bate-voltas (> `LIMITE_BATE_VOLTA_KM`, agrupados até `RAIO_GRUPO_KM`, ida e volta a `VELOCIDADE_TREM_KMH`) nos dias do meio, até `FRACAO_BATE_VOLTA` dos dias; dias de cidade por vizinho mais perto a partir do mais importante, até `HORAS_DIA` (`HORAS_DIA_CURTO` na chegada e na partida), deslocamento a `VELOCIDADE_CIDADE_KMH`. Cada dia leva um link de rota do Google Maps com as coordenadas.
+
+## Hospedagem e custo (`hermes/cotacoes.py`)
+
+Fase 4. `chamar_mcp` abre uma sessão MCP (`mcp`, transporte HTTP) e chama a ferramenta; a resposta da Trivago vem como texto com um JSON (`output`, a lista de hotéis, e `system_message`, instruções de formatação para IA que o HERMES ignora). `hoteis` usa `trivago-accommodation-radius-search` (coordenada, datas, adultos, `country=BR`, `language=PT_BR`, `currency=BRL`) e fica com a oferta mais barata de cada hotel; `voos` usa `search-flight` da Kiwi (`currency=BRL`, `locale=pt`, `sort=price`). O ponto do hotel é o centro dos itens dos dias "cidade" do roteiro. `custos_locais` multiplica `custos` do país (comida e transporte por dia, ingresso por tipo) pelo câmbio da Frankfurter. `orcamento` soma as faixas. Toda consulta passa por `cotacao` (12 horas). Falha de uma fonte vira `erros[...]` e o resto continua.
 
 ## Motor de recomendação (`hermes/recomendacao.py`)
 
@@ -205,6 +209,9 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `PUT /api/viagens/{id}/mes` | Mês escolhido da viagem (`{"mes": 1-12}` ou nulo) |
 | `GET /api/viagens/{id}/roteiro` | Fase 3: dias, itens, não coube, removidos, avisos |
 | `PUT /api/viagens/{id}/roteiro/{chave}` | `{"dia": n}` trava no dia, `0` tira, nulo volta ao automático |
+| `PUT /api/viagens/{id}/datas` | Data de chegada e cidade de saída |
+| `GET /api/viagens/{id}/hospedagem` | Fase 4: hotéis, passagens, custos locais e orçamento em faixa |
+| `PUT /api/viagens/{id}/escolha` | `{"tipo": "hotel"|"voo", "item": {...}|null}` |
 | `GET /api/viagens/{id}/quando` | Fase 2: os 12 meses avaliados, os 3 recomendados, os conflitos e as fontes |
 | `GET /api/viagens/{id}/tipos` | Perguntas de tipo da região (`templo_santuario` junta os dois) com resposta e ranking |
 | `POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}` | Responde ou apaga a resposta de uma pergunta por tipo |

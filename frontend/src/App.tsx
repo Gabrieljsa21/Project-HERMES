@@ -4,6 +4,7 @@ import type { Etapa } from './componentes/Etapas'
 import Deck from './telas/Deck'
 import Inicio from './telas/Inicio'
 import Interesses from './telas/Interesses'
+import Hospedagem from './telas/Hospedagem'
 import Quando from './telas/Quando'
 import Roteiro from './telas/Roteiro'
 import Selecao from './telas/Selecao'
@@ -15,13 +16,15 @@ type Tela =
   | { nome: 'selecao'; viagem: Viagem }
   | { nome: 'quando'; viagem: Viagem }
   | { nome: 'roteiro'; viagem: Viagem }
+  | { nome: 'orcamento'; viagem: Viagem }
 
 // Cada etapa da viagem é uma tela; as que ainda não existem não navegam.
-const TELA_DA_ETAPA: Partial<Record<Etapa, 'deck' | 'selecao' | 'quando' | 'roteiro'>> = {
+const TELA_DA_ETAPA: Partial<Record<Etapa, 'deck' | 'selecao' | 'quando' | 'roteiro' | 'orcamento'>> = {
   descobrir: 'deck',
   revisar: 'selecao',
   quando: 'quando',
   roteiro: 'roteiro',
+  orcamento: 'orcamento',
 }
 
 function App() {
@@ -94,6 +97,10 @@ function App() {
       )}
       {tela.nome === 'selecao' && (
         <Selecao viagem={tela.viagem} aoInicio={() => setTela({ nome: 'inicio' })}
+          aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)} />
+      )}
+      {tela.nome === 'orcamento' && (
+        <Hospedagem viagem={tela.viagem} aoInicio={() => setTela({ nome: 'inicio' })}
           aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)} />
       )}
       {tela.nome === 'roteiro' && (

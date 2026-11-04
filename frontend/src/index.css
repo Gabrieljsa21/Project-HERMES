@@ -1358,3 +1358,112 @@ button.perigo:hover {
     max-width: none;
   }
 }
+
+/* Hospedagem e custo (etapa 5) */
+
+.campos-datas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.campos-datas label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campos-datas .cresce {
+  flex: 1 1 160px;
+}
+
+.orcamento {
+  padding: 16px;
+  background: var(--superficie);
+  border: 1px solid var(--ouro);
+  border-radius: 12px;
+}
+
+.orcamento .total {
+  display: block;
+  margin: 4px 0 10px;
+  color: var(--ouro);
+  font-size: 1.6rem;
+}
+
+.orcamento ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.orcamento li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.bloco-cotacao h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.bloco-cotacao ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cotacao {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.cotacao.com-foto {
+  grid-template-columns: 96px 1fr auto;
+}
+
+.cotacao.com-foto > img,
+.cotacao.com-foto > .miniatura-vazia {
+  width: 96px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.cotacao.escolhida {
+  border-color: var(--ouro);
+}
+
+.acoes-cotacao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 520px) {
+  .cotacao,
+  .cotacao.com-foto {
+    grid-template-columns: 1fr;
+  }
+
+  .acoes-cotacao {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}

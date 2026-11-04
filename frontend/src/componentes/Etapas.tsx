@@ -7,7 +7,7 @@ export const ETAPAS: { codigo: Etapa; nome: string; pronta: boolean }[] = [
   { codigo: 'revisar', nome: 'Revisar', pronta: true },
   { codigo: 'quando', nome: 'Quando ir', pronta: true },
   { codigo: 'roteiro', nome: 'Roteiro', pronta: true },
-  { codigo: 'orcamento', nome: 'Hospedagem e custo', pronta: false },
+  { codigo: 'orcamento', nome: 'Hospedagem e custo', pronta: true },
 ]
 
 export function proximaEtapa(atual: Etapa): (typeof ETAPAS)[number] | null {

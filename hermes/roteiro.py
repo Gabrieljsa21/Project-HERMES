@@ -201,7 +201,7 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
 
 def _publico(item: dict) -> dict:
     campos = ("chave", "nome", "tipo", "tipo_nome", "categoria_nome", "imagem", "cidade", "bairro",
-              "distancia_base_km", "horas", "evento_periodos")
+              "distancia_base_km", "horas", "evento_periodos", "latitude", "longitude")
     return {**{c: item.get(c) for c in campos}, "travado": item.get("travado", False)}
 
 

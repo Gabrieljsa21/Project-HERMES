@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-04
+
+### Adicionado
+
+- **Etapa 5: hospedagem, passagem e custo (2026-11-04)** - pedido do usuário ("ja lança as proximas etapas tbm de uma vez"). A última etapa deixou de ser "em breve":
+  - **Quando e de onde:** data de chegada (sugestão: a véspera do primeiro evento do roteiro, ou o dia 10 do mês da viagem) e cidade de saída (padrão: São Paulo). As noites saem dos dias da viagem.
+  - **Hotéis (Trivago):** até 8 opções perto do centro dos lugares dos dias na cidade, com foto, estrelas, nota e número de avaliações, distância, preço por noite e total da oferta mais barata, anunciante, cancelamento grátis e café incluso, link da oferta e "Escolher". Nota alta com muitas avaliações vem antes; o preço desempata.
+  - **Passagens (Kiwi):** as 5 mais baratas de ida e volta (no Japão, saindo um dia antes da chegada), com companhias, duração, escalas, rota e link de reserva, e "Escolher".
+  - **Custo da viagem por pessoa:** faixa total e por parte (passagem, hospedagem, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, usa o preço deles; sem escolha, vai da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas do país (`custos` em `config/paises.json`, na moeda local), convertidas para reais pelo câmbio do Banco Central Europeu (Frankfurter).
+  - Com os dados reais (20 a 26/07/2027, saindo de São Paulo): passagens de R$ 12.050 a R$ 12.471, hotéis de R$ 417 a R$ 1.151 por noite perto de Akihabara e Kanda, total de R$ 15.900 a R$ 19.200 por pessoa.
+  - Cache das cotações por 12 horas (tabela `cotacao`); colunas `viagem.inicio`, `origem`, `hospedagem` e `voo` (esquema 12). Rotas `GET /api/viagens/{id}/hospedagem`, `PUT /api/viagens/{id}/datas` e `PUT /api/viagens/{id}/escolha`. Dependência nova: `mcp` (cliente dos servidores MCP).
+
 ## [0.14.0] - 2026-11-04
 
 ### Adicionado

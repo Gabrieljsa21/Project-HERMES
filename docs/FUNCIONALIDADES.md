@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.14.0 (Fases 1 a 3: Descoberta, Quando ir e Roteiro)
+## Versão 0.15.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -66,6 +66,16 @@ Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curti
 - **Não coube:** o que sobrou, do mais ao menos importante. Aumentar os dias da viagem ou mover um item resolve.
 - **Ajustes:** "Mover para" coloca um lugar num dia e trava ali (🔒), ou tira do roteiro; "Deixar o HERMES decidir" desfaz. O roteiro é refeito na hora, respeitando o que foi travado.
 - Cada dia mostra o título (Chegada, Partida, o bairro ou a cidade onde passa mais tempo, ou "Bate-volta: <cidade>"), as horas usadas de quantas cabem, uma barra de ocupação e o link "Ver a rota do dia no mapa". Avisos de restrição aparecem no topo (a subida do Monte Fuji fora da temporada).
+
+### Hospedagem e custo (Fase 4)
+
+Etapa 5. Pede a **data de chegada** (com uma sugestão: a véspera do primeiro evento do roteiro ou o dia 10 do mês da viagem) e a **cidade de saída** (padrão: São Paulo), e mostra:
+
+- **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia.
+- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada.
+- **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher".
+
+O HERMES não reserva nada: o link leva ao site da oferta. As consultas ficam guardadas por 12 horas; preço muda até a reserva.
 
 ### Perfil de viagem
 

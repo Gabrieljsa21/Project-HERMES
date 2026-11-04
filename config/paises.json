@@ -119,6 +119,40 @@
         ],
         "texto": "Monte Fuji: as trilhas de subida só abrem de julho ao começo de setembro; fora disso, dá só para ver de longe (Kawaguchiko, Hakone)."
       }
+    },
+    "origem_padrao": "São Paulo",
+    "dias_de_voo_antes": 1,
+    "aeroportos": {
+      "wikidata:Q1490": "Tokyo",
+      "wikidata:Q35765": "Osaka",
+      "wikidata:Q34600": "Osaka",
+      "wikidata:Q11751": "Nagoya",
+      "wikidata:Q37951": "Sapporo",
+      "wikidata:Q26600": "Fukuoka"
+    },
+    "custos": {
+      "moeda": "JPY",
+      "comida_dia": [
+        3000,
+        6000
+      ],
+      "transporte_dia": [
+        800,
+        1600
+      ],
+      "ingressos": {
+        "parque_tematico": 9400,
+        "zoologico": 600,
+        "aquario": 2500,
+        "museu": 1200,
+        "torre": 2600,
+        "arranha_ceu": 2200,
+        "castelo": 600,
+        "onsen": 1500,
+        "jardim": 400,
+        "evento": 3500
+      },
+      "fonte": "Estimativa do HERMES com preços típicos de 2025 e 2026 (refeições simples a médias, metrô e trens locais, ingressos oficiais mais comuns); confira antes de viajar."
     }
   },
   "BR": {
@@ -234,6 +268,33 @@
         ]
       }
     ],
-    "fonte_temporadas": "Calendário escolar e de feriados nacionais; clima pelo Open-Meteo; Noronha pelo ICMBio (Parque Nacional Marinho de Fernando de Noronha). Conferido em 2026-11-04."
+    "fonte_temporadas": "Calendário escolar e de feriados nacionais; clima pelo Open-Meteo; Noronha pelo ICMBio (Parque Nacional Marinho de Fernando de Noronha). Conferido em 2026-11-04.",
+    "origem_padrao": "São Paulo",
+    "dias_de_voo_antes": 0,
+    "aeroportos": {
+      "wikidata:Q175057": "Fernando de Noronha"
+    },
+    "custos": {
+      "moeda": "BRL",
+      "comida_dia": [
+        80,
+        180
+      ],
+      "transporte_dia": [
+        25,
+        70
+      ],
+      "ingressos": {
+        "parque_tematico": 250,
+        "zoologico": 40,
+        "aquario": 90,
+        "museu": 30,
+        "torre": 60,
+        "arranha_ceu": 60,
+        "parque_nacional": 0,
+        "evento": 150
+      },
+      "fonte": "Estimativa do HERMES com preços típicos de 2025 e 2026; em Fernando de Noronha há ainda a Taxa de Preservação Ambiental, cobrada por dia, e o ingresso do Parque Nacional: confira os valores atuais."
+    }
   }
 }

@@ -121,7 +121,11 @@ CREATE TABLE IF NOT EXISTS viagem (
     raio_km INTEGER,                            -- distância máxima da cidade base
     criado_em TEXT NOT NULL,
     ano INTEGER,                                -- ano da viagem (datas dos eventos); NULL: o ano que vem
-    mes INTEGER                                 -- mês escolhido em "Quando ir"; NULL: o primeiro recomendado
+    mes INTEGER,                                -- mês escolhido em "Quando ir"; NULL: o primeiro recomendado
+    inicio TEXT,                                -- data de chegada (AAAA-MM-DD), da etapa de hospedagem
+    origem TEXT,                                -- cidade de onde sai o voo
+    hospedagem TEXT,                            -- JSON do hotel escolhido
+    voo TEXT                                    -- JSON da passagem escolhida
 );
 
 -- Última reação vale; o histórico completo fica em reacao_historico.
@@ -246,4 +250,11 @@ CREATE TABLE IF NOT EXISTS roteiro_ajuste (
     chave TEXT NOT NULL,
     dia INTEGER NOT NULL,
     PRIMARY KEY (viagem_id, chave)
+);
+
+-- Cache das cotações (Trivago, Kiwi, câmbio): a mesma consulta não repete por algumas horas.
+CREATE TABLE IF NOT EXISTS cotacao (
+    chave TEXT PRIMARY KEY,               -- fonte + parâmetros da consulta
+    resposta TEXT NOT NULL,               -- JSON
+    consultado_em TEXT NOT NULL
 );
