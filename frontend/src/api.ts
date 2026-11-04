@@ -14,7 +14,7 @@ export type Importacao = {
 
 export type Perfil = { definido: boolean; pesos: Record<string, number>; temas: string[] }
 
-export type Tema = { codigo: string; nome: string }
+export type Tema = { codigo: string; nome: string; grupo?: string; grupo_nome?: string }
 
 export type EstadoTemas = {
   tarefa: Importacao

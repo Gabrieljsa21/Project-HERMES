@@ -212,6 +212,23 @@ button.linha:hover {
   margin: 16px 0 20px;
 }
 
+.grupo-temas h4 {
+  margin: 14px 0 0;
+  color: var(--texto-fraco);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.grupo-temas .chips {
+  margin: 8px 0 4px;
+}
+
+.grupo-temas:last-of-type .chips {
+  margin-bottom: 20px;
+}
+
 button.chip {
   color: var(--texto);
   background: var(--superficie);

@@ -60,11 +60,56 @@ GRUPOS = {
     "templo_santuario": Tipo("Templo ou santuário", "Quer visitar um templo ou santuário?", True),
 }
 
+@dataclass(frozen=True)
+class InfoTema:
+    grupo: str           # chave de GRUPOS_TEMA (só para a tela agrupar)
+    categoria: str       # categoria de quem não cabe em nenhuma classe do Wikidata
+
+
+# Grupos da tela de interesses, na ordem em que aparecem.
+GRUPOS_TEMA = {
+    "cultura_pop": "Cultura pop",
+    "comida_noite": "Comida e noite",
+    "cultura": "Cultura, arte e história",
+    "passeios": "Cidade e passeios",
+}
+
 TEMAS = {
     "otaku": "Cultura otaku: lojas, bairros e cafés temáticos",
     "anime_manga": "Anime e mangá: museus, estúdios e lugares de obras famosas",
     "games": "Games: lojas, museus e lugares de jogos e fliperamas",
     "cosplay": "Cosplay: lugares e encontros de cosplay",
+    "musica": "Música e idols: casas de show, lojas e lugares da música pop",
+    "gastronomia": "Gastronomia: comida típica, comida de rua, mercados e restaurantes famosos",
+    "cafes_tematicos": "Cafés temáticos: cafés de animais, maid cafés e restaurantes temáticos",
+    "vida_noturna": "Vida noturna: bares, karaokê e ruas noturnas famosas",
+    "tradicional": "Cultura tradicional: cerimônia do chá, quimono, artesanato e teatro",
+    "historia": "Samurais e história: castelos, museus e vilas históricas",
+    "arte": "Arte e design: museus de arte, arte digital e arquitetura moderna",
+    "tecnologia": "Tecnologia e robôs: museus de ciência, showrooms e lojas de eletrônicos",
+    "compras": "Moda e compras: ruas de moda, lojas de departamento e outlets",
+    "mirantes": "Mirantes e fotografia: vistas da cidade e paisagens famosas",
+    "esportes": "Esportes: sumô, beisebol, artes marciais e estádios",
+    "trilhas": "Trilhas e natureza: caminhadas, florestas e montanhas acessíveis",
+}
+
+DETALHES_TEMA = {
+    "otaku": InfoTema("cultura_pop", "cultura_pop"),
+    "anime_manga": InfoTema("cultura_pop", "cultura_pop"),
+    "games": InfoTema("cultura_pop", "cultura_pop"),
+    "cosplay": InfoTema("cultura_pop", "cultura_pop"),
+    "musica": InfoTema("cultura_pop", "cultura_pop"),
+    "gastronomia": InfoTema("comida_noite", "gastronomia"),
+    "cafes_tematicos": InfoTema("comida_noite", "gastronomia"),
+    "vida_noturna": InfoTema("comida_noite", "bairros"),
+    "tradicional": InfoTema("cultura", "cultura"),
+    "historia": InfoTema("cultura", "cultura"),
+    "arte": InfoTema("cultura", "cultura"),
+    "tecnologia": InfoTema("passeios", "compras"),
+    "compras": InfoTema("passeios", "compras"),
+    "mirantes": InfoTema("passeios", "arquitetura"),
+    "esportes": InfoTema("passeios", "cultura"),
+    "trilhas": InfoTema("passeios", "natureza"),
 }
 
 RESPOSTAS_TIPO = ("sim", "nao", "talvez")

@@ -40,6 +40,13 @@ PEDIDOS = {
     "anime_manga": ("eventos anuais de anime e mangá: feiras, convenções e festivais", 12),
     "games": ("feiras e eventos anuais de games", 8),
     "cosplay": ("eventos anuais de cosplay e feiras onde o cosplay é tradição", 8),
+    "musica": ("festivais de música e grandes shows anuais de música pop e idols", 10),
+    "gastronomia": ("festivais anuais de comida e bebida (ramen, saquê, comida regional)", 8),
+    "tradicional": ("festivais tradicionais e apresentações anuais de dança, teatro e artesanato", 10),
+    "historia": ("festivais históricos anuais, desfiles de samurais e reconstituições", 8),
+    "arte": ("festivais e trienais de arte, festivais de luz e iluminação", 8),
+    "tecnologia": ("feiras anuais de tecnologia, robótica e automóveis abertas ao público", 6),
+    "esportes": ("torneios esportivos anuais abertos ao público, como os de sumô", 6),
 }
 
 INSTRUCOES = (

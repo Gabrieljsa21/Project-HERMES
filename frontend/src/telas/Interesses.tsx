@@ -43,9 +43,13 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
     const novas = alternado(escolhidas, codigo)
     setEscolhidas(novas)
     if (codigo === CATEGORIA_DOS_TEMAS && novas.has(codigo)) {
-      setTemasEscolhidos(new Set([...temasEscolhidos, ...temas.map((t) => t.codigo)]))
+      const daCategoria = temas.filter((t) => t.grupo === CATEGORIA_DOS_TEMAS).map((t) => t.codigo)
+      setTemasEscolhidos(new Set([...temasEscolhidos, ...daCategoria]))
     }
   }
+
+  // Grupos na ordem em que a API manda os temas.
+  const grupos = [...new Map(temas.map((t) => [t.grupo ?? '', t.grupo_nome ?? ''])).entries()]
 
   async function salvar() {
     setSalvando(true)
@@ -87,18 +91,24 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
       <p className="estado">
         O HERMES pesquisa lugares de cada tema no país (sugestões de IA conferidas no Wikidata) e mostra todos como cards.
       </p>
-      <div className="chips">
-        {temas.map((t) => (
-          <button
-            key={t.codigo}
-            className={temasEscolhidos.has(t.codigo) ? 'chip escolhido' : 'chip'}
-            onClick={() => setTemasEscolhidos(alternado(temasEscolhidos, t.codigo))}
-            aria-pressed={temasEscolhidos.has(t.codigo)}
-          >
-            {t.nome.split(':')[0]}
-          </button>
-        ))}
-      </div>
+      {grupos.map(([grupo, nome]) => (
+        <div key={grupo} className="grupo-temas">
+          <h4>{nome}</h4>
+          <div className="chips">
+            {temas.filter((t) => t.grupo === grupo).map((t) => (
+              <button
+                key={t.codigo}
+                className={temasEscolhidos.has(t.codigo) ? 'chip escolhido' : 'chip'}
+                onClick={() => setTemasEscolhidos(alternado(temasEscolhidos, t.codigo))}
+                aria-pressed={temasEscolhidos.has(t.codigo)}
+                title={t.nome.split(':')[1]?.trim()}
+              >
+                {t.nome.split(':')[0]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       <button onClick={salvar} disabled={salvando}>
         {salvando ? 'Salvando...' : primeiraVez && !escolhidas.size && !temasEscolhidos.size ? 'Pular' : 'Continuar'}
       </button>

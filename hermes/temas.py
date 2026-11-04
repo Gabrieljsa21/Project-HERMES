@@ -31,7 +31,7 @@ from hermes.provedores.base import Fonte, LugarImportado, Progresso
 from hermes.provedores.http import obter_json
 from hermes.provedores.lugares.wikidata import classificar, detalhar, subclasses_de_interesse
 from hermes.provedores.wikimedia import qid, sparql
-from hermes.tipos import TEMAS
+from hermes.tipos import DETALHES_TEMA, TEMAS
 from hermes.traducao import MODELO, traduzir_catalogo
 
 URL_WIKIDATA_API = "https://www.wikidata.org/w/api.php"
@@ -54,10 +54,34 @@ PEDIDOS = {
                     "festivais ou museus gerais só por aparecerem em alguma obra", 30),
     "games": ("games: lojas oficiais (Nintendo, Pokémon), museus de jogos, fliperamas famosos", 30),
     "cosplay": ("cosplay: bairros, lojas e locais conhecidos por encontros de cosplay", 20),
+    "musica": ("música pop e idols: casas de show famosas, lojas de música, teatros de idols e lugares ligados "
+               "a artistas", 20),
+    "gastronomia": ("gastronomia: ruas e mercados de comida, praças de alimentação famosas, museus de comida "
+                    "(ramen, por exemplo) e restaurantes históricos ou muito famosos", 30),
+    "cafes_tematicos": ("cafés e restaurantes temáticos: cafés de animais (gatos, corujas, ouriços), maid cafés "
+                        "e restaurantes com tema", 20),
+    "vida_noturna": ("vida noturna: ruas e becos de bares, áreas de izakaya, karaokê famoso, bares com vista", 20),
+    "tradicional": ("cultura tradicional: casas de chá e cerimônia do chá, aluguel de quimono, oficinas de "
+                    "artesanato, teatros de kabuki e nô, bairros de gueixas", 25),
+    "historia": ("samurais e história: castelos, museus de samurais e ninjas, vilas e ruas históricas "
+                 "preservadas", 25),
+    "arte": ("arte e design: museus de arte, arte digital imersiva, ilhas e parques de arte, arquitetura "
+             "moderna famosa", 25),
+    "tecnologia": ("tecnologia e robôs: museus de ciência e tecnologia, showrooms de marcas, lojas de "
+                   "eletrônicos famosas", 20),
+    "compras": ("moda e compras: ruas de moda, lojas de departamento famosas, outlets e lojas de 100 ienes "
+                "conhecidas", 25),
+    "mirantes": ("mirantes e fotografia: observatórios, vistas famosas da cidade e paisagens muito "
+                 "fotografadas", 25),
+    "esportes": ("esportes: arenas de sumô, estádios de beisebol, academias e museus de artes marciais", 15),
+    "trilhas": ("trilhas e natureza: caminhadas de um dia, florestas, desfiladeiros e montanhas fáceis de "
+                "subir", 25),
 }
 
-# Categoria de quem não cabe em nenhuma classe do Wikidata.
-CATEGORIA_PADRAO = {TEMA_PRINCIPAIS: "cultura"}
+
+def categoria_padrao(tema: str) -> str:
+    """Categoria de quem não cabe em nenhuma classe do Wikidata."""
+    return DETALHES_TEMA[tema].categoria if tema in DETALHES_TEMA else "cultura"
 
 INSTRUCOES = (
     "Você ajuda a montar o catálogo de um planejador de viagens. Liste só lugares físicos que existem e estão "
@@ -170,7 +194,7 @@ def localizar_no_osm(candidatos: list[dict], pais: str, tema: str) -> list[Lugar
         lugares.append(LugarImportado(
             chave=chave,
             nome=limpar_nome(candidato["nome"]),
-            categoria=CATEGORIA_PADRAO.get(tema, "cultura_pop"),
+            categoria=categoria_padrao(tema),
             fonte=Fonte(provedor="openstreetmap", tipo="aberta", confianca="media",
                         url=f"https://www.openstreetmap.org/{achado['osm_type']}/{achado['osm_id']}", licenca="ODbL 1.0"),
             conteudo_bruto={"candidato": candidato, "nominatim": achado},
@@ -233,7 +257,7 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
     escolhidos = {}
     for codigo, (sitelinks, classes) in confirmados.items():
         achado = classificar(classes, subclasses)
-        categoria, tipo = (achado[1], achado[2]) if achado else (CATEGORIA_PADRAO.get(tema, "cultura_pop"), None)
+        categoria, tipo = (achado[1], achado[2]) if achado else (categoria_padrao(tema), None)
         escolhidos[codigo] = (sitelinks, categoria, tipo)
     lugares = detalhar(escolhidos, progresso) if escolhidos else []
     if sem_wikidata:

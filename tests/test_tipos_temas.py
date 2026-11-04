@@ -198,3 +198,30 @@ def test_api_tipos_e_temas(tmp_path, monkeypatch):
     assert "templo" not in tipos and "santuario" not in tipos
     assert cliente.delete(f"/api/viagens/{viagem['id']}/tipos/aquario").json()["ok"]
     assert cliente.delete(f"/api/viagens/{viagem['id']}/tipos/aquario").status_code == 404
+
+
+def test_todo_tema_tem_grupo_categoria_e_pedido():
+    from hermes import eventos
+    from hermes.categorias import CATEGORIAS
+    from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS
+
+    assert set(DETALHES_TEMA) == set(TEMAS)
+    assert set(temas.PEDIDOS) == set(TEMAS) | {temas.TEMA_PRINCIPAIS}
+    assert set(eventos.PEDIDOS) <= set(TEMAS) | {temas.TEMA_PRINCIPAIS}
+    for info in DETALHES_TEMA.values():
+        assert info.grupo in GRUPOS_TEMA and info.categoria in CATEGORIAS
+    assert temas.categoria_padrao("gastronomia") == "gastronomia"
+    assert temas.categoria_padrao(temas.TEMA_PRINCIPAIS) == "cultura"
+
+
+def test_api_lista_temas_com_grupo(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from conftest import PAISES
+    from hermes.api import criar_app
+
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    lista = cliente.get("/api/temas").json()
+    assert len(lista) == 16
+    assert {t["grupo_nome"] for t in lista} == {"Cultura pop", "Comida e noite", "Cultura, arte e história",
+                                               "Cidade e passeios"}

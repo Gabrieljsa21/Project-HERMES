@@ -18,7 +18,7 @@ from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
-from hermes.tipos import TEMAS, perguntas, texto_da_pergunta
+from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS, perguntas, texto_da_pergunta
 
 
 class Regiao(BaseModel):
@@ -150,7 +150,8 @@ def criar_app(
 
     @app.get("/api/temas")
     def listar_temas():
-        return [{"codigo": codigo, "nome": nome} for codigo, nome in TEMAS.items()]
+        return [{"codigo": codigo, "nome": nome, "grupo": DETALHES_TEMA[codigo].grupo,
+                 "grupo_nome": GRUPOS_TEMA[DETALHES_TEMA[codigo].grupo]} for codigo, nome in TEMAS.items()]
 
     @app.get("/api/paises/{codigo}/temas")
     def estado_temas(codigo: str):

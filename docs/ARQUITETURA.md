@@ -139,7 +139,7 @@ Groq, API compatível com OpenAI, resposta em JSON. Usos: traduzir descrições,
 
 ## Pesquisa por tema (`hermes/temas.py`)
 
-Interesses de nicho (otaku, anime e mangá, games, cosplay) e os "principais pontos turísticos" não saem das classes do Wikidata. Por tema e país:
+Interesses de nicho (16 em `TEMAS`, de `hermes/tipos.py`, cada um com grupo e categoria padrão em `DETALHES_TEMA`; pedido ao LLM em `PEDIDOS` de `temas.py` e, para 8 deles, de eventos em `eventos.PEDIDOS`) e os "principais pontos turísticos" não saem das classes do Wikidata. Por tema e país:
 
 1. O LLM (`gpt-oss-120b`, contas extras do Groq) sugere até 20 a 60 lugares, com nome em inglês, nome local, cidade e uma frase do que é. Os comentários entre parênteses que ele às vezes põe no nome são retirados (`limpar_nome`).
 2. Cada nome é buscado no Wikidata (`wbsearchentities`, inglês e língua local); vale o resultado que está no país, tem coordenada, não é uma das cidades importadas, tem pelo menos 3 artigos e é o mais citado (a busca às vezes devolve antes um item duplicado e vazio).

@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-04
+
+### Adicionado
+
+- **12 interesses novos, em grupos (2026-11-04)** - pedido do usuário ("tem muito pouca categoria de interesse tbm"). Eram 4 (cultura otaku, anime e mangá, games, cosplay); agora são 16, em quatro grupos na tela de interesses:
+  - **Cultura pop:** os quatro de antes e música e idols;
+  - **Comida e noite:** gastronomia, cafés temáticos, vida noturna;
+  - **Cultura, arte e história:** cultura tradicional, samurais e história, arte e design;
+  - **Cidade e passeios:** tecnologia e robôs, moda e compras, mirantes e fotografia, esportes, trilhas e natureza.
+
+  Cada interesse tem o próprio pedido de lugares ao LLM e uma categoria para o que só é achado no OpenStreetMap (antes tudo caía em "Anime, games e cultura pop"). Oito deles também pesquisam eventos anuais (festivais de música, de comida, tradicionais, históricos, de arte, feiras de tecnologia, torneios de sumô). Marcar a categoria "Anime, games e cultura pop" na pergunta inicial marca só os interesses do grupo Cultura pop. `GET /api/temas` devolve o grupo de cada tema.
+
 ## [0.7.4] - 2026-11-03
 
 ### Alterado
