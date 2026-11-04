@@ -44,7 +44,13 @@ export type MesAvaliado = {
   mes: number
   nome: string
   nota: number
-  clima: { tmax: number | null; tmin: number | null; chuva_mm: number | null; dias_chuva: number | null } | null
+  clima: {
+    tmax: number | null
+    tmin: number | null
+    chuva_mm: number | null
+    dias_chuva: number | null
+    neve_cm: number | null
+  } | null
   eventos: { chave: string; nome: string; reacao: TipoReacao }[]
   avisos: { texto: string; rotulo: string; efeito: number; origem: string; parcial?: boolean }[]
   restricoes: string[]
@@ -56,6 +62,14 @@ export type QuandoIr = {
   recomendados: number[]
   meses: MesAvaliado[]
   conflitos: { tipo: string; texto: string }[]
+  temporadas: {
+    nome: string
+    texto: string
+    efeito: number
+    meses: number[]
+    meses_parciais: number[]
+    tema: string | null
+  }[]
   fontes: { clima: string | null; temporadas: string | null; eventos: string }
 }
 

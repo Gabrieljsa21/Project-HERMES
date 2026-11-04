@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type QuandoIr as Avaliacao, type Viagem } from '../api'
+import CalendarioClima from './CalendarioClima'
 
 function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
@@ -38,6 +39,8 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
         {!dados.cidade && <p className="estado">Defina o destino da viagem para o HERMES usar o clima da cidade.</p>}
         {dados.erro_clima && <p className="estado">{dados.erro_clima}</p>}
       </section>
+
+      <CalendarioClima dados={dados} />
 
       {dados.conflitos.length > 0 && (
         <section className="conflitos">

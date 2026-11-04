@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 8). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 9). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -87,8 +87,8 @@ A interface mostra quatro estados derivados deles: confirmado, recorrente (sem c
 
 Fase 2, determinística, sem LLM. `quando.avaliar` pega os eventos curtidos e marcados como talvez (mesmo fora do raio), as `temporadas` e `restricoes` do país (`config/paises.json`) e as normais de clima da cidade base, e devolve os 12 meses com nota, clima, eventos, avisos (`origem` temporada ou clima, `efeito` +1/0/-1, `rotulo` curto, `parcial` para temporada de poucos dias), os 3 recomendados e os conflitos (`tipo`: `eventos`, `evento_mes_ruim`, `lugar`).
 
-- **Temporadas:** `meses` (efeito cheio), `meses_parciais` (efeito 0, "pode pegar") e `cobre: "chuva"` (a estação das chuvas e os tufões já explicam a chuva; o clima não desconta de novo).
-- **Clima:** `clima.normais_mensais` busca uma vez o arquivo diário do Open-Meteo de 2015 a 2024 no ponto (coordenada arredondada em 2 casas) e guarda as médias em `clima_mensal`. A chuva usa milímetros do mês (180 mm ou mais), não dias de chuva: a reanálise conta garoa como dia de chuva e quase todo mês de Tóquio passava de 12 dias. Falha de rede não derruba a avaliação: volta `erro_clima` e o resto continua.
+- **Temporadas:** `meses` (efeito cheio), `meses_parciais` (efeito 0, "pode pegar"), `tema` (só vale com o interesse marcado) e `cobre: "chuva"` (a estação das chuvas e os tufões já explicam a chuva; o clima não desconta de novo).
+- **Clima:** `clima.normais_mensais` busca uma vez o arquivo diário do Open-Meteo de 2015 a 2024 no ponto (coordenada arredondada em 2 casas) e guarda as médias em `clima_mensal` (inclusive `neve_cm`, desde o esquema 9; cache sem neve é refeito). A resposta traz `temporadas` (as que valem para a viagem), que o calendário desenha como faixas. A chuva usa milímetros do mês (180 mm ou mais), não dias de chuva: a reanálise conta garoa como dia de chuva e quase todo mês de Tóquio passava de 12 dias. Falha de rede não derruba a avaliação: volta `erro_clima` e o resto continua.
 
 ## Motor de recomendação (`hermes/recomendacao.py`)
 

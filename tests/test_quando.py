@@ -64,7 +64,7 @@ def test_calcular_normais_media_por_mes():
     diario = {"time": ["2015-01-01", "2015-01-02", "2016-01-01"], "temperature_2m_max": [10, 12, 14],
               "temperature_2m_min": [0, 2, None], "precipitation_sum": [5.0, 0.2, 10.0]}
     normais = clima.calcular_normais(diario)
-    assert normais[1] == {"tmax": 12.0, "tmin": 1.0, "chuva_mm": 2, "dias_chuva": 0}
+    assert normais[1] == {"tmax": 12.0, "tmin": 1.0, "chuva_mm": 2, "dias_chuva": 0, "neve_cm": 0.0}
 
 
 def test_normais_usam_o_cache(conexao, monkeypatch):
@@ -81,3 +81,37 @@ def test_normais_usam_o_cache(conexao, monkeypatch):
     segunda = clima.normais_mensais(conexao, 35.6895, 139.6917)
     assert primeira == segunda and len(chamadas) == 1
     assert chamadas[0]["latitude"] == 35.69
+
+
+def test_temporada_de_tema_so_vale_com_o_interesse(catalogo):
+    from hermes import temas
+
+    _base_toquio(catalogo)
+    config = {"temporadas": CONFIG["temporadas"] + [
+        {"nome": "água boa para mergulho", "meses": [7, 8, 9, 10], "efeito": 1, "tema": "mergulho",
+         "texto": "Água mais quente."}]}
+    sem = quando.avaliar(catalogo, 1, config, _normais)
+    assert "água boa para mergulho" not in {t["nome"] for t in sem["temporadas"]}
+    assert sem["meses"][9]["nota"] == 0                      # outubro
+    temas.definir_interesses(catalogo, ["mergulho"])
+    com = quando.avaliar(catalogo, 1, config, _normais)
+    assert "água boa para mergulho" in {t["nome"] for t in com["temporadas"]}
+    assert com["meses"][9]["nota"] == 1
+
+
+def test_normais_trazem_a_neve_e_refazem_cache_sem_neve(conexao, monkeypatch):
+    chamadas = []
+
+    def obter_json(url, params, timeout=60):
+        chamadas.append(params["daily"])
+        dias = [f"2015-{m:02d}-01" for m in range(1, 13)]
+        return {"daily": {"time": dias, "temperature_2m_max": [5] * 12, "temperature_2m_min": [-2] * 12,
+                          "precipitation_sum": [3.0] * 12, "snowfall_sum": [20.0] + [0.0] * 11}}
+
+    monkeypatch.setattr(clima, "obter_json", obter_json)
+    conexao.executemany(
+        "INSERT INTO clima_mensal (latitude, longitude, mes, tmax, tmin, chuva_mm, dias_chuva, periodo, atualizado_em) "
+        "VALUES (1.0, 2.0, ?, 10, 5, 50, 5, '2015-2024', '2026-11-04')", [(m,) for m in range(1, 13)])
+    normais = clima.normais_mensais(conexao, 1.0, 2.0)
+    assert len(chamadas) == 1 and "snowfall_sum" in chamadas[0]
+    assert normais[1]["neve_cm"] == 2.0 and normais[2]["neve_cm"] == 0.0

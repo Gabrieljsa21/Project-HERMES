@@ -208,6 +208,7 @@ CREATE TABLE IF NOT EXISTS clima_mensal (
     tmin REAL,
     chuva_mm REAL,                        -- chuva média do mês
     dias_chuva REAL,                      -- dias com 1 mm ou mais
+    neve_cm REAL,                         -- neve do mês, cm (NULL: cache de antes da 0.10.0, refeito)
     periodo TEXT NOT NULL,                -- "2015-2024"
     atualizado_em TEXT NOT NULL,
     PRIMARY KEY (latitude, longitude, mes)

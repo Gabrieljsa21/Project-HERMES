@@ -91,6 +91,18 @@
         "meses_parciais": [
           12
         ]
+      },
+      {
+        "nome": "água boa para mergulho",
+        "meses": [
+          7,
+          8,
+          9,
+          10
+        ],
+        "efeito": 1,
+        "tema": "mergulho",
+        "texto": "Mergulho na península de Izu (a mais perto de Tóquio): água mais quente, de cerca de 20 a 26 °C, de julho a outubro; no inverno fica perto de 15 °C e pede roupa seca."
       }
     ],
     "fonte_temporadas": "Japan National Tourism Organization (japan.travel), conferido em 2026-11-04",

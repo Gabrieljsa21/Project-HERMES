@@ -68,9 +68,12 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
         except Exception as erro:  # noqa: BLE001  (sem clima, o resto da avaliação continua valendo)
             erro_clima = f"Clima indisponível agora ({type(erro).__name__})."
 
+    # Temporada com `tema` (água boa para mergulho) só vale para quem tem o interesse.
+    interesses = recomendacao.interesses(conexao)
+    temporadas = [t for t in config_pais.get("temporadas", []) if not t.get("tema") or t["tema"] in interesses]
+
     meses = []
     for numero in range(1, 13):
-        temporadas = config_pais.get("temporadas", [])
         avisos = [{"texto": t["texto"], "efeito": t["efeito"], "origem": "temporada", "rotulo": t["nome"]}
                   for t in temporadas if numero in t["meses"]]
         avisos += [{"texto": t["texto"], "efeito": 0, "origem": "temporada", "rotulo": t["nome"], "parcial": True}
@@ -89,6 +92,9 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
     recomendados = [m["mes"] for m in ordem[:RECOMENDADOS]]
     return {
         "cidade": regiao["base_nome"],
+        # Linhas do calendário: as temporadas que valem para a viagem, na ordem da config.
+        "temporadas": [{"nome": t["nome"], "texto": t["texto"], "efeito": t["efeito"], "meses": t["meses"],
+                        "meses_parciais": t.get("meses_parciais", []), "tema": t.get("tema")} for t in temporadas],
         "erro_clima": erro_clima,
         "recomendados": recomendados,
         "meses": meses,

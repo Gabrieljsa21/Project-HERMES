@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.9.0 (Fases 1 e 2: Descoberta e Quando ir)
+## Versão 0.10.0 (Fases 1 e 2: Descoberta e Quando ir)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -14,7 +14,7 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 ### Pergunta inicial e interesses
 
-Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**, em quatro grupos: **Cultura pop** (cultura otaku, anime e mangá, games, cosplay, música e idols), **Comida e noite** (gastronomia, cafés temáticos, vida noturna), **Cultura, arte e história** (cultura tradicional, samurais e história, arte e design) e **Cidade e passeios** (tecnologia e robôs, moda e compras, mirantes e fotografia, esportes, trilhas e natureza). Marcar a categoria "Anime, games e cultura pop" já marca os interesses do grupo Cultura pop (dá para desmarcar). "Pular" começa com tudo igual.
+Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**, em quatro grupos: **Cultura pop** (cultura otaku, anime e mangá, games, cosplay, música e idols), **Comida e noite** (gastronomia, cafés temáticos, vida noturna), **Cultura, arte e história** (cultura tradicional, samurais e história, arte e design) e **Cidade e passeios** (tecnologia e robôs, moda e compras, mirantes e fotografia) e **Esporte e aventura** (esportes, trilhas e natureza, mergulho, que procura escolas com curso de certificação). Marcar a categoria "Anime, games e cultura pop" já marca os interesses do grupo Cultura pop (dá para desmarcar). "Pular" começa com tudo igual.
 
 Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O botão "Interesses", na linha dos filtros (ao lado da categoria e da busca), edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 
@@ -43,6 +43,8 @@ Aba da seleção. Mostra os **três melhores meses** a partir da cidade base, co
 - **Eventos em meses diferentes:** quais eventos curtidos não cabem na mesma viagem e quantos dá para pegar juntos, no máximo.
 - **Evento num mês ruim:** por exemplo, "Comiket em agosto pega tufões e calor forte, e pode pegar Obon. Em dezembro também tem." "Pode pegar" é para temporadas de poucos dias do mês (Golden Week, Obon, ano-novo).
 - **Lugar que só funciona em certos meses:** a subida do Monte Fuji (julho ao começo de setembro), se você curtiu o Fuji.
+
+Logo abaixo dos melhores meses, o **calendário do ano** na cidade base: temperatura (mínima e máxima, com cor do frio ao muito quente), chuva em mm, neve em cm (quando neva), uma faixa por temporada (dourada ajuda, avermelhada atrapalha, clara pega só parte do mês) e quantos eventos curtidos caem em cada mês. Temporada ligada a um interesse, como a água boa para mergulho em Izu (julho a outubro), só aparece para quem marcou o interesse.
 
 Depois, os 12 meses em cards: nota (dourada quando soma, avermelhada quando tira), faixa de temperatura, chuva do mês, eventos curtidos e etiquetas das temporadas (passe o mouse para ver o texto). Os três recomendados ficam com borda dourada.
 

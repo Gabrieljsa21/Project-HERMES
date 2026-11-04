@@ -76,6 +76,8 @@ PEDIDOS = {
     "esportes": ("esportes: arenas de sumô, estádios de beisebol, academias e museus de artes marciais", 15),
     "trilhas": ("trilhas e natureza: caminhadas de um dia, florestas, desfiladeiros e montanhas fáceis de "
                 "subir", 25),
+    "mergulho": ("mergulho: escolas e centros de mergulho que dão curso de certificação para turistas (PADI, SSI), "
+                 "de preferência com instrutor que fala inglês, e os pontos de mergulho mais conhecidos", 20),
 }
 
 

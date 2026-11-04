@@ -72,6 +72,7 @@ GRUPOS_TEMA = {
     "comida_noite": "Comida e noite",
     "cultura": "Cultura, arte e história",
     "passeios": "Cidade e passeios",
+    "aventura": "Esporte e aventura",
 }
 
 TEMAS = {
@@ -91,6 +92,7 @@ TEMAS = {
     "mirantes": "Mirantes e fotografia: vistas da cidade e paisagens famosas",
     "esportes": "Esportes: sumô, beisebol, artes marciais e estádios",
     "trilhas": "Trilhas e natureza: caminhadas, florestas e montanhas acessíveis",
+    "mergulho": "Mergulho: escolas com curso de certificação e pontos de mergulho",
 }
 
 DETALHES_TEMA = {
@@ -108,8 +110,9 @@ DETALHES_TEMA = {
     "tecnologia": InfoTema("passeios", "compras"),
     "compras": InfoTema("passeios", "compras"),
     "mirantes": InfoTema("passeios", "arquitetura"),
-    "esportes": InfoTema("passeios", "cultura"),
-    "trilhas": InfoTema("passeios", "natureza"),
+    "esportes": InfoTema("aventura", "cultura"),
+    "trilhas": InfoTema("aventura", "natureza"),
+    "mergulho": InfoTema("aventura", "natureza"),
 }
 
 RESPOSTAS_TIPO = ("sim", "nao", "talvez")

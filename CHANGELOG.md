@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-04
+
+### Adicionado
+
+- **Calendário do ano na aba "Quando ir" (2026-11-04)** - pedido do usuário ("podia ter um calendario a respeito de clima, meses q chove, neva, tem os tufoes"). Uma tabela de 12 meses logo abaixo dos melhores meses: temperatura mínima e máxima (cor do frio ao muito quente), chuva em mm (mais azul quanto mais chove), neve em cm (só aparece se nevar em algum mês), uma faixa por temporada (dourada quando ajuda, avermelhada quando atrapalha, clara quando pega só parte do mês) e a contagem dos seus eventos curtidos. Os meses recomendados ficam com o cabeçalho dourado; passar o mouse mostra os detalhes. No celular, a tabela rola de lado com a primeira coluna fixa. O clima agora traz a neve do mês (`snowfall_sum` do Open-Meteo, coluna `neve_cm`, esquema 9); o cache sem neve é refeito na primeira consulta. Em Tóquio: cerca de 6 cm em janeiro, 7 em fevereiro e 3 em março.
+- **Interesse de mergulho (2026-11-04)** - pedido do usuário ("tava querendo tirar licença de mergulho, igual pessoal do anime gran blue"). Novo grupo "Esporte e aventura" (esportes, trilhas e natureza, mergulho). A pesquisa procura escolas com curso de certificação para turistas (PADI, SSI), de preferência com instrutor que fala inglês, e os pontos de mergulho conhecidos. Temporadas agora podem valer só para um interesse (`tema` em `temporadas`): no Japão, "água boa para mergulho" (península de Izu, de julho a outubro) soma 1 ponto nesses meses só para quem marcou mergulho.
+
 ## [0.9.0] - 2026-11-04
 
 ### Adicionado

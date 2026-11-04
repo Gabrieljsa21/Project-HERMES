@@ -939,3 +939,93 @@ button.perigo:hover {
   border-color: var(--alerta);
   color: var(--alerta);
 }
+
+/* Calendário do ano (Fase 2) */
+
+.calendario {
+  padding: 14px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.calendario h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.rolagem-calendario {
+  overflow-x: auto;
+}
+
+.calendario table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.78rem;
+}
+
+.calendario thead th {
+  padding: 4px 0;
+  color: var(--texto-fraco);
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendario thead th.recomendado {
+  color: var(--fundo);
+  background: var(--ouro);
+  border-radius: 6px;
+}
+
+.calendario tbody th {
+  position: sticky;
+  left: 0;
+  padding: 4px 8px 4px 0;
+  background: var(--superficie);
+  color: var(--texto-fraco);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.calendario td {
+  height: 26px;
+  border-radius: 5px;
+  background: var(--destaque);
+  color: var(--texto);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.calendario td.faixa.boa {
+  background: rgba(212, 175, 106, 0.75);
+}
+
+.calendario td.faixa.ruim {
+  background: rgba(217, 130, 111, 0.75);
+}
+
+.calendario td.faixa.neutra {
+  background: rgba(143, 141, 138, 0.6);
+}
+
+.calendario td.faixa.parcial {
+  opacity: 0.45;
+}
+
+.calendario td.com-evento {
+  color: var(--fundo);
+  background: var(--ouro);
+  font-weight: 700;
+}
+
+.calendario tr[title] {
+  cursor: help;
+}
+
+.legenda {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+}

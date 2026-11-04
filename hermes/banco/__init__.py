@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 8
+VERSAO_ESQUEMA = 9
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
@@ -26,6 +26,7 @@ MIGRACOES = {
         "WHERE tipo IN ('templo', 'santuario') ORDER BY resposta = 'sim' DESC, escolha IS NULL",
         "DELETE FROM reacao_tipo WHERE tipo IN ('templo', 'santuario')"],
     8: [],  # tabela `clima_mensal`: nova, criada pelo CREATE TABLE IF NOT EXISTS do esquema
+    9: ["ALTER TABLE clima_mensal ADD COLUMN neve_cm REAL"],
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo
