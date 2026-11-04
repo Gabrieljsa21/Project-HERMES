@@ -15,7 +15,7 @@ isso as classes mais específicas vêm antes.
 
 from hermes.provedores.base import Fonte, ImagemImportada, LugarImportado, Progresso, registrar
 from hermes.provedores.wikimedia import (
-    arquivo_commons, metadados_commons, ponto, qid, resumos_wikipedia, sparql, url_imagem,
+    arquivo_commons, metadados_commons, ponto, qid, resumos_wikipedia, sparql, texto_wikivoyage, url_imagem,
 )
 
 # (classe do Wikidata, categoria do HERMES, tipo do HERMES; ver hermes/tipos.py)
@@ -25,6 +25,9 @@ CLASSES = [
     ("Q43501", "parques", "zoologico"),
     ("Q2281788", "parques", "aquario"),
     ("Q845945", "cultura", "santuario"),         # santuário xintoísta
+    # Igreja também é "templo" no Wikidata, mas não tem o omikuji de templos e
+    # santuários: tipo e pergunta próprios.
+    ("Q16970", "cultura", "igreja"),
     ("Q44539", "cultura", "templo"),
     ("Q23413", "cultura", "castelo"),
     ("Q33506", "cultura", "museu"),
@@ -72,6 +75,10 @@ SELECT ?subclasse ?classe WHERE {{
 IDIOMAS_RESUMO = ["pt", "en", "es", "it", "fr", "de"]
 # Último recurso: a descrição curta do próprio Wikidata ("cachoeira", "ponte no mar de Seto").
 IDIOMAS_DESCRICAO_CURTA = ["pt", "en"]
+# Wikivoyage vem antes da Wikipedia: é escrito para viajante (o que ver, o que
+# fazer, quando ir), não para enciclopédia (população, área). Cobre sobretudo
+# bairros, montanhas, parques e lagos.
+IDIOMAS_WIKIVOYAGE = ["en", "pt"]  # o inglês é muito mais completo; o resumo sai em português de qualquer jeito
 
 def consulta_detalhes(codigos: list[str]) -> str:
     """Nome, coordenada, foto, título do artigo em cada língua de `IDIOMAS_RESUMO`
@@ -81,16 +88,21 @@ def consulta_detalhes(codigos: list[str]) -> str:
     artigos = "\n".join(
         f"  OPTIONAL {{ ?a_{i} schema:about ?item; schema:isPartOf <https://{i}.wikipedia.org/>; schema:name ?t_{i} }}"
         for i in IDIOMAS_RESUMO)
+    guias = "\n".join(
+        f"  OPTIONAL {{ ?v_{i} schema:about ?item; schema:isPartOf <https://{i}.wikivoyage.org/>; schema:name ?g_{i} }}"
+        for i in IDIOMAS_WIKIVOYAGE)
+    titulos_guia = " ".join(f"(SAMPLE(?g_{i}) AS ?guia_{i})" for i in IDIOMAS_WIKIVOYAGE)
     curtas = "\n".join(
         f'  OPTIONAL {{ ?item schema:description ?d_{i} FILTER(lang(?d_{i}) = "{i}") }}'
         for i in IDIOMAS_DESCRICAO_CURTA)
     itens = " ".join(f"wd:{c}" for c in codigos)
     return f"""
-SELECT ?item ?itemLabel (SAMPLE(?coord) AS ?coordenada) (SAMPLE(?img) AS ?imagem) {titulos} {descricoes} WHERE {{
+SELECT ?item ?itemLabel (SAMPLE(?coord) AS ?coordenada) (SAMPLE(?img) AS ?imagem) {titulos} {titulos_guia} {descricoes} WHERE {{
   VALUES ?item {{ {itens} }}
-  ?item wdt:P625 ?coord.
+  OPTIONAL {{ ?item (wdt:P625|wdt:P276/wdt:P625) ?coord }}
   OPTIONAL {{ ?item wdt:P18 ?img }}
 {artigos}
+{guias}
 {curtas}
   SERVICE wikibase:label {{ bd:serviceParam wikibase:language "pt,en,ja". }}
 }} GROUP BY ?item ?itemLabel
@@ -103,9 +115,17 @@ def _url_wikipedia(idioma: str, titulo: str) -> str:
     return f"https://{idioma}.wikipedia.org/wiki/{titulo.replace(' ', '_')}"
 
 
-def escolher_descricao(codigo: str, linha: dict, resumos: dict[str, dict[str, str]]) -> tuple[str | None, Fonte | None]:
-    """Resumo da Wikipedia na primeira língua de `IDIOMAS_RESUMO` que tiver; sem
-    nenhum, a descrição curta do Wikidata; sem ela, nada."""
+def escolher_descricao(codigo: str, linha: dict, resumos: dict[str, dict[str, str]],
+                       guias: dict[str, dict[str, str]] | None = None) -> tuple[str | None, Fonte | None]:
+    """Texto do Wikivoyage, se houver; senão o resumo da Wikipedia na primeira
+    língua de `IDIOMAS_RESUMO` que tiver; sem nenhum, a descrição curta do
+    Wikidata; sem ela, nada."""
+    for idioma in IDIOMAS_WIKIVOYAGE:
+        titulo = linha.get(f"guia_{idioma}")
+        if titulo in (guias or {}).get(idioma, {}):
+            return guias[idioma][titulo], Fonte(
+                provedor=f"wikivoyage-{idioma}", tipo="aberta", confianca="media",
+                url=f"https://{idioma}.wikivoyage.org/wiki/{titulo.replace(' ', '_')}", licenca="CC BY-SA 4.0")
     for idioma in IDIOMAS_RESUMO:
         titulo = linha.get(f"titulo_{idioma}")
         if titulo in resumos.get(idioma, {}):
@@ -191,6 +211,18 @@ def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Pr
         resumos[idioma] = resumos_wikipedia(idioma, list(titulos.values()))
         sem_resumo = {c: l for c, l in sem_resumo.items() if titulos.get(c) not in resumos[idioma]}
 
+    guias: dict[str, dict[str, str]] = {}
+    sem_guia = dict(linhas)
+    for idioma in IDIOMAS_WIKIVOYAGE:
+        titulos = {c: l[f"guia_{idioma}"] for c, l in sem_guia.items() if f"guia_{idioma}" in l}
+        if titulos:
+            progresso(f"Wikivoyage ({idioma}): {len(titulos)} guias")
+        for codigo, titulo in titulos.items():
+            texto = texto_wikivoyage(idioma, titulo)
+            if texto:
+                guias.setdefault(idioma, {})[titulo] = texto
+                sem_guia.pop(codigo, None)
+
     progresso("Commons: autoria e licença das fotos")
     arquivos = {codigo: arquivo_commons(l["imagem"]) for codigo, l in linhas.items() if "imagem" in l}
     metadados = metadados_commons(list(arquivos.values()))
@@ -199,7 +231,7 @@ def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Pr
     for codigo, linha in linhas.items():
         sitelinks, categoria, tipo = escolhidos[codigo]
         coordenada = ponto(linha.get("coordenada", ""))
-        descricao, fonte_descricao = escolher_descricao(codigo, linha, resumos)
+        descricao, fonte_descricao = escolher_descricao(codigo, linha, resumos, guias)
         imagem = None
         if codigo in arquivos and arquivos[codigo] in metadados:
             dados = metadados[arquivos[codigo]]

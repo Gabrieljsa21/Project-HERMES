@@ -83,15 +83,16 @@ def _gravar_lugar(conexao: sqlite3.Connection, fontes: "_Fontes", pais: str, pro
     )
     conexao.execute(
         "INSERT INTO atracao (chave, pais, cidade, nome, descricao, categoria, tipo, latitude, longitude, "
-        "popularidade, fonte_id, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "popularidade, fonte_id, atualizado_em, meses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(chave) DO UPDATE SET cidade = excluded.cidade, nome = excluded.nome, "
         "descricao = excluded.descricao, categoria = excluded.categoria, tipo = excluded.tipo, "
         "latitude = excluded.latitude, longitude = excluded.longitude, "
         "popularidade = excluded.popularidade, fonte_id = excluded.fonte_id, "
-        "atualizado_em = excluded.atualizado_em",
+        "atualizado_em = excluded.atualizado_em, meses = excluded.meses",
         (lugar.chave, pais, cidade_mais_proxima(lugar.latitude, lugar.longitude, cidades),
          lugar.nome, lugar.descricao, lugar.categoria, lugar.tipo, lugar.latitude, lugar.longitude,
-         lugar.popularidade, fontes.id(lugar.fonte), agora),
+         lugar.popularidade, fontes.id(lugar.fonte), agora,
+         ",".join(str(m) for m in lugar.meses) or None),
     )
     conexao.execute("DELETE FROM proveniencia_campo WHERE entidade = 'atracao' AND chave = ?", (lugar.chave,))
     if lugar.fonte_descricao:

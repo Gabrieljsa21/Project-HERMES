@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 6). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 7). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -74,6 +74,8 @@ Três campos separados, porque um evento pode ser recorrente e ter a edição at
 
 A interface mostra quatro estados derivados deles: confirmado, recorrente (sem calendário oficial ainda), estimado e encerrado. O HERMES não deve recomendar uma viagem baseada em um festival cuja edição do ano ainda não foi anunciada sem deixar isso claro.
 
+**Hoje (0.7.0)** só existe a parte recorrente: `hermes/eventos.py` grava cada evento como `atracao` de tipo `evento` e categoria `eventos`, com `atracao.meses` ("8,12"). O LLM sugere os eventos de cada tema com os meses; o Wikidata confirma (país por `P17` ou pelo local `P276`, pelo menos 3 artigos) e dá a coordenada (`P625` do evento ou do local); sem coordenada, vale a da cidade sugerida, se estiver no catálogo. Os meses ficam com proveniência `llm-meses` (`extraido_llm`), e o card avisa para conferir. A tabela de edições com estado acima continua para a Fase 2.
+
 ### Reações e perfil
 
 - Reações: `curtir`, `descartar`, `talvez`, `ja_conheco`. "Já conheço" não conta como desinteresse.
@@ -85,9 +87,10 @@ A interface mostra quatro estados derivados deles: confirmado, recorrente (sem c
 
 Determinístico, sem LLM.
 
-- **Tipos** (`hermes/tipos.py`): cada atração tem um tipo derivado da classe do Wikidata (`CLASSES` em `provedores/lugares/wikidata.py`). Tipos substituíveis (aquário, templo, castelo, onsen, torre...) viram pergunta; bairro e cultura pop, não.
-- **Card próprio** (`individuais`): tipo não substituível, entre os `IMPERDIVEIS_POR_REGIAO` (20) mais famosos da região, tema "principais" ou tema de interesse. O resto entra só pelo ranking do tipo.
-- **Pergunta por tipo**: só para tipos com algum lugar que não virou card próprio; uma a cada `INTERVALO_TIPO` (3) cards, ordenadas por peso da categoria × fama do melhor; prévia com as 3 melhores. Respostas em `reacao_tipo`; "sim" sem nenhum lugar do tipo já curtido curte o primeiro do ranking e guarda a `escolha`, que "desfazer" apaga. A resposta mexe no peso da categoria como a reação equivalente (sim = curtir, talvez = talvez, não = descartar).
+- **Tipos** (`hermes/tipos.py`): cada atração tem um tipo derivado da classe do Wikidata (`CLASSES` em `provedores/lugares/wikidata.py`). Tipos substituíveis (aquário, templo, castelo, onsen, torre, igreja...) viram pergunta; bairro, cultura pop e evento, não. Tipos com a mesma experiência dividem uma pergunta (`GRUPOS`: `templo_santuario`); `pergunta_do_tipo` dá a chave da pergunta e o texto pode mudar por país (`perguntas` em `config/paises.json`). `responder_tipo` e `desfazer_tipo` aceitam o tipo antigo ("templo") e caem no grupo.
+- **Card próprio** (`individuais`): lugar de tema de interesse, qualquer que seja o tipo; fora isso, tipo não substituível que não seja bairro. Lugar de tipo substituível entra só pelo ranking da pergunta, mesmo famoso.
+- **Bairro** (`_marcar_bairros`): cada card ganha `bairro`, o bairro mais perto a até `RAIO_BAIRRO_KM` (1 km).
+- **Pergunta por tipo**: só para perguntas com algum lugar que não virou card próprio; todas vêm antes dos lugares, ordenadas por peso da categoria × fama do melhor; prévia com as 3 melhores. Respostas em `reacao_tipo`; "sim" sem nenhum lugar do tipo já curtido curte o primeiro do ranking e guarda a `escolha`, que "desfazer" apaga. A resposta mexe no peso da categoria como a reação equivalente (sim = curtir, talvez = talvez, não = descartar).
 - **Ranking do tipo**: 70% fama (log dos sitelinks, normalizado no tipo) + 30% proximidade da cidade base (1 − distância/raio). Na Fase 3 a proximidade passa a ser da rota do dia.
 - **Temas de interesse no deck**: fama mínima de 0,8 e bônus de ×1,3, porque lugar achado só no OpenStreetMap tem popularidade 0.
 
@@ -126,11 +129,12 @@ A cidade de cada atração é a cidade importada mais próxima, até 80 km (`cat
 
 ## LLM (`hermes/llm.py`) e tradução (`hermes/traducao.py`)
 
-Groq, API compatível com OpenAI, resposta em JSON. Hoje o único uso é traduzir descrições para português.
+Groq, API compatível com OpenAI, resposta em JSON. Usos: traduzir descrições, resumir guias do Wikivoyage e sugerir lugares e eventos por tema.
 
 - **Contas:** `HERMES_GROQ_API_KEY` (própria, opcional) e depois as contas extras da GAIA (`GROQ_API_KEY_LLM_EXTRAS`), lidas do ambiente, do `.env` do HERMES ou do `.env` da GAIA (`PROJETO_GAIA_DIR`). A conta principal da GAIA (`GROQ_API_KEY_LLM`) nunca é usada: em 2026-11-03 a primeira tradução do catálogo esgotou o limite diário do `gpt-oss-120b` em todas as contas, inclusive a da Gala.
 - **Limites:** 429 por minuto espera o `Retry-After` (até 30 s) e tenta de novo, até 3 voltas pela lista; limite diário em todas as contas levanta `LimiteDiario` e a tradução para na hora. Cada rodada traduz no máximo `HERMES_TRADUCOES_POR_RODADA` textos (120).
 - **Tradução:** lotes de 8 com `gpt-oss-120b` (`HERMES_MODELO_TRADUCAO`). Resposta com quantidade errada descarta o lote; texto vazio ou com tamanho fora de 50% a 200% do original é descartado. O original fica em `atracao.descricao`; a tradução fica em `traducao` com `hash_original` (SHA-256 do texto de origem) e o modelo. O card só usa a tradução se o hash bater com o texto atual.
+- **Guia do Wikivoyage:** texto com fonte `wikivoyage-*` não é traduzido ao pé da letra: `INSTRUCOES_GUIA` pede 2 a 4 frases só com o que o texto diz (o que é, o que fazer, época), um texto por pedido (em lote o modelo às vezes pulava um). Resumo com menos de 60 ou mais de 900 caracteres é descartado. Fica na mesma tabela `traducao`. Sem resumo, o card mostra o original cortado em 600 caracteres.
 - **Quando roda:** no fim de cada importação e avulso com `uv run python -m hermes.traducao JP`. Só entram descrições cuja fonte não é em português (`proveniencia_campo` com provedor que não termina em `-pt`).
 
 ## Pesquisa por tema (`hermes/temas.py`)
@@ -141,6 +145,8 @@ Interesses de nicho (otaku, anime e mangá, games, cosplay) e os "principais pon
 2. Cada nome é buscado no Wikidata (`wbsearchentities`, inglês e língua local); vale o resultado que está no país, tem coordenada, não é uma das cidades importadas, tem pelo menos 3 artigos e é o mais citado (a busca às vezes devolve antes um item duplicado e vazio).
 3. O que não estiver no Wikidata é buscado no Nominatim (OpenStreetMap), filtrado pelo país, no máximo 1 consulta por segundo. Achado, entra com chave `osm:<tipo>/<id>`, sem foto e com a frase do LLM marcada como fonte `llm-pt` (confiança baixa, sem tradução).
 4. Os lugares do Wikidata passam pela mesma montagem da importação (`detalhar`: resumo, foto, autoria) e todos são gravados por `catalogo.gravar_lugares` e ligados ao tema em `atracao_tema`. A tradução roda no fim.
+
+Cada tema também tem a pesquisa de eventos (`eventos:<tema>`, ver "Eventos"), feita depois dos lugares; os eventos ficam ligados ao mesmo tema em `atracao_tema`.
 
 `pesquisa_tema` marca o que já foi pesquisado por país; `pesquisar_pendentes` faz só o que falta. Roda como tarefa em segundo plano (`Importacoes.pesquisar_temas`, chave `<país>/temas`), disparada ao abrir o deck e ao salvar interesses. Para quando todas as contas batem o limite diário do Groq.
 
@@ -177,7 +183,7 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `GET /api/temas` | Temas de interesse disponíveis |
 | `GET /api/paises/{codigo}/temas` | Andamento da pesquisa por tema e quantos lugares cada tema achou |
 | `POST /api/paises/{codigo}/temas/pesquisar` | Pesquisa os temas que faltam, em segundo plano |
-| `GET /api/viagens/{id}/tipos` | Tipos da região com resposta e ranking |
+| `GET /api/viagens/{id}/tipos` | Perguntas de tipo da região (`templo_santuario` junta os dois) com resposta e ranking |
 | `POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}` | Responde ou apaga a resposta de uma pergunta por tipo |
 | `GET /api/paises/{codigo}/cidades` | Cidades do país, das mais populosas para as menos |
 | `POST /api/viagens`, `GET /api/viagens` | Cria (com `dias`, `cidade_base`, `raio_km` opcionais) e lista viagens |

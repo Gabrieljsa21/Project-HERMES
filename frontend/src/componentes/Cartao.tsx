@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { ROTULOS_REACAO, ROTULOS_TIPO, type Card, type TipoReacao } from '../api'
+import { nomesDosMeses, ROTULOS_REACAO, ROTULOS_TIPO, type Card, type TipoReacao } from '../api'
 import Creditos from './Creditos'
 
 const LIMITE_HORIZONTAL = 110
@@ -122,9 +122,15 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
       <div className="corpo">
         <span className="categoria">{card.categoria_nome}</span>
         <h2>{card.nome}</h2>
-        {(card.cidade || card.regiao || card.distancia_km !== null) && (
+        {card.meses && card.meses.length > 0 && (
+          <div className="quando">
+            Quando: {nomesDosMeses(card.meses)} <span className="estado">(mês sugerido por IA, confira)</span>
+          </div>
+        )}
+        {(card.cidade || card.regiao || card.distancia_km !== null || card.bairro) && (
           <div className="local">
             {[
+              card.bairro ? `Em ${card.bairro}` : null,
               card.cidade,
               card.regiao,
               base && card.distancia_km !== null ? `${card.distancia_km} km de ${base}` : null,

@@ -71,6 +71,37 @@ def resumos_wikipedia(idioma: str, titulos: list[str], frases: int = 3) -> dict[
     return resumos
 
 
+# Seções do Wikivoyage que dizem o que fazer no lugar (e quando). As outras
+# (como chegar, onde comer, onde dormir) ficam de fora do resumo.
+SECOES_WIKIVOYAGE = {"understand": 600, "see": 700, "do": 900, "climb": 900, "hike": 700, "buy": 500,
+                     "entender": 600, "veja": 700, "faça": 900, "compre": 500}
+LIMITE_WIKIVOYAGE = 3200
+
+
+def texto_wikivoyage(idioma: str, titulo: str) -> str | None:
+    """Introdução e seções de "o que ver e fazer" de um artigo do Wikivoyage,
+    cortadas para caber num pedido ao LLM (que resume para o card)."""
+    resposta = obter_json(f"https://{idioma}.wikivoyage.org/w/api.php", {
+        "action": "query", "prop": "extracts", "explaintext": 1, "exsectionformat": "wiki",
+        "redirects": 1, "format": "json", "formatversion": 2, "titles": titulo,
+    })
+    paginas = resposta.get("query", {}).get("pages", [])
+    texto = (paginas[0].get("extract") or "").strip() if paginas else ""
+    if not texto:
+        return None
+    partes = re.split(r"^(={2,})\s*(.+?)\s*\1\s*$", texto, flags=re.MULTILINE)
+    trechos = [partes[0].strip()[:900]]
+    for posicao in range(1, len(partes) - 2, 3):
+        nivel, titulo_secao, corpo = partes[posicao], partes[posicao + 1], partes[posicao + 2].strip()
+        nome = titulo_secao.lower()
+        # Subseções contam só quando falam da época ("Climbing season", "When to go").
+        limite = (SECOES_WIKIVOYAGE.get(nome) if len(nivel) == 2
+                  else 500 if any(p in nome for p in ("season", "when to", "temporada", "quando")) else None)
+        if limite and corpo:
+            trechos.append(f"{titulo_secao}: {corpo[:limite]}")
+    return "\n\n".join(t for t in trechos if t)[:LIMITE_WIKIVOYAGE]
+
+
 def _sem_html(texto: str) -> str:
     return unescape(re.sub(r"<[^>]+>", "", texto or "")).strip()
 

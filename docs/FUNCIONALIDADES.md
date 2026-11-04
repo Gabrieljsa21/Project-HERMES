@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.6.0 (Fase 1: Descoberta)
+## Versão 0.7.0 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -16,12 +16,14 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**: cultura otaku, anime e mangá, games, cosplay. "Pular" começa com tudo igual.
 
-Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O link "Interesses", ao lado da região, edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
+Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O link "Interesses", ao lado da região, edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 
 ### Deck
 
-- Dois tipos de card. **Lugar**: os imperdíveis (os 20 mais famosos da região e os principais pontos turísticos), os lugares dos seus interesses (sempre aparecem, e antes) e os bairros. **Pergunta por tipo**: "Quer visitar um aquário?", a cada três cards, com as três melhores opções da região e a distância. Os demais lugares de tipos como aquário, templo, castelo, onsen ou torre não viram card: entram pela pergunta.
-- Card de lugar: foto, categoria, nome, cidade e prefeitura, e o começo do resumo. O resumo vem da Wikipedia em português quando existe; senão em inglês, espanhol, italiano, francês ou alemão, nessa ordem; senão a descrição curta do Wikidata. Se nenhuma fonte aberta descreve o lugar, o card avisa em vez de ficar só com a foto. Texto em outra língua aparece traduzido para português por IA, com o aviso "traduzido por IA" e o link do artigo original nos créditos ("Ver mais").
+- **Primeiro as perguntas por tipo:** "Quer visitar um aquário?", com as três melhores opções da região e a distância. Templo e santuário são uma pergunta só (no Japão: "Quer visitar um templo ou santuário e tirar o omikuji, o papel da sorte dos animes?"), porque o que importa é a experiência, não o lugar exato. Lugares de tipos como aquário, templo, castelo, onsen, montanha, torre ou igreja não viram card, mesmo os famosos: entram só pelo ranking da pergunta.
+- **Depois os cards de lugar e de evento:** lugares sem tipo substituível (como o Cruzamento de Shibuya), os lugares dos seus interesses (sempre aparecem, e antes) e os **eventos anuais** (festivais, feiras, convenções), com a linha "Quando: maio (mês sugerido por IA, confira)".
+- **Bairro não é card:** ele aparece como "Em Akihabara" nos cards dos lugares a até 1 km dele. Só vira card se for de um dos seus interesses.
+- Card de lugar: foto, categoria, nome, bairro, cidade e prefeitura, e o começo do texto. Quando o lugar tem artigo no **Wikivoyage** (guia de viagem), o texto é um resumo de 2 a 4 frases do que dá para fazer lá e quando ir (ex.: a temporada de escalada do Monte Fuji), escrito por IA só com o que o guia diz. Senão, o resumo vem da Wikipedia em português quando existe; senão em inglês, espanhol, italiano, francês ou alemão, nessa ordem; senão a descrição curta do Wikidata. Se nenhuma fonte aberta descreve o lugar, o card avisa em vez de ficar só com a foto. Texto em outra língua aparece traduzido para português por IA, com o aviso "traduzido por IA" e o link do artigo original nos créditos ("Ver mais").
 - **Reações:** arraste o card para a direita (curtir), esquerda (descartar), baixo (talvez) ou cima (já conheço). Os quatro botões embaixo fazem o mesmo. No PC: setas do teclado → ← ↓ ↑. Na pergunta por tipo, os botões viram Sim, Não e Talvez ("já conheço" fica desligado); "Sim" já coloca na seleção o primeiro do ranking (fama e proximidade da cidade base), e "Não" tira o tipo do deck.
 - **Desfazer:** botão "Desfazer" ou tecla "Z" devolve o último card.
 - **Ver mais:** mostra o resumo completo e os créditos (autor e licença da foto, fonte do texto e dos dados, com links). Abrir os detalhes conta como um leve interesse na categoria.
@@ -39,5 +41,7 @@ Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**. Nas quatro primeir
 É do usuário, não da viagem: o que se aprende no Japão vale para o próximo país. Cada reação muda o peso da categoria do card (curtir +0,25, talvez e já conheço +0,10, descartar -0,15), entre 0,2 e 3,0.
 
 ### Catálogo do Japão (importação de 2026-11-03)
+
+Depois da 0.7.0, numa cópia do banco: 666 atrações (as igrejas entraram como tipo próprio), 47 com texto do Wikivoyage e 13 eventos gerais. Os números abaixo são da importação da 0.6.0.
 
 644 atrações, 638 com foto e 643 com texto: 227 escritos em português e 400 traduzidos (16 aguardam a próxima rodada de tradução); 159 cidades e 47 prefeituras. Os **nomes** dos lugares ficam como estão nas fontes (às vezes em inglês, como "Mount Tokachi"); só a descrição é traduzida. Distribuição: natureza 243, cultura 183, arquitetura 99, parques 60, bairros 40, compras 16, gastronomia 3 (lacuna conhecida, ver TODO).

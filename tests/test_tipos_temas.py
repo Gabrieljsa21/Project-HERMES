@@ -4,31 +4,73 @@ from hermes import recomendacao as rec
 from hermes import temas
 
 
-@pytest.fixture
-def poucos_imperdiveis(monkeypatch):
-    # Com 3 imperdíveis por região, só Monte Fuji, Kiyomizu-dera e Fushimi Inari
-    # viram card por fama; parque temático e aquários viram perguntas.
-    monkeypatch.setattr(rec, "IMPERDIVEIS_POR_REGIAO", 3)
-
-
 def _base_toquio(conexao, raio=150):
     conexao.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = ? WHERE id = 1", (raio,))
     conexao.commit()
 
 
-def test_deck_intercala_perguntas_de_tipo(catalogo, poucos_imperdiveis):
-    deck = rec.montar_deck(catalogo, 1, 10)
-    perguntas = [c for c in deck if c["especie"] == "tipo"]
-    assert {p["tipo"] for p in perguntas} == {"aquario", "parque_tematico"}
-    assert deck[2]["especie"] == "tipo"
-    # Lugares de tipo substituível fora dos imperdíveis não viram card próprio.
+def test_perguntas_vem_antes_dos_lugares(catalogo):
+    deck = rec.montar_deck(catalogo, 1, 20)
+    especies = [c["especie"] for c in deck]
+    assert especies == ["tipo"] * 4 + ["lugar"] * 5
+    perguntas = {c["tipo"]: c for c in deck if c["especie"] == "tipo"}
+    assert set(perguntas) == {"templo_santuario", "montanha", "parque_tematico", "aquario"}
+    # Lugar de tipo substituível (mesmo famoso) e bairro não viram card próprio.
     lugares = {c["nome"] for c in deck if c["especie"] == "lugar"}
-    assert lugares == {"Monte Fuji", "Kiyomizu-dera", "Fushimi Inari-taisha", "Akihabara", "Dotonbori"}
-    aquario = next(p for p in perguntas if p["tipo"] == "aquario")
-    assert aquario["pergunta"] == "Quer visitar um aquário?" and aquario["total"] == 2
+    assert lugares == {"Cruzamento de Shibuya", "Museu Ghibli", "Super Potato", "Cerimônia do chá em Uji", "Comiket"}
+    assert perguntas["aquario"]["pergunta"] == "Quer visitar um aquário?" and perguntas["aquario"]["total"] == 2
 
 
-def test_ranking_pesa_fama_e_proximidade(catalogo, poucos_imperdiveis):
+def test_templo_e_santuario_sao_uma_pergunta_so(catalogo):
+    cards = rec.listar_cards(catalogo, 1)
+    assert [c["nome"] for c in rec.ranking_tipo(cards, "templo_santuario", None)] == [
+        "Kiyomizu-dera", "Fushimi Inari-taisha"]
+    pergunta = next(c for c in rec.montar_deck(catalogo, 1, 20) if c["tipo"] == "templo_santuario")
+    assert pergunta["nome"] == "Templo ou santuário" and pergunta["total"] == 2
+    # Responder pelo tipo antigo cai na pergunta do grupo.
+    rec.responder_tipo(catalogo, 1, "templo", "sim")
+    assert set(rec.respostas_tipo(catalogo, 1)) == {"templo_santuario"}
+    assert rec.desfazer_tipo(catalogo, 1, "santuario")
+
+
+def test_migracao_junta_respostas_de_templo_e_santuario(tmp_path):
+    import sqlite3
+
+    from hermes import banco
+
+    caminho = tmp_path / "antigo.db"
+    conexao = banco.conectar(caminho)
+    conexao.execute("ALTER TABLE atracao DROP COLUMN meses")
+    conexao.execute("UPDATE versao_esquema SET versao = 6")
+    conexao.execute("INSERT INTO pais (codigo, nome, moeda) VALUES ('JP', 'Japão', 'JPY')")
+    conexao.execute("INSERT INTO viagem (id, pais, nome, criado_em) VALUES (1, 'JP', 'T', '2026-11-03')")
+    conexao.execute("INSERT INTO reacao_tipo (viagem_id, tipo, resposta, criado_em, escolha) VALUES (1, 'santuario', 'nao', '2026-11-03', NULL)")
+    conexao.execute("INSERT INTO reacao_tipo (viagem_id, tipo, resposta, criado_em, escolha) VALUES (1, 'templo', 'sim', '2026-11-03', 'wikidata:Q1')")
+    conexao.commit()
+    conexao.close()
+    conexao = banco.conectar(caminho)
+    linhas = [tuple(l) for l in conexao.execute("SELECT tipo, resposta, escolha FROM reacao_tipo")]
+    assert linhas == [("templo_santuario", "sim", "wikidata:Q1")]
+    assert banco.versao(conexao) == banco.VERSAO_ESQUEMA
+    assert isinstance(conexao, sqlite3.Connection)
+
+
+def test_bairro_vira_fica_em_e_evento_traz_os_meses(catalogo):
+    cards = {c["nome"]: c for c in rec.listar_cards(catalogo, 1)}
+    assert cards["Super Potato"]["bairro"] == "Akihabara"
+    assert cards["Cruzamento de Shibuya"]["bairro"] is None
+    assert cards["Comiket"]["meses"] == [8, 12] and cards["Comiket"]["tipo_nome"] == "Evento"
+
+
+def test_bairro_de_tema_de_interesse_vira_card(catalogo):
+    catalogo.execute("INSERT INTO atracao_tema (chave, tema) VALUES ('exemplo:2', 'otaku')")   # Akihabara
+    catalogo.commit()
+    assert "Akihabara" not in {c["nome"] for c in rec.montar_deck(catalogo, 1, 20)}
+    temas.definir_interesses(catalogo, ["otaku"])
+    assert "Akihabara" in {c["nome"] for c in rec.montar_deck(catalogo, 1, 20)}
+
+
+def test_ranking_pesa_fama_e_proximidade(catalogo):
     cards = rec.listar_cards(catalogo, 1)
     assert [c["nome"] for c in rec.ranking_tipo(cards, "aquario", None)] == ["Kamogawa Sea World", "Aquário de Sumida"]
     _base_toquio(catalogo)
@@ -37,7 +79,7 @@ def test_ranking_pesa_fama_e_proximidade(catalogo, poucos_imperdiveis):
     assert [c["nome"] for c in rec.ranking_tipo(cards, "aquario", 150)] == ["Aquário de Sumida", "Kamogawa Sea World"]
 
 
-def test_sim_curte_o_melhor_e_desfazer_tira_a_curtida(catalogo, poucos_imperdiveis):
+def test_sim_curte_o_melhor_e_desfazer_tira_a_curtida(catalogo):
     _base_toquio(catalogo)
     rec.responder_tipo(catalogo, 1, "aquario", "sim")
     assert [c["nome"] for c in rec.listar_cards(catalogo, 1, reacao="curtir")] == ["Aquário de Sumida"]
@@ -50,7 +92,7 @@ def test_sim_curte_o_melhor_e_desfazer_tira_a_curtida(catalogo, poucos_imperdive
     assert any(c["chave"] == "tipo:aquario" for c in rec.montar_deck(catalogo, 1, 10))
 
 
-def test_sim_respeita_lugar_ja_curtido_e_nao_nao_curte(catalogo, poucos_imperdiveis):
+def test_sim_respeita_lugar_ja_curtido_e_nao_nao_curte(catalogo):
     rec.reagir(catalogo, 1, "exemplo:7", "curtir")             # Aquário de Sumida
     rec.responder_tipo(catalogo, 1, "aquario", "sim")
     assert [c["nome"] for c in rec.listar_cards(catalogo, 1, reacao="curtir")] == ["Aquário de Sumida"]
@@ -62,7 +104,7 @@ def test_sim_respeita_lugar_ja_curtido_e_nao_nao_curte(catalogo, poucos_imperdiv
         rec.responder_tipo(catalogo, 1, "bairro", "sim")         # bairro não é substituível
 
 
-def test_lugar_de_tema_de_interesse_vira_card_proprio(catalogo, poucos_imperdiveis):
+def test_lugar_de_tema_de_interesse_vira_card_proprio(catalogo):
     catalogo.execute("INSERT INTO atracao_tema (chave, tema) VALUES ('exemplo:7', 'otaku')")
     catalogo.commit()
     nomes = {c["nome"] for c in rec.montar_deck(catalogo, 1, 10) if c["especie"] == "lugar"}
@@ -73,11 +115,13 @@ def test_lugar_de_tema_de_interesse_vira_card_proprio(catalogo, poucos_imperdive
 
 
 def test_interesses_e_temas_pendentes(conexao):
-    assert temas.pendentes(conexao, "JP") == ["principais"]
+    assert temas.pendentes(conexao, "JP") == ["principais", "eventos:principais"]
     temas.definir_interesses(conexao, ["games", "otaku"])
-    assert temas.pendentes(conexao, "JP") == ["principais", "games", "otaku"]
+    assert temas.pendentes(conexao, "JP") == [
+        "principais", "games", "otaku", "eventos:principais", "eventos:games", "eventos:otaku"]
     conexao.execute("INSERT INTO pesquisa_tema VALUES ('JP', 'principais', '2026-11-03', 50)")
-    assert temas.pendentes(conexao, "JP") == ["games", "otaku"]
+    conexao.execute("INSERT INTO pesquisa_tema VALUES ('JP', 'eventos:principais', '2026-11-03', 20)")
+    assert temas.pendentes(conexao, "JP") == ["games", "otaku", "eventos:games", "eventos:otaku"]
     with pytest.raises(ValueError):
         temas.definir_interesses(conexao, ["futebol"])
 
@@ -123,7 +167,6 @@ def test_api_tipos_e_temas(tmp_path, monkeypatch):
     from conftest import PAISES
     from hermes.api import criar_app
 
-    monkeypatch.setattr(rec, "IMPERDIVEIS_POR_REGIAO", 3)
     cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
     cliente.post("/api/paises/JP/importar")
     for _ in range(50):
@@ -134,7 +177,7 @@ def test_api_tipos_e_temas(tmp_path, monkeypatch):
     assert cliente.get("/api/perfil").json()["temas"] == ["games"]
     assert cliente.put("/api/perfil/interesses", json={"categorias": [], "temas": ["xadrez"]}).status_code == 422
     estado = cliente.get("/api/paises/JP/temas").json()
-    assert estado["pendentes"] == ["principais", "games"]
+    assert estado["pendentes"] == ["principais", "games", "eventos:principais", "eventos:games"]
     assert {t["codigo"] for t in estado["temas"] if t["escolhido"]} == {"principais", "games"}
 
     viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "T"}).json()
@@ -144,5 +187,7 @@ def test_api_tipos_e_temas(tmp_path, monkeypatch):
     tipos = {t["tipo"]: t for t in cliente.get(f"/api/viagens/{viagem['id']}/tipos").json()}
     assert tipos["aquario"]["resposta"] == "sim" and tipos["aquario"]["ranking"][0]["escolhido"]
     assert cliente.post(f"/api/viagens/{viagem['id']}/tipos", json={"tipo": "praia", "resposta": "sim"}).status_code == 404
+    assert tipos["templo_santuario"]["pergunta"] == "Quer visitar um templo ou santuário?"
+    assert "templo" not in tipos and "santuario" not in tipos
     assert cliente.delete(f"/api/viagens/{viagem['id']}/tipos/aquario").json()["ok"]
     assert cliente.delete(f"/api/viagens/{viagem['id']}/tipos/aquario").status_code == 404

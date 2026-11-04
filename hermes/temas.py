@@ -14,6 +14,10 @@ fora da importação por serem municípios. A pesquisa tem dois passos:
 
 Os lugares confirmados passam pela mesma montagem da importação (resumo,
 foto, tradução) e ficam ligados ao tema em `atracao_tema`.
+
+Cada tema também tem a pesquisa de eventos anuais (`hermes.eventos`), com a
+chave "eventos:<tema>" em `pesquisa_tema`; os eventos ficam ligados ao mesmo
+tema.
 """
 
 import re
@@ -21,7 +25,7 @@ import sqlite3
 import time
 from datetime import datetime
 
-from hermes import banco, llm
+from hermes import banco, eventos, llm
 from hermes.catalogo import gravar_lugares
 from hermes.provedores.base import Fonte, LugarImportado, Progresso
 from hermes.provedores.http import obter_json
@@ -181,15 +185,25 @@ def definir_interesses(conexao: sqlite3.Connection, temas: list[str]) -> None:
 
 
 def pendentes(conexao: sqlite3.Connection, pais: str) -> list[str]:
-    """Temas a pesquisar no país: os principais pontos e os interesses ainda não pesquisados."""
+    """Pesquisas que faltam no país: os principais pontos e os interesses ainda
+    não pesquisados, cada um com a pesquisa de eventos ("eventos:<tema>") depois."""
     with banco.trava:
         feitos = {l["tema"] for l in conexao.execute("SELECT tema FROM pesquisa_tema WHERE pais = ?", (pais,))}
-    return [t for t in [TEMA_PRINCIPAIS, *interesses(conexao)] if t not in feitos]
+    temas = [TEMA_PRINCIPAIS, *interesses(conexao)]
+    todas = temas + [eventos.chave(t) for t in temas if t in eventos.PEDIDOS]
+    return [t for t in todas if t not in feitos]
 
 
 def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, tema: str,
                    progresso: Progresso = lambda mensagem: None) -> int:
-    """Pesquisa um tema no país e grava os lugares confirmados. Devolve quantos encontrou."""
+    """Pesquisa um tema (ou os eventos dele, "eventos:<tema>") no país e grava o
+    que foi confirmado. Devolve quantos encontrou."""
+    if eventos.eh_pesquisa_de_eventos(tema):
+        tema_base = tema.removeprefix(eventos.PREFIXO)
+        achados = eventos.pesquisar(conexao, pais, config_pais, tema_base, progresso)
+        _ligar_ao_tema(conexao, pais, tema, tema_base, achados,
+                       f"Evento sugerido por {MODELO} e confirmado no Wikidata (país).")
+        return len(achados)
     rotulo = "principais pontos turísticos" if tema == TEMA_PRINCIPAIS else TEMAS[tema].split(":")[0].lower()
     progresso(f"Pesquisando {rotulo}")
     candidatos = candidatos_llm(config_pais["nome"], tema)
@@ -209,10 +223,16 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
         progresso(f"Procurando {len(sem_wikidata)} lugares no OpenStreetMap ({rotulo})")
         lugares += localizar_no_osm(sem_wikidata, pais, tema)
     gravar_lugares(conexao, pais, f"tema:{tema}", lugares)
+    _ligar_ao_tema(conexao, pais, tema, tema, lugares,
+                   f"Sugerido por {MODELO} para o tema e confirmado no Wikidata (país e coordenada).")
+    return len(lugares)
 
+
+def _ligar_ao_tema(conexao: sqlite3.Connection, pais: str, pesquisa: str, tema: str,
+                   lugares: list[LugarImportado], trecho: str) -> None:
+    """Liga os lugares ao tema e registra a pesquisa como feita."""
     agora = datetime.now().isoformat(timespec="seconds")
-    fonte = Fonte(provedor=f"tema:{tema}", tipo="extraido_llm", confianca="media",
-                  trecho=f"Sugerido por {MODELO} para o tema e confirmado no Wikidata (país e coordenada).")
+    fonte = Fonte(provedor=f"tema:{tema}", tipo="extraido_llm", confianca="media", trecho=trecho)
     with banco.trava:
         fonte_id = conexao.execute(
             "INSERT INTO fonte (provedor, url, licenca, autor, trecho, tipo, confianca, verificado_em) "
@@ -228,10 +248,9 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
             "INSERT INTO pesquisa_tema (pais, tema, pesquisado_em, encontrados) VALUES (?, ?, ?, ?) "
             "ON CONFLICT(pais, tema) DO UPDATE SET pesquisado_em = excluded.pesquisado_em, "
             "encontrados = excluded.encontrados",
-            (pais, tema, agora, len(lugares)),
+            (pais, pesquisa, agora, len(lugares)),
         )
         conexao.commit()
-    return len(lugares)
 
 
 def pesquisar_pendentes(conexao: sqlite3.Connection, pais: str, config_pais: dict,

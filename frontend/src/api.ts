@@ -81,10 +81,21 @@ export type Card = {
   reacao: TipoReacao | null
   exploracao?: boolean
   distancia_km: number | null
+  bairro?: string | null
+  meses?: number[]
   fonte?: Origem
   fonte_descricao?: Origem | null
   traducao?: { modelo: string } | null
   imagem: { url: string; autor: string | null; licenca: string | null; pagina: string | null } | null
+}
+
+const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto',
+  'setembro', 'outubro', 'novembro', 'dezembro']
+
+// [8, 12] -> "agosto e dezembro"
+export function nomesDosMeses(meses: number[]): string {
+  const nomes = meses.map((m) => NOMES_MES[m - 1])
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes.join('')
 }
 
 async function pedir<T>(caminho: string, metodo = 'GET', corpo?: unknown): Promise<T> {

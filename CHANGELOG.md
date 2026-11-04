@@ -4,6 +4,20 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-03
+
+### Adicionado
+
+- **Eventos anuais no deck (2026-11-03)** - pedido do usuário ("eu nao vi os eventos tbm, so locais"). Para os principais pontos e para cada interesse, o LLM sugere festivais, feiras e convenções que se repetem todo ano, com os meses; cada um só entra se existir no Wikidata no país, com coordenada do evento, do local dele ou da cidade sugerida. Viram cards de categoria "Eventos e festivais" com a linha "Quando: maio (mês sugerido por IA, confira)". Na cópia do banco real entraram 13 eventos gerais, como o Kanda Matsuri e o Fuji Rock Festival. A pesquisa usa a chave `eventos:<tema>` em `pesquisa_tema` e roda junto com a pesquisa por tema.
+- **Resumo de viajante pelo Wikivoyage (2026-11-03)** - pedido do usuário ("Essas descrições com, tem x pessoas, é indiferente p mim"). Quando o lugar tem artigo no Wikivoyage (47 dos 666 do Japão: montanhas, parques, lagos, bairros), o texto vem dele, com a introdução e as seções "o que ver", "o que fazer" e de temporada, e o LLM escreve um resumo de 2 a 4 frases só com o que o guia diz. O Monte Fuji agora diz que a escalada vai do começo de julho ao começo de setembro. Os créditos mostram "resumido por IA a partir do guia". Um resumo por pedido: em lote, o modelo às vezes pulava um texto e o lote inteiro se perdia.
+- **Igreja como tipo próprio** - o Wikidata classifica igreja como templo, então catedrais apareciam no ranking de templos e santuários; agora têm a pergunta "Quer visitar uma igreja?".
+
+### Alterado
+
+- **Templo e santuário numa pergunta só (2026-11-03)** - pedido do usuário ("nem sei a diferença entre eles na real. Eu so queria entrar em um p pegar aquelas previsão de futuro"). No Japão a pergunta é "Quer visitar um templo ou santuário e tirar o omikuji, o papel da sorte dos animes?", com o ranking dos dois tipos juntos. O texto fica em `perguntas` de `config/paises.json`. A migração 7 junta as respostas antigas de templo e santuário, ficando com o "sim" e a escolha.
+- **Perguntas por tipo antes dos lugares (2026-11-03)** - pedido do usuário ("essas perguntas tem de vir antes de começar a listar os daquela categorias"). O deck mostra primeiro todas as perguntas da região; lugares de tipo substituível, mesmo famosos (Senso-ji, Monte Fuji, Tokyo Skytree), não viram mais card próprio e entram só pelo ranking da pergunta. Acabou o limite de 20 imperdíveis por região. Lugar de tema de interesse continua com card próprio.
+- **Bairro deixa de ser card (2026-11-03)** - pedido do usuário ("n é q eu quero visitar um bairro, iria nele se tivesse algo p fazer la"). O bairro aparece como "Em Akihabara" nos cards dos lugares a até 1 km dele; só vira card se for de um tema de interesse.
+
 ## [0.6.0] - 2026-11-03
 
 ### Adicionado

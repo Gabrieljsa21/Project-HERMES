@@ -52,7 +52,7 @@ def test_texto_novo_da_fonte_invalida_a_traducao_antiga(catalogo, groq_falso):
     _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is an active volcano in Japan.")
     card = _card(catalogo, "exemplo:4")
     assert card["descricao"] == "Mount Fuji is an active volcano in Japan." and card["traducao"] is None
-    assert [c for c, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]
+    assert [c for c, _, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]
 
 
 def test_sem_chave_nao_traduz_e_mostra_original(catalogo, monkeypatch):
@@ -120,3 +120,30 @@ def test_chamar_json_desiste_no_limite_diario_sem_esperar(monkeypatch):
     with pytest.raises(llm.LimiteDiario):
         llm.chamar_json([], "openai/gpt-oss-120b")
     assert chamadas == ["post", "post"]
+
+
+def test_guia_do_wikivoyage_vira_resumo_e_original_longo_e_cortado(catalogo, monkeypatch):
+    guia = ("Mount Fuji is Japan's highest mountain. " * 20) + "\n\nDo: The thing to do on Mt. Fuji is to climb it."
+    fonte = catalogo.execute(
+        "INSERT INTO fonte (provedor, tipo, confianca, verificado_em) VALUES ('wikivoyage-en', 'aberta', 'media', '2026-11-03')"
+    ).lastrowid
+    catalogo.execute("UPDATE atracao SET descricao = ? WHERE chave = 'exemplo:4'", (guia,))
+    catalogo.execute("INSERT OR REPLACE INTO proveniencia_campo VALUES ('atracao', 'exemplo:4', 'descricao', ?)", (fonte,))
+    catalogo.commit()
+    # Sem resumo ainda: o card mostra o começo do original, cortado numa frase.
+    card = _card(catalogo, "exemplo:4")
+    assert len(card["descricao"]) <= recomendacao.TAMANHO_MAXIMO_ORIGINAL + 10
+    assert card["descricao"].endswith(". (...)")
+
+    pedidos = []
+
+    def chamar_json(mensagens, modelo, max_tokens=4000):
+        import json
+        pedidos.append(mensagens[0]["content"])
+        return {"resumos": ["O Monte Fuji é a montanha mais alta do Japão; dá para escalar no verão."]}
+
+    monkeypatch.setattr(llm, "chaves", lambda: ["chave-de-teste"])
+    monkeypatch.setattr(llm, "chamar_json", chamar_json)
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 1, "falhas": 0}
+    assert pedidos == [traducao.INSTRUCOES_GUIA]
+    assert _card(catalogo, "exemplo:4")["descricao"].startswith("O Monte Fuji")

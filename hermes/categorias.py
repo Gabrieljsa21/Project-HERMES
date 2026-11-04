@@ -13,4 +13,5 @@ CATEGORIAS = {
     "compras": "Compras",
     "arquitetura": "Torres, pontes e arquitetura",
     "cultura_pop": "Anime, games e cultura pop",
+    "eventos": "Eventos e festivais",
 }

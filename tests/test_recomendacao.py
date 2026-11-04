@@ -44,31 +44,29 @@ def test_detalhes_conta_uma_vez(catalogo):
     assert rec.pesos(catalogo)["gastronomia"] == pytest.approx(1 + rec.AJUSTE_DETALHES)
 
 
+def _lugares(deck):
+    return [c for c in deck if c["especie"] == "lugar"]
+
+
 def test_deck_exclui_cards_com_reacao_e_excluidos(catalogo):
-    rec.reagir(catalogo, 1, "exemplo:4", "curtir")
-    chaves = {c["chave"] for c in rec.montar_deck(catalogo, 1, 10, excluir=frozenset({"exemplo:1"}))}
-    assert "exemplo:4" not in chaves and "exemplo:1" not in chaves
-    assert len(chaves) == 6
+    rec.reagir(catalogo, 1, "exemplo:9", "curtir")
+    chaves = {c["chave"] for c in _lugares(rec.montar_deck(catalogo, 1, 20, excluir=frozenset({"exemplo:10"})))}
+    assert chaves == {"exemplo:11", "exemplo:12", "exemplo:13"}
 
 
 def test_deck_prioriza_categoria_de_maior_peso(catalogo):
-    rec.definir_interesses(catalogo, ["parques"])
-    assert rec.montar_deck(catalogo, 1, 1)[0]["nome"] == "Tokyo Disneyland"
+    rec.definir_interesses(catalogo, ["compras"])
+    assert _lugares(rec.montar_deck(catalogo, 1, 20))[0]["nome"] == "Super Potato"
 
 
-def test_deck_varia_categorias_e_tem_exploracao(catalogo):
-    rec.definir_interesses(catalogo, ["cultura"])
-    deck = rec.montar_deck(catalogo, 1, 6)
-    # As duas atrações de cultura não aparecem em sequência.
-    categorias = [c["categoria"] for c in deck]
-    assert all(a != b for a, b in zip(categorias, categorias[1:]) if a == "cultura")
-    # O 5º card é de exploração.
-    assert deck[4]["exploracao"] and not deck[0]["exploracao"]
+def test_deck_tem_exploracao(catalogo):
+    lugares = _lugares(rec.montar_deck(catalogo, 1, 20))
+    assert lugares[4]["exploracao"] and not lugares[0]["exploracao"]
 
 
 def test_filtros_por_categoria_e_busca_sem_acento(catalogo):
     assert {c["nome"] for c in rec.montar_deck(catalogo, 1, 10, categoria="cultura")} == {
-        "Fushimi Inari-taisha", "Kiyomizu-dera"}
+        "Templo ou santuário", "Cerimônia do chá em Uji"}
     assert [c["nome"] for c in rec.listar_cards(catalogo, 1, busca="quioto inari")] == ["Fushimi Inari-taisha"]
     assert [c["nome"] for c in rec.listar_cards(catalogo, 1, busca="TOQUIO disney")] == ["Tokyo Disneyland"]
 
@@ -80,14 +78,16 @@ def _regiao(conexao, cidade, raio):
 
 def test_deck_so_mostra_o_que_esta_no_raio_da_cidade_base(catalogo):
     _regiao(catalogo, "exemplo:cidade-1", 30)                 # Tóquio, 30 km
-    assert {c["nome"] for c in rec.montar_deck(catalogo, 1, 10)} == {"Akihabara", "Tokyo Disneyland", "Aquário de Sumida"}
+    assert {c["nome"] for c in rec.montar_deck(catalogo, 1, 20)} == {
+        "Parque temático", "Aquário", "Cruzamento de Shibuya", "Museu Ghibli", "Super Potato", "Comiket"}
     _regiao(catalogo, "exemplo:cidade-1", 120)                # entra o Monte Fuji (~100 km)
-    nomes = {c["nome"]: c["distancia_km"] for c in rec.montar_deck(catalogo, 1, 10)}
-    assert set(nomes) == {"Akihabara", "Tokyo Disneyland", "Aquário de Sumida", "Monte Fuji", "Kamogawa Sea World"}
-    assert 90 <= nomes["Monte Fuji"] <= 110
+    assert "Montanha" in {c["nome"] for c in rec.montar_deck(catalogo, 1, 20)}
+    fuji = next(c for c in rec.listar_cards(catalogo, 1) if c["nome"] == "Monte Fuji")
+    assert 90 <= fuji["distancia_km"] <= 110
     _regiao(catalogo, None, None)                             # país todo
-    assert len(rec.montar_deck(catalogo, 1, 10)) == 8
-    assert all(c["distancia_km"] is None for c in rec.montar_deck(catalogo, 1, 10))
+    deck = rec.montar_deck(catalogo, 1, 20)
+    assert len(deck) == 9                                     # 4 perguntas e 5 lugares
+    assert all(c.get("distancia_km") is None for c in deck)
 
 
 def test_selecao_mostra_reacoes_fora_do_raio(catalogo):

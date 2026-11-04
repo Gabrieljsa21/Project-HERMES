@@ -360,6 +360,16 @@ button.chip.escolhido {
   font-size: 0.9rem;
 }
 
+.quando {
+  color: var(--ouro);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.quando .estado {
+  font-weight: 400;
+}
+
 .descricao {
   display: -webkit-box;
   -webkit-line-clamp: 3;

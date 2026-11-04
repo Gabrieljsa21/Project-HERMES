@@ -18,7 +18,7 @@ from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
-from hermes.tipos import TEMAS, TIPOS
+from hermes.tipos import TEMAS, perguntas, texto_da_pergunta
 
 
 class Regiao(BaseModel):
@@ -269,19 +269,19 @@ def criar_app(
 
     @app.get("/api/viagens/{viagem_id}/tipos")
     def listar_tipos(viagem_id: int):
-        """Tipos substituíveis da região com a resposta (ou None) e o ranking dos lugares."""
+        """Perguntas de tipo da região com a resposta (ou None) e o ranking dos lugares."""
         exigir_viagem(viagem_id)
         cards = recomendacao.listar_cards(conexao, viagem_id)
-        raio = recomendacao.regiao_da_viagem(conexao, viagem_id)["raio_km"]
+        regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
+        config_pais = paises.get(regiao["pais"], {})
         respostas = recomendacao.respostas_tipo(conexao, viagem_id)
         resultado = []
-        for tipo, dados in TIPOS.items():
-            if not dados.substituivel:
-                continue
-            ranking = recomendacao.ranking_tipo(cards, tipo, raio)
+        for chave, dados in perguntas().items():
+            ranking = recomendacao.ranking_tipo(cards, chave, regiao["raio_km"])
             if ranking:
-                resultado.append({"tipo": tipo, "nome": dados.nome, "pergunta": dados.pergunta,
-                                  "resposta": respostas.get(tipo, {}).get("resposta"), "ranking": ranking[:8]})
+                resultado.append({"tipo": chave, "nome": dados.nome,
+                                  "pergunta": texto_da_pergunta(chave, config_pais),
+                                  "resposta": respostas.get(chave, {}).get("resposta"), "ranking": ranking[:8]})
         return resultado
 
     @app.post("/api/viagens/{viagem_id}/tipos")

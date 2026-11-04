@@ -81,7 +81,8 @@ CREATE TABLE IF NOT EXISTS atracao (
     longitude REAL,
     popularidade REAL NOT NULL DEFAULT 0,
     fonte_id INTEGER REFERENCES fonte(id),
-    atualizado_em TEXT NOT NULL
+    atualizado_em TEXT NOT NULL,
+    meses TEXT                            -- evento: meses em que costuma acontecer, "8,12"
 );
 
 CREATE TABLE IF NOT EXISTS evento (

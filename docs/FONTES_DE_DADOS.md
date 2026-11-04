@@ -8,10 +8,10 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 |---|---|---|---|
 | Atrações | Wikidata (**em uso** desde a 0.2.0) | OpenStreetMap, OpenTripMap (a fazer) | 1 |
 | Cidades e regiões | Wikidata (**em uso**) | - | 1 |
-| Resumos | Wikipedia pt, en, es, it, fr, de, nessa ordem (**em uso**) | Descrição curta do Wikidata (**em uso**), Wikivoyage | 1 |
+| Resumos | Wikivoyage en e pt, resumido por IA (**em uso desde a 0.7.0**); Wikipedia pt, en, es, it, fr, de, nessa ordem (**em uso**) | Descrição curta do Wikidata (**em uso**) | 1 |
 | Fotos | Wikimedia Commons (**em uso**) | - | 1 |
 | Clima histórico | Open-Meteo Historical Weather API | - | 2 |
-| Eventos | Páginas oficiais (ICS, RSS, extração com LLM) | Ticketmaster Discovery, Wikipedia/Wikivoyage | 2 |
+| Eventos | Recorrentes: sugeridos pelo LLM e confirmados no Wikidata, com mês sugerido pelo LLM (**em uso desde a 0.7.0**); datas oficiais: páginas oficiais (ICS, RSS, extração com LLM) | Ticketmaster Discovery, Wikipedia/Wikivoyage | 1 e 2 |
 | Rotas | OSRM | OpenStreetMap | 3 |
 | Hospedagem | Trivago MCP (preço real por datas, inclui anúncios do Airbnb) | Faixas do Wikivoyage, links de busca | 4 |
 | Passagens aéreas | Kiwi MCP | Skiplagged MCP (calendário de preços) | 4 |
@@ -29,7 +29,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 - **OpenStreetMap / Nominatim:** confirma e localiza lugares que o Wikidata não tem (lojas, fliperamas, cafés). Licença ODbL; política de uso pede User-Agent identificável e no máximo 1 consulta por segundo. Não traz foto nem descrição; o card usa a frase do LLM marcada como gerada por IA. Não diz se o lugar continua aberto (o J-World Tokyo, fechado, ainda aparece).
 - **Wikipedia:** resumo de 3 frases (`prop=extracts`), CC BY-SA 4.0, com o link do artigo nos créditos do card. No Japão (2026-11-03): 227 resumos em português, 406 em inglês, 8 em espanhol, francês, italiano ou alemão, 2 pela descrição curta do Wikidata e 1 lugar sem texto em fonte aberta nenhuma.
 - **Wikimedia Commons:** guardar autor e licença de cada imagem em `imagem`/`fonte`. Algumas licenças exigem atribuição e compartilhamento pela mesma licença.
-- **Wikivoyage:** licença CC BY-SA 4.0. A atribuição aparece nos cards desde a Fase 1. As seções de hospedagem por cidade já trazem faixas econômica, média e confortável.
+- **Wikivoyage:** licença CC BY-SA 4.0. A atribuição aparece nos cards desde a Fase 1. Desde a 0.7.0 é a primeira fonte de texto: o artigo em inglês (bem mais completo que o em português) dá a introdução e as seções See, Do, Climb, Buy e de temporada, e o LLM resume. Cobre 47 dos 666 lugares do Japão, quase todos destinos (bairros, montanhas, parques, lagos). As seções de hospedagem por cidade já trazem faixas econômica, média e confortável.
 - **Open-Meteo:** usar a **Historical Weather API** (reanálise desde 1940) para médias por mês. A Climate API é outra coisa (projeções de longo prazo).
 - **Ticketmaster Discovery:** chave gratuita, cota padrão de 5.000 chamadas por dia. Cobre shows, esportes e grandes eventos, mas não festivais tradicionais locais. Fica como complementar.
 - **Google Places (opcional, pago):** os termos só permitem guardar o `place_id` por tempo indeterminado; referências de foto não são URLs permanentes. Por isso não é base do cache.

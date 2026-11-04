@@ -4,14 +4,16 @@ Determinístico, sem LLM. Cada categoria tem um peso (1,0 de partida) que as
 reações ajustam.
 
 O deck tem dois tipos de card:
-- **lugar**: os imperdíveis (pesquisa "principais pontos" ou entre os
-  `IMPERDIVEIS_POR_REGIAO` mais famosos da região), os lugares dos temas de
-  interesse e os de tipo não substituível (bairros). Ordenados por peso da
+- **tipo**: uma pergunta por tipo substituível ("Quer visitar um aquário?")
+  ou grupo de tipos (templo ou santuário), com uma prévia dos melhores da
+  região. Vêm primeiro: os lugares desses tipos não viram card próprio, só
+  entram pelo ranking da pergunta (e somem com um "não");
+- **lugar**: os eventos, os lugares sem tipo substituível (Shibuya Crossing,
+  cultura pop) e os dos temas de interesse, qualquer que seja o tipo. Bairro
+  só vira card se for de um tema de interesse; nos outros casos ele aparece
+  como "fica em" nos cards dos lugares perto dele. Ordenados por peso da
   categoria × popularidade, sem repetir categoria em sequência e, a cada
-  cinco, um de exploração (o mais famoso da categoria de menor peso);
-- **tipo**: uma pergunta por tipo substituível ("Quer visitar um aquário?"),
-  intercalada a cada três cards, com uma prévia dos melhores da região. Os
-  demais lugares desse tipo não viram card: entram pelo ranking do tipo.
+  cinco, um de exploração (o mais famoso da categoria de menor peso).
 """
 
 import math
@@ -22,7 +24,9 @@ from datetime import datetime
 from hermes import banco
 from hermes.catalogo import distancia_km
 from hermes.categorias import CATEGORIAS
-from hermes.tipos import RESPOSTAS_TIPO, TIPOS, substituivel
+from hermes.config import carregar_paises
+from hermes.tipos import (RESPOSTAS_TIPO, TEMAS, TIPOS, pergunta_do_tipo, perguntas, substituivel,
+                          texto_da_pergunta, tipos_da_pergunta)
 from hermes.traducao import hash_texto
 
 PESO_INICIAL = 1.0
@@ -43,9 +47,9 @@ INTERVALO_EXPLORACAO = 5      # 1 card de exploração a cada 5
 PENALIDADE_REPETICAO = 0.8    # por card da mesma categoria já escolhido no lote
 PENALIDADE_SEGUIDA = 0.7      # mesma categoria do card anterior
 
-IMPERDIVEIS_POR_REGIAO = 20   # os mais famosos da região viram card mesmo sendo de tipo substituível
-INTERVALO_TIPO = 3            # 1 pergunta de tipo a cada 3 cards
 OPCOES_NA_PREVIA = 3          # lugares mostrados no card da pergunta
+RAIO_BAIRRO_KM = 1.0          # "fica em <bairro>": bairro mais perto, até esta distância
+TAMANHO_MAXIMO_ORIGINAL = 600  # texto sem tradução (guia longo) é cortado no card
 PESO_FAMA_NO_RANKING = 0.7    # o resto do ranking é proximidade da cidade base
 # Resposta a uma pergunta de tipo mexe no peso da categoria como a reação equivalente.
 REACAO_DA_RESPOSTA = {"sim": "curtir", "talvez": "talvez", "nao": "descartar"}
@@ -178,7 +182,7 @@ def registrar_detalhes(conexao: sqlite3.Connection, viagem_id: int, chave: str) 
 # --- Cards ------------------------------------------------------------------
 
 _CONSULTA_CARDS = """
-SELECT a.chave, a.nome, a.descricao, a.categoria, a.tipo, a.latitude, a.longitude, a.popularidade,
+SELECT a.chave, a.nome, a.descricao, a.categoria, a.tipo, a.latitude, a.longitude, a.popularidade, a.meses,
        (SELECT GROUP_CONCAT(tema) FROM atracao_tema WHERE chave = a.chave) AS temas,
        c.nome AS cidade, r.nome AS regiao,
        f.provedor AS fonte_provedor, f.url AS fonte_url, f.licenca AS fonte_licenca,
@@ -200,6 +204,15 @@ WHERE a.pais = :pais
 """
 
 
+def _cortar(texto: str | None) -> str | None:
+    """Texto original longo (guia do Wikivoyage ainda sem resumo) até a última frase que cabe."""
+    if not texto or len(texto) <= TAMANHO_MAXIMO_ORIGINAL:
+        return texto
+    trecho = texto[:TAMANHO_MAXIMO_ORIGINAL].split("\n\n")[0]
+    fim = trecho.rfind(". ")
+    return (trecho[:fim + 1] if fim > 0 else trecho) + " (...)"
+
+
 def _card(linha: sqlite3.Row) -> dict:
     dados = dict(linha)
     # Tradução só vale para a versão do texto de onde ela saiu.
@@ -212,7 +225,7 @@ def _card(linha: sqlite3.Row) -> dict:
         "tipo": dados["tipo"],
         "tipo_nome": TIPOS[dados["tipo"]].nome if dados["tipo"] in TIPOS else None,
         "temas": sorted(dados["temas"].split(",")) if dados["temas"] else [],
-        "descricao": dados["traducao_texto"] if traduzida else dados["descricao"],
+        "descricao": dados["traducao_texto"] if traduzida else _cortar(dados["descricao"]),
         "traducao": {"modelo": dados["traducao_modelo"]} if traduzida else None,
         "categoria": dados["categoria"],
         "categoria_nome": CATEGORIAS.get(dados["categoria"], dados["categoria"]),
@@ -221,6 +234,7 @@ def _card(linha: sqlite3.Row) -> dict:
         "latitude": dados["latitude"],
         "longitude": dados["longitude"],
         "popularidade": dados["popularidade"],
+        "meses": [int(m) for m in dados["meses"].split(",")] if dados["meses"] else [],
         "reacao": dados["reacao"],
         "fonte": {"provedor": dados["fonte_provedor"], "url": dados["fonte_url"], "licenca": dados["fonte_licenca"]},
         "fonte_descricao": ({"provedor": dados["descricao_provedor"], "url": dados["descricao_url"],
@@ -270,6 +284,7 @@ def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | N
         linhas = conexao.execute(_CONSULTA_CARDS + " ORDER BY a.popularidade DESC, a.nome",
                                  {"viagem": viagem_id, "pais": regiao["pais"]}).fetchall()
     cards = [_card(linha) for linha in linhas]
+    _marcar_bairros(cards)
     for card in cards:
         card["distancia_km"] = (
             round(distancia_km(regiao["base_lat"], regiao["base_lon"], card["latitude"], card["longitude"]))
@@ -281,6 +296,20 @@ def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | N
     elif reacao:
         cards = [c for c in cards if c["reacao"] == reacao]
     return [c for c in cards if _combina(c, categoria, busca)]
+
+
+def _marcar_bairros(cards: list[dict]) -> None:
+    """`bairro`: nome do bairro mais perto do lugar, até `RAIO_BAIRRO_KM`."""
+    bairros = [c for c in cards if c["tipo"] == "bairro" and c["latitude"] is not None]
+    for card in cards:
+        card["bairro"] = None
+        if card["tipo"] == "bairro" or card["latitude"] is None:
+            continue
+        perto = [(distancia_km(card["latitude"], card["longitude"], b["latitude"], b["longitude"]), b["nome"])
+                 for b in bairros]
+        perto = [item for item in perto if item[0] <= RAIO_BAIRRO_KM]
+        if perto:
+            card["bairro"] = min(perto)[1]
 
 
 def _categorias_recentes(conexao: sqlite3.Connection, viagem_id: int, quantidade: int = 4) -> list[str]:
@@ -300,18 +329,23 @@ def interesses(conexao: sqlite3.Connection) -> set[str]:
 
 
 def individuais(cards: list[dict], temas_de_interesse: set[str]) -> set[str]:
-    """Chaves dos lugares que viram card próprio (o resto entra pela pergunta do tipo)."""
-    famosos = {c["chave"] for c in sorted(cards, key=lambda c: -c["popularidade"])[:IMPERDIVEIS_POR_REGIAO]}
+    """Chaves dos lugares que viram card próprio.
+
+    Lugar de tema de interesse sempre vira (o museu do Ghibli não é "um museu
+    qualquer"). Fora isso, tipo substituível entra pela pergunta do tipo e
+    bairro não vira card (só diz onde os outros lugares ficam)."""
+    interesse = temas_de_interesse & set(TEMAS)
     return {
         c["chave"] for c in cards
-        if not substituivel(c["tipo"]) or c["chave"] in famosos
-        or "principais" in c["temas"] or temas_de_interesse.intersection(c["temas"])
+        if interesse.intersection(c["temas"]) or (not substituivel(c["tipo"]) and c["tipo"] != "bairro")
     }
 
 
-def ranking_tipo(cards: list[dict], tipo: str, raio_km: int | None) -> list[dict]:
-    """Lugares do tipo na região, do melhor para o pior: fama e proximidade da cidade base."""
-    do_tipo = [c for c in cards if c["tipo"] == tipo]
+def ranking_tipo(cards: list[dict], pergunta: str, raio_km: int | None) -> list[dict]:
+    """Lugares da pergunta (um tipo ou um grupo de tipos) na região, do melhor
+    para o pior: fama e proximidade da cidade base."""
+    tipos = tipos_da_pergunta(pergunta)
+    do_tipo = [c for c in cards if c["tipo"] in tipos]
     if not do_tipo:
         return []
     maior = max(math.log1p(c["popularidade"]) for c in do_tipo) or 1.0
@@ -330,14 +364,28 @@ def respostas_tipo(conexao: sqlite3.Connection, viagem_id: int) -> dict[str, dic
             "SELECT tipo, resposta, escolha FROM reacao_tipo WHERE viagem_id = ?", (viagem_id,))}
 
 
-def _card_tipo(tipo: str, ranking: list[dict], perfil: dict[str, float]) -> dict:
+def _config_pais(pais: str) -> dict:
+    return carregar_paises().get(pais, {})
+
+
+def normalizar_pergunta(chave: str) -> str:
+    """Aceita a pergunta ou um tipo dela ("templo" -> "templo_santuario")."""
+    if chave in perguntas():
+        return chave
+    pergunta = pergunta_do_tipo(chave)
+    if pergunta is None:
+        raise KeyError(chave)
+    return pergunta
+
+
+def _card_tipo(pergunta: str, ranking: list[dict], perfil: dict[str, float], config_pais: dict) -> dict:
     melhor = ranking[0]
     return {
         "especie": "tipo",
-        "chave": f"tipo:{tipo}",
-        "tipo": tipo,
-        "nome": TIPOS[tipo].nome,
-        "pergunta": TIPOS[tipo].pergunta,
+        "chave": f"tipo:{pergunta}",
+        "tipo": pergunta,
+        "nome": perguntas()[pergunta].nome,
+        "pergunta": texto_da_pergunta(pergunta, config_pais),
         "categoria": melhor["categoria"],
         "categoria_nome": CATEGORIAS.get(melhor["categoria"], melhor["categoria"]),
         "imagem": next((c["imagem"] for c in ranking if c["imagem"]), None),
@@ -350,8 +398,7 @@ def _card_tipo(tipo: str, ranking: list[dict], perfil: dict[str, float]) -> dict
 
 def responder_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str, resposta: str) -> None:
     """Grava a resposta. "Sim" sem nenhum lugar do tipo já curtido curte o primeiro do ranking."""
-    if tipo not in TIPOS or not TIPOS[tipo].substituivel:
-        raise KeyError(tipo)
+    tipo = normalizar_pergunta(tipo)
     if resposta not in RESPOSTAS_TIPO:
         raise ValueError(f"Resposta desconhecida: {resposta}")
     regiao = regiao_da_viagem(conexao, viagem_id)
@@ -384,6 +431,7 @@ def responder_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str, respo
 
 def desfazer_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str) -> bool:
     """Apaga a resposta (a pergunta volta ao deck) e a curtida automática, se ainda for dela."""
+    tipo = normalizar_pergunta(tipo)
     with banco.trava:
         anterior = respostas_tipo(conexao, viagem_id).get(tipo)
         if anterior is None:
@@ -395,8 +443,10 @@ def desfazer_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str) -> boo
             )
         conexao.execute("DELETE FROM reacao_tipo WHERE viagem_id = ? AND tipo = ?", (viagem_id, tipo))
         _historico(conexao, viagem_id, f"tipo:{tipo}", "desfeita")
+        tipos = sorted(tipos_da_pergunta(tipo))
         categoria = conexao.execute(
-            "SELECT categoria FROM atracao WHERE tipo = ? LIMIT 1", (tipo,)).fetchone()["categoria"]
+            f"SELECT categoria FROM atracao WHERE tipo IN ({','.join('?' * len(tipos))}) LIMIT 1",
+            tipos).fetchone()["categoria"]
         _ajustar(conexao, categoria, -AJUSTES[REACAO_DA_RESPOSTA[anterior["resposta"]]])
         conexao.commit()
     return True
@@ -405,7 +455,7 @@ def desfazer_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str) -> boo
 def montar_deck(conexao: sqlite3.Connection, viagem_id: int, quantidade: int = 8,
                 categoria: str | None = None, busca: str | None = None,
                 excluir: frozenset[str] = frozenset()) -> list[dict]:
-    """Próximos cards do deck, já na ordem de exibição: lugares e perguntas de tipo intercaladas."""
+    """Próximos cards do deck, já na ordem de exibição: primeiro as perguntas de tipo, depois os lugares."""
     todos = listar_cards(conexao, viagem_id)
     cards_proprios = individuais(todos, interesses(conexao))
     candidatos = [c for c in todos if c["chave"] in cards_proprios and c["reacao"] is None
@@ -413,29 +463,27 @@ def montar_deck(conexao: sqlite3.Connection, viagem_id: int, quantidade: int = 8
     perfil = pesos(conexao)
 
     # Perguntas de tipo: só sem busca por texto (a busca procura lugares).
-    perguntas: list[dict] = []
+    cards_pergunta: list[dict] = []
     if not busca:
-        raio = regiao_da_viagem(conexao, viagem_id)["raio_km"]
+        regiao = regiao_da_viagem(conexao, viagem_id)
+        config_pais = _config_pais(regiao["pais"])
         respondidos = respostas_tipo(conexao, viagem_id)
-        # Só tipos com algum lugar que não virou card próprio: se o único templo
-        # da região já é imperdível, perguntar "quer visitar um templo?" sobra.
-        for tipo in sorted({c["tipo"] for c in todos if substituivel(c["tipo"]) and c["chave"] not in cards_proprios}):
-            if tipo in respondidos or f"tipo:{tipo}" in excluir:
+        # Só perguntas com algum lugar que não virou card próprio: se o único
+        # museu da região é o do tema de interesse, perguntar "quer visitar um
+        # museu?" sobra.
+        abertas = {pergunta_do_tipo(c["tipo"]) for c in todos
+                   if substituivel(c["tipo"]) and c["chave"] not in cards_proprios}
+        for pergunta in sorted(abertas):
+            if pergunta in respondidos or f"tipo:{pergunta}" in excluir:
                 continue
-            ranking = ranking_tipo(todos, tipo, raio)
+            ranking = ranking_tipo(todos, pergunta, regiao["raio_km"])
             if ranking and (not categoria or ranking[0]["categoria"] == categoria):
-                perguntas.append(_card_tipo(tipo, ranking, perfil))
-        perguntas.sort(key=lambda p: p["nota"], reverse=True)
+                cards_pergunta.append(_card_tipo(pergunta, ranking, perfil, config_pais))
+        cards_pergunta.sort(key=lambda p: p["nota"], reverse=True)
 
     lugares = _ordenar_lugares(conexao, viagem_id, candidatos, perfil, quantidade, bool(categoria or busca),
                                interesses(conexao))
-    deck: list[dict] = []
-    while (lugares or perguntas) and len(deck) < quantidade:
-        if perguntas and (len(deck) % INTERVALO_TIPO == INTERVALO_TIPO - 1 or not lugares):
-            deck.append(perguntas.pop(0))
-        else:
-            deck.append(lugares.pop(0))
-    return deck
+    return (cards_pergunta + lugares)[:quantidade]
 
 
 def _ordenar_lugares(conexao: sqlite3.Connection, viagem_id: int, candidatos: list[dict],

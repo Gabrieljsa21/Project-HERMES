@@ -19,9 +19,9 @@ const IDIOMAS: Record<string, string> = {
 // "wikipedia-es" -> "Wikipedia (espanhol)"; "wikidata-descricao-en" -> "Wikidata (inglês)".
 function nome(provedor: string | null): string {
   if (!provedor) return 'desconhecida'
-  const texto = provedor.match(/^(wikipedia|wikidata-descricao)-(\w+)$/)
+  const texto = provedor.match(/^(wikipedia|wikivoyage|wikidata-descricao)-(\w+)$/)
   if (texto) {
-    const base = texto[1] === 'wikipedia' ? 'Wikipedia' : 'Wikidata'
+    const base = { wikipedia: 'Wikipedia', wikivoyage: 'Wikivoyage' }[texto[1]] ?? 'Wikidata'
     return IDIOMAS[texto[2]] ? `${base} (${IDIOMAS[texto[2]]})` : base
   }
   return NOMES_FONTE[provedor] ?? provedor
@@ -51,7 +51,9 @@ export default function Creditos({ card }: { card: Card }) {
             nome(card.fonte_descricao.provedor)
           )}
           {card.fonte_descricao.licenca && ` · ${card.fonte_descricao.licenca}`}
-          {card.traducao && ` · traduzido por IA (${card.traducao.modelo.replace(/^.*\//, '')}), veja o original no link`}
+          {card.traducao && (card.fonte_descricao.provedor?.startsWith('wikivoyage-')
+            ? ` · resumido por IA (${card.traducao.modelo.replace(/^.*\//, '')}) a partir do guia, veja o original no link`
+            : ` · traduzido por IA (${card.traducao.modelo.replace(/^.*\//, '')}), veja o original no link`)}
         </div>
       )}
       {card.fonte && (

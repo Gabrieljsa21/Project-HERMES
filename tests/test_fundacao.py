@@ -57,7 +57,7 @@ def test_cidade_mais_proxima():
 
 
 def test_importacao_grava_bruto_catalogo_cidades_e_fonte(catalogo):
-    assert catalogo.execute("SELECT COUNT(*) FROM importacao_bruta").fetchone()[0] == 8
+    assert catalogo.execute("SELECT COUNT(*) FROM importacao_bruta").fetchone()[0] == 13
     assert catalogo.execute("SELECT COUNT(*) FROM cidade").fetchone()[0] == 3
     assert catalogo.execute("SELECT COUNT(*) FROM regiao").fetchone()[0] == 3
     linha = catalogo.execute(
@@ -77,7 +77,7 @@ def test_reimportacao_preserva_reacoes_e_nao_acumula_fontes(catalogo):
 
     importar_pais(catalogo, "JP", PAISES["JP"])
 
-    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == 8
+    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == 13
     assert catalogo.execute("SELECT tipo FROM reacao WHERE chave = 'exemplo:2'").fetchone()["tipo"] == "curtir"
     assert catalogo.execute("SELECT COUNT(*) FROM fonte").fetchone()[0] == fontes_antes
 
@@ -101,17 +101,18 @@ def test_api_fluxo_completo(tmp_path):
             break
         time.sleep(0.05)
     assert estado["situacao"] == "concluida", estado
-    assert cliente.get("/api/paises").json()[0]["atracoes"] == 8
+    assert cliente.get("/api/paises").json()[0]["atracoes"] == 13
 
     assert cliente.get("/api/perfil").json()["definido"] is False
     assert cliente.put("/api/perfil/interesses", json={"categorias": ["cultura"]}).json()["pesos"]["cultura"] > 1
     assert cliente.put("/api/perfil/interesses", json={"categorias": ["inexistente"]}).status_code == 422
 
     viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Japão 2027"}).json()
-    deck = cliente.get(f"/api/viagens/{viagem['id']}/deck", params={"quantidade": 3}).json()
-    assert len(deck) == 3 and deck[0]["categoria"] == "cultura"
+    deck = cliente.get(f"/api/viagens/{viagem['id']}/deck", params={"quantidade": 10}).json()
+    lugares = [c for c in deck if c["especie"] == "lugar"]
+    assert deck[0]["especie"] == "tipo" and lugares[0]["categoria"] == "cultura"
 
-    chave = deck[0]["chave"]
+    chave = lugares[0]["chave"]
     assert cliente.post(f"/api/viagens/{viagem['id']}/reacoes", json={"chave": chave, "tipo": "curtir"}).json()["ok"]
     assert cliente.post(f"/api/viagens/{viagem['id']}/reacoes", json={"chave": chave, "tipo": "x"}).status_code == 422
     curtidas = cliente.get(f"/api/viagens/{viagem['id']}/cards", params={"reacao": "curtir"}).json()
@@ -152,6 +153,11 @@ def test_descricao_segue_a_ordem_de_idiomas_e_cai_no_wikidata():
     texto, fonte = escolher_descricao("Q1", {"titulo_ja": "滝", "descricao_en": "waterfall"}, resumos)
     assert (texto, fonte.provedor, fonte.url) == ("Waterfall.", "wikidata-descricao-en", "https://www.wikidata.org/wiki/Q1")
     assert escolher_descricao("Q1", {}, resumos) == (None, None)
+    # Guia do Wikivoyage vem antes da Wikipedia.
+    guias = {"en": {"Mount Fuji": "Climb it in summer."}}
+    texto, fonte = escolher_descricao("Q1", {"titulo_en": "Fuji", "guia_en": "Mount Fuji"}, resumos, guias)
+    assert (texto, fonte.provedor, fonte.url) == (
+        "Climb it in summer.", "wikivoyage-en", "https://en.wikivoyage.org/wiki/Mount_Fuji")
 
 
 def test_api_regiao_da_viagem(tmp_path):
@@ -165,10 +171,10 @@ def test_api_regiao_da_viagem(tmp_path):
 
     viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Semana", "dias": 7,
                                                   "cidade_base": "exemplo:cidade-1", "raio_km": 30}).json()
-    assert (viagem["dias"], viagem["cidade_base_nome"], viagem["atracoes"]) == (7, "Tóquio", 3)
+    assert (viagem["dias"], viagem["cidade_base_nome"], viagem["atracoes"]) == (7, "Tóquio", 7)
 
     ajustada = cliente.patch(f"/api/viagens/{viagem['id']}", json={"dias": 7, "cidade_base": None}).json()
-    assert (ajustada["cidade_base"], ajustada["raio_km"], ajustada["atracoes"]) == (None, None, 8)
+    assert (ajustada["cidade_base"], ajustada["raio_km"], ajustada["atracoes"]) == (None, None, 13)
 
     assert cliente.patch(f"/api/viagens/{viagem['id']}", json={"cidade_base": "nao:existe", "raio_km": 30}).status_code == 422
     assert cliente.patch(f"/api/viagens/{viagem['id']}", json={"dias": 0}).status_code == 422

@@ -5,6 +5,10 @@ O texto original continua no catálogo (`atracao.descricao`, com a fonte em
 Se a fonte mudar o texto numa reimportação, o hash deixa de bater, o card
 volta a mostrar o original e a próxima tradução refaz só esse texto.
 
+Texto do Wikivoyage (guia de viagem, longo e com seções) não é traduzido ao
+pé da letra: o LLM escreve um resumo curto para o card, só com o que o texto
+diz (o que é, o que dá para fazer, quando ir).
+
 Uso avulso: `uv run python -m hermes.traducao JP`.
 """
 
@@ -37,6 +41,24 @@ INSTRUCOES = (
 )
 
 
+INSTRUCOES_GUIA = (
+    "Você resume trechos do Wikivoyage para o card de um planejador de viagens, em português do Brasil. "
+    "Para cada texto, escreva de 2 a 4 frases para um viajante: o que é o lugar e o que dá para fazer lá; "
+    "se o texto disser a melhor época, a temporada ou um cuidado importante (ex.: só dá para subir em certos "
+    "meses), inclua. Use só o que está no texto, não invente nem encha frase: se o texto não diz o que fazer, "
+    "diga só o que o lugar é. Deixe de fora população, área, divisão "
+    "administrativa, como chegar, onde comer e onde dormir. Use os nomes consagrados em português quando "
+    "existirem (Tóquio, Monte Fuji) e mantenha os outros nomes próprios como estão. Não use travessão. "
+    "Responda só com JSON {\"resumos\": [...]} com a mesma quantidade e ordem dos textos recebidos."
+)
+LOTE_GUIA = 1  # em lote, o modelo às vezes junta ou pula um texto e o lote inteiro se perde
+TAMANHO_RESUMO = (60, 900)
+
+
+def eh_guia(provedor: str | None) -> bool:
+    return bool(provedor) and provedor.startswith("wikivoyage-")
+
+
 def hash_texto(texto: str) -> str:
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
@@ -63,19 +85,36 @@ def traduzir_textos(textos: list[str], modelo: str = MODELO) -> list[str | None]
             for o, t in zip(textos, traducoes)]
 
 
-def pendentes(conexao: sqlite3.Connection, pais: str) -> list[tuple[str, str]]:
-    """(chave, descrição) das atrações com texto fora do português e sem tradução válida."""
+def resumir_guias(textos: list[str], modelo: str = MODELO) -> list[str | None]:
+    """Resume um lote de textos do Wikivoyage; resposta implausível volta como None."""
+    resposta = llm.chamar_json([
+        {"role": "system", "content": INSTRUCOES_GUIA},
+        {"role": "user", "content": json.dumps({"textos": textos}, ensure_ascii=False)},
+    ], modelo)
+    resumos = resposta.get("resumos")
+    if not isinstance(resumos, list) or len(resumos) != len(textos):
+        return [None] * len(textos)
+    minimo, maximo = TAMANHO_RESUMO
+    return [r.strip().replace("\u2011", "-") if isinstance(r, str) and minimo <= len(r.strip()) <= maximo else None
+            for r in resumos]
+
+
+def pendentes(conexao: sqlite3.Connection, pais: str) -> list[tuple[str, str, str]]:
+    """(chave, descrição, provedor) das atrações com texto fora do português, ou
+    de guia de viagem, sem tradução (ou resumo) válida."""
     with banco.trava:
         linhas = conexao.execute(
-            "SELECT a.chave, a.descricao, tr.hash_original FROM atracao a "
+            "SELECT a.chave, a.descricao, f.provedor, tr.hash_original FROM atracao a "
             "JOIN proveniencia_campo pc ON pc.entidade = 'atracao' AND pc.chave = a.chave AND pc.campo = 'descricao' "
             "JOIN fonte f ON f.id = pc.fonte_id "
             "LEFT JOIN traducao tr ON tr.entidade = 'atracao' AND tr.chave = a.chave "
             "AND tr.campo = 'descricao' AND tr.idioma = 'pt' "
-            "WHERE a.pais = ? AND a.descricao IS NOT NULL AND f.provedor NOT LIKE '%-pt'",
+            "WHERE a.pais = ? AND a.descricao IS NOT NULL "
+            "AND (f.provedor NOT LIKE '%-pt' OR f.provedor LIKE 'wikivoyage-%')",
             (pais,),
         ).fetchall()
-    return [(l["chave"], l["descricao"]) for l in linhas if l["hash_original"] != hash_texto(l["descricao"])]
+    return [(l["chave"], l["descricao"], l["provedor"]) for l in linhas
+            if l["hash_original"] != hash_texto(l["descricao"])]
 
 
 def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
@@ -88,11 +127,16 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
         progresso("Tradução pulada: nenhuma chave do Groq configurada")
         return {"traduzidas": 0, "falhas": len(fila)}
     traduzidas = falhas = 0
-    for inicio in range(0, len(fila), LOTE):
-        lote = fila[inicio:inicio + LOTE]
-        progresso(f"Traduzindo descrições {inicio + len(lote)}/{len(fila)}")
+    guias = [item for item in fila if eh_guia(item[2])]
+    comuns = [item for item in fila if not eh_guia(item[2])]
+    lotes = ([(guias[i:i + LOTE_GUIA], resumir_guias) for i in range(0, len(guias), LOTE_GUIA)]
+             + [(comuns[i:i + LOTE], traduzir_textos) for i in range(0, len(comuns), LOTE)])
+    feitos = 0
+    for lote, funcao in lotes:
+        feitos += len(lote)
+        progresso(f"Traduzindo descrições {feitos}/{len(fila)}")
         try:
-            resultados = traduzir_textos([texto for _, texto in lote], modelo)
+            resultados = funcao([texto for _, texto, _ in lote], modelo)
         except llm.LimiteDiario:
             progresso("Tradução pausada: limite diário do Groq; o resto fica para a próxima rodada")
             return {"traduzidas": traduzidas, "falhas": falhas, "pausada": True}
@@ -100,7 +144,7 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
             resultados = [None] * len(lote)
         agora = datetime.now().isoformat(timespec="seconds")
         with banco.trava:
-            for (chave, original), traduzido in zip(lote, resultados):
+            for (chave, original, _), traduzido in zip(lote, resultados):
                 if traduzido is None:
                     falhas += 1
                     continue

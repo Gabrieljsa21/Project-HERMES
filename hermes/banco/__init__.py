@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 6
+VERSAO_ESQUEMA = 7
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
@@ -19,6 +19,12 @@ MIGRACOES = {
     5: ["ALTER TABLE atracao ADD COLUMN tipo TEXT"],  # e as tabelas novas de temas e tipos
     # Bancos que chegaram à versão 5 durante o desenvolvimento ficaram sem esta coluna.
     6: ["ALTER TABLE reacao_tipo ADD COLUMN escolha TEXT"],
+    # Templo e santuário viraram uma pergunta só: vale o "sim" e a escolha que existir.
+    7: ["ALTER TABLE atracao ADD COLUMN meses TEXT",
+        "INSERT OR IGNORE INTO reacao_tipo (viagem_id, tipo, resposta, escolha, criado_em) "
+        "SELECT viagem_id, 'templo_santuario', resposta, escolha, criado_em FROM reacao_tipo "
+        "WHERE tipo IN ('templo', 'santuario') ORDER BY resposta = 'sim' DESC, escolha IS NULL",
+        "DELETE FROM reacao_tipo WHERE tipo IN ('templo', 'santuario')"],
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo

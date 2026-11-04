@@ -61,6 +61,7 @@ class LugarImportado:
     latitude: float | None = None
     longitude: float | None = None
     popularidade: float = 0.0
+    meses: tuple[int, ...] = ()   # evento: meses em que costuma acontecer (1 a 12)
 
 
 class ProvedorCidades(Protocol):
