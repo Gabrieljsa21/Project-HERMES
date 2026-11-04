@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, type QuandoIr as Avaliacao, type Viagem } from '../api'
 import CalendarioClima from './CalendarioClima'
+import SeusEventos from './SeusEventos'
 
 function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
@@ -14,10 +15,40 @@ function rotuloNota(nota: number): string {
 export default function QuandoIr({ viagem }: { viagem: Viagem }) {
   const [dados, setDados] = useState<Avaliacao | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const [conferindo, setConferindo] = useState<string | null>(null)
+  const [raio, setRaio] = useState<number | null>(null)
 
-  useEffect(() => {
+  const carregar = useCallback(() => {
     api.quando(viagem.id).then(setDados).catch((e: Error) => setErro(e.message))
   }, [viagem.id])
+
+  useEffect(() => {
+    carregar()
+    api.viagem(viagem.id).then((v) => setRaio(v.raio_km)).catch(() => undefined)
+  }, [carregar, viagem.id])
+
+  // Eventos sem data oficial: busca em segundo plano e recarrega ao terminar.
+  const pendentes = dados?.edicoes_pendentes ?? 0
+  useEffect(() => {
+    if (!pendentes) return
+    let ativo = true
+    let espera: ReturnType<typeof setTimeout>
+    const acompanhar = (estado: { situacao: string; mensagem?: string }) => {
+      if (!ativo) return
+      if (estado.situacao === 'importando') {
+        setConferindo(`${estado.mensagem ?? 'Conferindo as datas oficiais'}...`)
+        espera = setTimeout(() => api.estadoEdicoes(viagem.id).then(acompanhar).catch(() => setConferindo(null)), 3000)
+      } else {
+        setConferindo(null)
+        if (estado.situacao === 'concluida') carregar()
+      }
+    }
+    api.conferirEdicoes(viagem.id).then(acompanhar).catch(() => setConferindo(null))
+    return () => {
+      ativo = false
+      clearTimeout(espera)
+    }
+  }, [pendentes, viagem.id, carregar])
 
   if (erro) return <div className="aviso erro">{erro}</div>
   if (!dados) return <p className="estado">Calculando o clima e as temporadas...</p>
@@ -39,6 +70,8 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
         {!dados.cidade && <p className="estado">Defina o destino da viagem para o HERMES usar o clima da cidade.</p>}
         {dados.erro_clima && <p className="estado">{dados.erro_clima}</p>}
       </section>
+
+      <SeusEventos viagem={viagem} eventos={dados.eventos} raio={raio} conferindo={conferindo} aoMudar={carregar} />
 
       <CalendarioClima dados={dados} />
 

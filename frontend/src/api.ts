@@ -56,12 +56,33 @@ export type MesAvaliado = {
   restricoes: string[]
 }
 
+export type EventoAvaliado = {
+  chave: string
+  nome: string
+  reacao: TipoReacao
+  meses: number[]
+  imperdivel: boolean
+  imagem: Card['imagem']
+  edicao: {
+    inicio: string
+    fim: string | null
+    local: string | null
+    cidade: string | null
+    situacao: 'confirmada' | 'estimada'
+    fonte_url: string
+    distancia_km: number | null
+    periodos: { inicio: string; fim: string }[]
+  } | null
+}
+
 export type QuandoIr = {
   cidade: string | null
   erro_clima: string | null
   recomendados: number[]
   meses: MesAvaliado[]
   conflitos: { tipo: string; texto: string }[]
+  eventos: EventoAvaliado[]
+  edicoes_pendentes: number
   temporadas: {
     nome: string
     texto: string
@@ -77,6 +98,7 @@ export type Regiao = {
   dias: number | null
   cidade_base: string | null
   raio_km: number | null
+  ano: number | null
 }
 
 export type Cidade = { chave: string; nome: string; regiao: string | null; populacao: number | null }
@@ -174,6 +196,12 @@ export const api = {
   pesquisarTemas: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/temas/pesquisar`, 'POST'),
   tipos: (id: number) => pedir<TipoNaRegiao[]>(`/api/viagens/${id}/tipos`),
   quando: (id: number) => pedir<QuandoIr>(`/api/viagens/${id}/quando`),
+  conferirEdicoes: (id: number) => pedir<Importacao>(`/api/viagens/${id}/edicoes`, 'POST'),
+  estadoEdicoes: (id: number) => pedir<Importacao>(`/api/viagens/${id}/edicoes`),
+  marcarImperdivel: (id: number, chave: string) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/imperdiveis/${encodeURIComponent(chave)}`, 'PUT'),
+  desmarcarImperdivel: (id: number, chave: string) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/imperdiveis/${encodeURIComponent(chave)}`, 'DELETE'),
   responderTipo: (id: number, tipo: string, resposta: RespostaTipo) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/tipos`, 'POST', { tipo, resposta }),
   desfazerTipo: (id: number, tipo: string) =>

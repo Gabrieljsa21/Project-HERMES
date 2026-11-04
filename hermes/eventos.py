@@ -36,10 +36,13 @@ TIPO = "evento"
 PEDIDOS = {
     "principais": ("os eventos e festivais anuais mais famosos: festas tradicionais (matsuri), fogos de "
                    "artifício, festivais de música e de cultura", 25),
-    "otaku": ("eventos anuais de cultura otaku: feiras e convenções de anime, mangá e colecionáveis", 12),
+    "otaku": ("eventos anuais de cultura otaku: feiras e convenções de anime e mangá, feiras de figures e garage "
+              "kits (como o Wonder Festival), eventos de editoras e de franquias (como o Jump Festa), comic cons e "
+              "feiras de colecionáveis", 20),
     "anime_manga": ("eventos anuais de anime e mangá: feiras, convenções e festivais", 12),
     "games": ("feiras e eventos anuais de games", 8),
-    "cosplay": ("eventos anuais de cosplay e feiras onde o cosplay é tradição", 8),
+    "cosplay": ("eventos anuais de cosplay: campeonatos, festivais de cosplay de rua (inclusive os de Halloween, "
+                "como o de Ikebukuro) e feiras onde o cosplay é tradição", 15),
     "musica": ("festivais de música e grandes shows anuais de música pop e idols", 10),
     "gastronomia": ("festivais anuais de comida e bebida (ramen, saquê, comida regional)", 8),
     "tradicional": ("festivais tradicionais e apresentações anuais de dança, teatro e artesanato", 10),

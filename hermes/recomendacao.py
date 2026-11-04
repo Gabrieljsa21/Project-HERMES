@@ -247,7 +247,7 @@ def _card(linha: sqlite3.Row) -> dict:
 def regiao_da_viagem(conexao: sqlite3.Connection, viagem_id: int) -> dict:
     """País e, se a viagem tiver, cidade base (nome e coordenadas) e raio em km."""
     linha = conexao.execute(
-        "SELECT v.pais, v.raio_km, v.cidade_base, c.nome AS base_nome, c.latitude AS base_lat, c.longitude AS base_lon "
+        "SELECT v.pais, v.raio_km, v.cidade_base, v.ano, c.nome AS base_nome, c.latitude AS base_lat, c.longitude AS base_lon "
         "FROM viagem v LEFT JOIN cidade c ON c.chave = v.cidade_base WHERE v.id = ?",
         (viagem_id,),
     ).fetchone()

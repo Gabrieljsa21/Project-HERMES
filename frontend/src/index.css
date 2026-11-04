@@ -1207,3 +1207,61 @@ button.perigo:hover {
     display: none;
   }
 }
+
+/* Seus eventos (Quando ir) */
+
+.seus-eventos {
+  padding: 14px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.seus-eventos h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.seus-eventos ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seus-eventos .evento {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.seus-eventos .estrela {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  color: var(--texto-fraco);
+  background: var(--destaque);
+  font-size: 1.1rem;
+}
+
+.seus-eventos .imperdivel .estrela {
+  border-color: var(--ouro);
+  color: var(--fundo);
+  background: var(--ouro);
+}
+
+.info-evento {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alerta-evento {
+  color: var(--alerta);
+  font-size: 0.85rem;
+}

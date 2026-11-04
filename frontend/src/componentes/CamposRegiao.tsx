@@ -19,6 +19,9 @@ type Props = {
 
 // Quantos dias, a cidade de destino e até onde ir a partir dela. Sem destino
 // definido ("Não definido"), o deck usa o país todo.
+// Ano da viagem: define de qual edição o HERMES busca as datas dos eventos.
+const ANOS = [0, 1, 2].map((n) => new Date().getFullYear() + n)
+
 export default function CamposRegiao({ pais, valor, aoMudar }: Props) {
   const [cidades, setCidades] = useState<Cidade[]>([])
 
@@ -39,6 +42,13 @@ export default function CamposRegiao({ pais, valor, aoMudar }: Props) {
           value={valor.dias ?? ''}
           onChange={(e) => aoMudar({ ...valor, dias: e.target.value ? Number(e.target.value) : null })}
         />
+      </label>
+      <label>
+        <span className="estado">Ano</span>
+        <select value={valor.ano ?? ''} onChange={(e) => aoMudar({ ...valor, ano: e.target.value ? Number(e.target.value) : null })}>
+          <option value="">Não sei</option>
+          {ANOS.map((ano) => <option key={ano} value={ano}>{ano}</option>)}
+        </select>
       </label>
       <label className="cresce">
         <span className="estado">Destino</span>

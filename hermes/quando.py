@@ -18,11 +18,13 @@ Monte Fuji, em `restricoes`).
 
 import sqlite3
 
-from hermes import clima, recomendacao
+from hermes import banco, clima, edicoes, recomendacao
+from hermes.catalogo import distancia_km
 
 NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
              "outubro", "novembro", "dezembro"]
 PESO_EVENTO = {"curtir": 3, "talvez": 1}
+PESO_IMPERDIVEL = 8      # evento marcado como imperdível manda na escolha do mês
 CALOR_FORTE = 30.0      # máxima média do mês, °C
 FRIO = 3.0              # mínima média do mês, °C
 CHUVA_FORTE_MM = 180    # chuva do mês; o número de dias com chuva da reanálise conta garoa demais
@@ -54,11 +56,41 @@ def _escolhidos(conexao: sqlite3.Connection, viagem_id: int) -> list[dict]:
     return [c for reacao in PESO_EVENTO for c in recomendacao.listar_cards(conexao, viagem_id, reacao=reacao)]
 
 
+def imperdiveis(conexao: sqlite3.Connection, viagem_id: int) -> set[str]:
+    with banco.trava:
+        return {l["chave"] for l in conexao.execute(
+            "SELECT chave FROM evento_imperdivel WHERE viagem_id = ?", (viagem_id,))}
+
+
+def _com_edicao(evento: dict, edicao: dict | None, regiao: dict, marcados: set[str]) -> dict:
+    """O evento com a próxima edição (datas, local, fonte), se houver, e o peso no mês."""
+    dados = {**evento, "imperdivel": evento["chave"] in marcados, "edicao": None}
+    if edicao and edicao.get("inicio"):
+        distancia = (round(distancia_km(regiao["base_lat"], regiao["base_lon"], edicao["latitude"], edicao["longitude"]))
+                     if regiao["base_lat"] is not None and edicao.get("latitude") is not None else None)
+        dados["edicao"] = {campo: edicao[campo] for campo in ("inicio", "fim", "local", "cidade", "situacao", "fonte_url")}
+        dados["edicao"]["distancia_km"] = distancia
+        dados["edicao"]["periodos"] = [{"inicio": i, "fim": f} for i, f in edicoes.periodos(edicao)]
+        dados["meses"] = edicoes.meses_da_edicao(edicao)
+    dados["peso"] = PESO_IMPERDIVEL if dados["imperdivel"] else PESO_EVENTO[evento["reacao"]]
+    # Edição fora do raio (AnimeJapan 2027 em Osaka, numa viagem a partir de Tóquio): vale um bate-volta
+    # longo, então pesa como "talvez", a menos que seja imperdível.
+    fora = (dados["edicao"] and dados["edicao"]["distancia_km"] is not None and regiao["raio_km"]
+            and dados["edicao"]["distancia_km"] > regiao["raio_km"])
+    if fora and not dados["imperdivel"]:
+        dados["peso"] = PESO_EVENTO["talvez"]
+    return dados
+
+
 def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
             normais=clima.normais_mensais) -> dict:
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
     escolhidos = _escolhidos(conexao, viagem_id)
-    eventos = [c for c in escolhidos if c["tipo"] == "evento" and c["meses"]]
+    ano = edicoes.ano_da_viagem(conexao, viagem_id)
+    gravadas, marcados = edicoes.edicoes(conexao, ano), imperdiveis(conexao, viagem_id)
+    eventos = [_com_edicao(c, gravadas.get(c["chave"]), regiao, marcados)
+               for c in escolhidos if c["tipo"] == "evento"]
+    eventos = [e for e in eventos if e["meses"]]
     restricoes = {chave: dado for chave, dado in config_pais.get("restricoes", {}).items()
                   if any(c["chave"] == chave for c in escolhidos)}
     clima_mes, erro_clima = {}, None
@@ -85,10 +117,10 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
         chuva_explicada = any(numero in t["meses"] + t.get("meses_parciais", []) and t.get("cobre") == "chuva"
                               for t in temporadas)
         avisos += _avisos_de_clima(clima_mes.get(numero), chuva_explicada)
-        do_mes = [{"chave": e["chave"], "nome": e["nome"], "reacao": e["reacao"]}
-                  for e in eventos if numero in e["meses"]]
+        do_mes = [{"chave": e["chave"], "nome": e["nome"], "reacao": e["reacao"], "imperdivel": e["imperdivel"],
+                   "peso": e["peso"]} for e in eventos if numero in e["meses"]]
         sem_restricao = [dado["texto"] for dado in restricoes.values() if numero not in dado["meses"]]
-        nota = sum(PESO_EVENTO[e["reacao"]] for e in do_mes) + sum(a["efeito"] for a in avisos)
+        nota = sum(e["peso"] for e in do_mes) + sum(a["efeito"] for a in avisos)
         meses.append({"mes": numero, "nome": NOMES_MES[numero - 1], "nota": nota, "clima": clima_mes.get(numero),
                       "eventos": do_mes, "avisos": avisos, "restricoes": sem_restricao})
 
@@ -96,25 +128,54 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
     recomendados = [m["mes"] for m in ordem[:RECOMENDADOS]]
     return {
         "cidade": regiao["base_nome"],
+        "ano": ano,
         # Linhas do calendário: as temporadas que valem para a viagem, na ordem da config.
         "temporadas": [{"nome": t["nome"], "texto": t["texto"], "efeito": t["efeito"], "meses": t["meses"],
                         "meses_parciais": t.get("meses_parciais", []), "tema": t.get("tema")} for t in temporadas],
         "erro_clima": erro_clima,
         "recomendados": recomendados,
         "meses": meses,
-        "conflitos": _conflitos(eventos, meses, restricoes, recomendados),
+        "conflitos": _conflitos(eventos, meses, restricoes, recomendados, regiao),
+        # Os eventos curtidos, com a próxima edição e se é imperdível (lista da tela).
+        "eventos": [{campo: e[campo] for campo in ("chave", "nome", "reacao", "meses", "imperdivel", "edicao", "imagem")}
+                    for e in sorted(eventos, key=lambda e: (not e["imperdivel"], e["meses"][0]))],
+        "edicoes_pendentes": len(edicoes.pendentes(conexao, viagem_id)),
         "fontes": {
             "clima": f"Open-Meteo, média {clima.PERIODO[0][:4]} a {clima.PERIODO[1][:4]} (CC BY 4.0)" if clima_mes else None,
             "temporadas": config_pais.get("fonte_temporadas"),
-            "eventos": "Meses dos eventos sugeridos por IA; confira as datas oficiais.",
+            "eventos": ("Datas das próximas edições pesquisadas na web por IA, com o link da fonte; sem edição "
+                        "achada, vale o mês tradicional sugerido por IA."),
         },
     }
 
 
-def _conflitos(eventos: list[dict], meses: list[dict], restricoes: dict, recomendados: list[int]) -> list[dict]:
+def _datas(edicao: dict) -> str:
+    inicio, fim = edicao["inicio"], edicao["fim"] or edicao["inicio"]
+    formato = lambda d: f"{d[8:10]}/{d[5:7]}"  # noqa: E731
+    return formato(inicio) if inicio == fim else f"{formato(inicio)} a {formato(fim)}"
+
+
+def _conflitos(eventos: list[dict], meses: list[dict], restricoes: dict, recomendados: list[int],
+               regiao: dict) -> list[dict]:
     por_numero = {m["mes"]: m for m in meses}
     conflitos = []
-    curtidos = [e for e in eventos if e["reacao"] == "curtir"]
+    curtidos = [e for e in eventos if e["reacao"] == "curtir" or e["imperdivel"]]
+
+    # Imperdíveis que não cabem juntos: o conflito mais sério, vem primeiro.
+    marcados = [e for e in eventos if e["imperdivel"]]
+    if len(marcados) > 1 and not set.intersection(*(set(e["meses"]) for e in marcados)):
+        lista = juntar([f"{e['nome']} ({juntar([NOMES_MES[m - 1] for m in e['meses']])})" for e in marcados])
+        conflitos.append({"tipo": "imperdiveis",
+                          "texto": f"Seus imperdíveis caem em meses diferentes: {lista}. Escolha um deles."})
+
+    # Edição fora da região da viagem (a AnimeJapan 2027 é em Osaka, não em Tóquio).
+    for evento in curtidos:
+        edicao = evento["edicao"]
+        if edicao and edicao["distancia_km"] is not None and regiao["raio_km"] and edicao["distancia_km"] > regiao["raio_km"]:
+            onde = ", ".join(filter(None, [edicao["local"], edicao["cidade"]]))
+            conflitos.append({"tipo": "fora_da_regiao", "texto": (
+                f"{evento['nome']} ({_datas(edicao)}) é em {onde}, a {edicao['distancia_km']} km de "
+                f"{regiao['base_nome']}: fora do raio de {regiao['raio_km']} km da viagem.")})
 
     # Eventos curtidos que não cabem na mesma viagem.
     if curtidos and not set.intersection(*(set(e["meses"]) for e in curtidos)):

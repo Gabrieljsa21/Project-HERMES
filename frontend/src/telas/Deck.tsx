@@ -72,11 +72,12 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
   const detalhesRegiao = [
     dados.cidade_base_nome ? `até ${dados.raio_km} km` : null,
     dados.dias ? `${dados.dias} dias` : null,
+    dados.ano ? String(dados.ano) : null,
     typeof dados.atracoes === 'number' ? `${dados.atracoes} lugares` : null,
   ].filter((item): item is string => Boolean(item))
 
   function alternarRegiao() {
-    setRascunho(rascunho ? null : { dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km })
+    setRascunho(rascunho ? null : { dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km, ano: dados.ano })
   }
 
   // A busca só vale depois de uma pausa na digitação.

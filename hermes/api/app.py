@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import __version__, banco, quando, recomendacao, temas
+from hermes import __version__, banco, edicoes, llm, quando, recomendacao, temas
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
@@ -26,6 +26,7 @@ class Regiao(BaseModel):
     dias: int | None = Field(default=None, ge=1, le=90)
     cidade_base: str | None = None
     raio_km: int | None = Field(default=None, ge=5, le=3000)
+    ano: int | None = Field(default=None, ge=2024, le=2100)
 
 
 class NovaViagem(Regiao):
@@ -183,9 +184,10 @@ def criar_app(
         exigir_cidade(corpo.pais, corpo.cidade_base)
         with banco.trava:
             viagem_id = conexao.execute(
-                "INSERT INTO viagem (pais, nome, dias, cidade_base, raio_km, criado_em) VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO viagem (pais, nome, dias, cidade_base, raio_km, criado_em, ano) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (corpo.pais, corpo.nome.strip() or paises[corpo.pais]["nome"], corpo.dias, corpo.cidade_base,
-                 corpo.raio_km if corpo.cidade_base else None, datetime.now().isoformat(timespec="seconds")),
+                 corpo.raio_km if corpo.cidade_base else None, datetime.now().isoformat(timespec="seconds"),
+                 corpo.ano),
             ).lastrowid
             conexao.commit()
         return obter_viagem(viagem_id)
@@ -197,8 +199,8 @@ def criar_app(
         exigir_cidade(viagem["pais"], corpo.cidade_base)
         with banco.trava:
             conexao.execute(
-                "UPDATE viagem SET dias = ?, cidade_base = ?, raio_km = ? WHERE id = ?",
-                (corpo.dias, corpo.cidade_base, corpo.raio_km if corpo.cidade_base else None, viagem_id),
+                "UPDATE viagem SET dias = ?, cidade_base = ?, raio_km = ?, ano = ? WHERE id = ?",
+                (corpo.dias, corpo.cidade_base, corpo.raio_km if corpo.cidade_base else None, corpo.ano, viagem_id),
             )
             conexao.commit()
         return obter_viagem(viagem_id)
@@ -209,7 +211,7 @@ def criar_app(
         categoria) e os interesses são do usuário e continuam."""
         exigir_viagem(viagem_id)
         with banco.trava:
-            for tabela in ("reacao", "reacao_historico", "reacao_tipo"):
+            for tabela in ("reacao", "reacao_historico", "reacao_tipo", "evento_imperdivel"):
                 conexao.execute(f"DELETE FROM {tabela} WHERE viagem_id = ?", (viagem_id,))
             conexao.execute("DELETE FROM viagem WHERE id = ?", (viagem_id,))
             conexao.commit()
@@ -291,6 +293,39 @@ def criar_app(
         exigir_viagem(viagem_id)
         pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
         return quando.avaliar(conexao, viagem_id, paises.get(pais, {}))
+
+    @app.post("/api/viagens/{viagem_id}/edicoes")
+    def conferir_edicoes(viagem_id: int):
+        """Começa (em segundo plano) a busca das datas oficiais dos eventos curtidos que faltam."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        if llm.disponivel() and edicoes.pendentes(conexao, viagem_id):
+            importacoes.conferir_edicoes(viagem_id, pais)
+        return importacoes.estado(f"viagem/{viagem_id}/edicoes")
+
+    @app.get("/api/viagens/{viagem_id}/edicoes")
+    def estado_edicoes(viagem_id: int):
+        exigir_viagem(viagem_id)
+        return importacoes.estado(f"viagem/{viagem_id}/edicoes")
+
+    @app.put("/api/viagens/{viagem_id}/imperdiveis/{chave}")
+    def marcar_imperdivel(viagem_id: int, chave: str):
+        exigir_viagem(viagem_id)
+        with banco.trava:
+            if conexao.execute("SELECT 1 FROM atracao WHERE chave = ? AND tipo = 'evento'", (chave,)).fetchone() is None:
+                raise HTTPException(404, "Evento não encontrado")
+            conexao.execute("INSERT OR IGNORE INTO evento_imperdivel (viagem_id, chave) VALUES (?, ?)",
+                            (viagem_id, chave))
+            conexao.commit()
+        return {"ok": True}
+
+    @app.delete("/api/viagens/{viagem_id}/imperdiveis/{chave}")
+    def desmarcar_imperdivel(viagem_id: int, chave: str):
+        exigir_viagem(viagem_id)
+        with banco.trava:
+            conexao.execute("DELETE FROM evento_imperdivel WHERE viagem_id = ? AND chave = ?", (viagem_id, chave))
+            conexao.commit()
+        return {"ok": True}
 
     @app.post("/api/viagens/{viagem_id}/tipos")
     def responder_tipo(viagem_id: int, corpo: RespostaTipo):

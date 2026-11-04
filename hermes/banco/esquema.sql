@@ -119,7 +119,8 @@ CREATE TABLE IF NOT EXISTS viagem (
     viajantes INTEGER NOT NULL DEFAULT 1,
     cidade_base TEXT REFERENCES cidade(chave),  -- sem cidade base, o deck usa o país todo
     raio_km INTEGER,                            -- distância máxima da cidade base
-    criado_em TEXT NOT NULL
+    criado_em TEXT NOT NULL,
+    ano INTEGER                                 -- ano da viagem (datas dos eventos); NULL: o ano que vem
 );
 
 -- Última reação vale; o histórico completo fica em reacao_historico.
@@ -212,4 +213,28 @@ CREATE TABLE IF NOT EXISTS clima_mensal (
     periodo TEXT NOT NULL,                -- "2015-2024"
     atualizado_em TEXT NOT NULL,
     PRIMARY KEY (latitude, longitude, mes)
+);
+
+-- Próxima edição de um evento (datas e local confirmados na web, com a fonte).
+CREATE TABLE IF NOT EXISTS evento_edicao (
+    chave TEXT NOT NULL,                  -- atracao.chave do evento
+    ano INTEGER NOT NULL,                 -- edição de qual ano
+    inicio TEXT,                          -- AAAA-MM-DD; NULL: pesquisado e sem fonte (ou nome genérico)
+    fim TEXT,
+    local TEXT,
+    cidade TEXT,
+    latitude REAL,
+    longitude REAL,
+    situacao TEXT CHECK (situacao IN ('confirmada', 'estimada')),
+    fonte_url TEXT,
+    outras TEXT,                          -- JSON: outras edições no mesmo ano [{"inicio", "fim"}] (Comiket)
+    verificado_em TEXT NOT NULL,
+    PRIMARY KEY (chave, ano)
+);
+
+-- Eventos que o usuário marcou como imperdíveis na viagem: pesam mais no "Quando ir".
+CREATE TABLE IF NOT EXISTS evento_imperdivel (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    chave TEXT NOT NULL,
+    PRIMARY KEY (viagem_id, chave)
 );

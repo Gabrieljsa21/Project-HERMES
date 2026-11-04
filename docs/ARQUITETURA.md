@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 9). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 10). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -89,6 +89,10 @@ Fase 2, determinística, sem LLM. `quando.avaliar` pega os eventos curtidos e ma
 
 - **Temporadas:** `meses` (efeito cheio), `meses_parciais` (efeito 0, "pode pegar"), `tema` (só vale com o interesse marcado), `cidades` (só vale com um desses destinos; no Brasil, o inverno de Curitiba não entra numa viagem a Noronha) e `cobre: "chuva"` (a estação das chuvas e os tufões já explicam a chuva; o clima não desconta de novo).
 - **Clima:** `clima.normais_mensais` busca uma vez o arquivo diário do Open-Meteo de 2015 a 2024 no ponto (coordenada arredondada em 2 casas) e guarda as médias em `clima_mensal` (inclusive `neve_cm`, desde o esquema 9; cache sem neve é refeito). A resposta traz `temporadas` (as que valem para a viagem), que o calendário desenha como faixas. A chuva usa milímetros do mês (180 mm ou mais), não dias de chuva: a reanálise conta garoa como dia de chuva e quase todo mês de Tóquio passava de 12 dias. Falha de rede não derruba a avaliação: volta `erro_clima` e o resto continua.
+
+### Datas das edições (`hermes/edicoes.py`)
+
+Para cada evento curtido ou talvez da viagem, o LLM pesquisa na web a edição do ano da viagem (`llm.chamar_json(..., busca_web=True)`: ferramenta `browser_search` do gpt-oss no Groq; o modo JSON não vale com ferramentas, então `extrair_json` tira o JSON do texto). `validar` só aceita data no ano pedido, duração de até 60 dias e URL de fonte; `outras` guarda as demais edições do ano (Comiket); `{"generico": true}` (nome que é tipo de evento) e resposta sem fonte gravam a tentativa sem data, para não pesquisar de novo a cada abertura. A coordenada vem da cidade do catálogo ou do Nominatim (local + cidade, depois só a cidade). Fica em `evento_edicao (chave, ano)`, refeita depois de 14 dias. Roda em segundo plano (`POST /api/viagens/{id}/edicoes`, chave `viagem/<id>/edicoes`). No `quando.avaliar`, os meses da edição substituem os da IA; imperdível (`evento_imperdivel`) vale 8; edição fora do raio vale como talvez (1) e vira conflito `fora_da_regiao`.
 
 ## Motor de recomendação (`hermes/recomendacao.py`)
 
@@ -192,6 +196,8 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `GET /api/temas` | Temas de interesse disponíveis |
 | `GET /api/paises/{codigo}/temas` | Andamento da pesquisa por tema e quantos lugares cada tema achou |
 | `POST /api/paises/{codigo}/temas/pesquisar` | Pesquisa os temas que faltam, em segundo plano |
+| `POST`/`GET /api/viagens/{id}/edicoes` | Começa e acompanha a busca das datas oficiais dos eventos |
+| `PUT`/`DELETE /api/viagens/{id}/imperdiveis/{chave}` | Marca e desmarca evento imperdível |
 | `GET /api/viagens/{id}/quando` | Fase 2: os 12 meses avaliados, os 3 recomendados, os conflitos e as fontes |
 | `GET /api/viagens/{id}/tipos` | Perguntas de tipo da região (`templo_santuario` junta os dois) com resposta e ranking |
 | `POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}` | Responde ou apaga a resposta de uma pergunta por tipo |

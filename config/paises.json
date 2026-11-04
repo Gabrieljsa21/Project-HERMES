@@ -61,8 +61,12 @@
           9
         ],
         "efeito": -1,
-        "texto": "Temporada de tufões, mais forte em agosto e setembro: voos e trens podem parar.",
-        "cobre": "chuva"
+        "texto": "Temporada de tufões: de julho a outubro, mais forte em agosto e setembro (Agência Meteorológica do Japão). Voos, trens e até eventos podem parar; em 2026, o último dia do Tokyo Game Show foi cancelado por um tufão.",
+        "cobre": "chuva",
+        "meses_parciais": [
+          7,
+          10
+        ]
       },
       {
         "nome": "Obon",

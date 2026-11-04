@@ -4,6 +4,20 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-04
+
+### Corrigido
+
+- **Datas reais dos eventos, pesquisadas na web (2026-11-04)** - pedido do usuário depois de comparar com uma análise do GPT ("faça a correção"). O mês de cada evento vinha da memória da IA e errava: o World Cosplay Summit aparecia em abril (era no verão e, a partir de 2027, passou para novembro) e a AnimeJapan 2027 saiu de Tóquio para Osaka. Agora, ao abrir "Quando ir", o HERMES pesquisa na web (ferramenta de busca do gpt-oss no Groq) a edição do ano da viagem de cada evento curtido ou marcado como talvez: início, fim, local, cidade, se a organização já confirmou e a URL da fonte. Só entra resposta com data válida naquele ano e com URL; eventos com duas edições no ano (Comiket, agosto e dezembro) guardam as duas; nome que é um tipo de evento ("Hanabi Taikai", festival de fogos) fica com o mês tradicional. Com os dados reais, para 2027: AnimeJapan 27 e 28/03 em Osaka, Fuji Rock 23 a 25/07, Comiket 14 e 15/08 e fim de dezembro, Tokyo Game Show 16 a 20/09, World Cosplay Summit 12 a 14/11 em Nagoya. Tabela nova `evento_edicao` (esquema 10), refeita a cada 14 dias.
+- **Tufões de julho a outubro** - a temporada no Japão passou a marcar julho e outubro como "parte do mês" (pela Agência Meteorológica do Japão), além de agosto e setembro.
+
+### Adicionado
+
+- **Ano da viagem** - campo "Ano" ao criar e ao editar o destino (padrão: o ano que vem). Define de qual edição o HERMES busca as datas; aparece na barra do destino.
+- **Seus eventos e imperdíveis** - "Quando ir" ganhou a lista dos eventos curtidos com as datas da edição, o local e o link da fonte ("data confirmada" ou "data estimada"), e uma estrela para marcar o evento como **imperdível**: ele passa a valer 8 pontos no mês (curtido vale 3). Imperdíveis em meses diferentes viram o primeiro conflito da lista.
+- **Evento fora do raio** - edição longe do destino vira conflito ("AnimeJapan (27/03 a 28/03) é em INTEX Osaka, a 396 km de Tóquio: fora do raio de 300 km da viagem") e pesa como "talvez", a menos que seja imperdível.
+- **Mais eventos otaku** - a pesquisa de eventos pede também feiras de figures e garage kits (Wonder Festival), eventos de editoras e franquias (Jump Festa), comic cons e festivais de cosplay de rua (Ikebukuro Halloween), com limite maior; as pesquisas de eventos são refeitas uma vez.
+
 ## [0.12.0] - 2026-11-04
 
 ### Alterado

@@ -56,6 +56,14 @@ class Importacoes:
         return self._iniciar(pais, lambda progresso: importar_pais(self.conexao, pais, self.paises[pais], progresso),
                              "Catálogo atualizado")
 
+    def conferir_edicoes(self, viagem_id: int, pais: str) -> bool:
+        """Datas e local da próxima edição dos eventos curtidos da viagem (pesquisa na web)."""
+        from hermes import edicoes
+        return self._iniciar(f"viagem/{viagem_id}/edicoes",
+                             lambda progresso: edicoes.atualizar(self.conexao, viagem_id, self.paises[pais], pais,
+                                                                 progresso),
+                             "Datas conferidas")
+
     def pesquisar_temas(self, pais: str) -> bool:
         """Pesquisa dos principais pontos e dos temas de interesse que faltam no país."""
         return self._iniciar(f"{pais}/temas",

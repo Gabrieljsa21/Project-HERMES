@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.12.0 (Fases 1 e 2: Descoberta e Quando ir)
+## Versão 0.13.0 (Fases 1 e 2: Descoberta e Quando ir)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -42,7 +42,9 @@ Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**, cada uma com a qua
 
 ### Quando ir (Fase 2)
 
-Etapa 3 da viagem. Mostra os **três melhores meses** a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
+Etapa 3 da viagem. Logo no topo, **Seus eventos**: cada evento curtido com as datas da edição do ano da viagem (pesquisadas na web, com o link da fonte e "data confirmada" ou "data estimada"), o local e um aviso quando a edição fica fora do raio da viagem. A estrela ☆ marca o evento como **imperdível**, e ele passa a mandar na escolha do mês. Ao abrir a etapa, o HERMES pesquisa sozinho as datas que faltam (um aviso mostra o andamento). O ano da viagem fica no painel do destino (campo "Ano"; padrão, o ano que vem).
+
+Mostra os **três melhores meses** a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
 
 - **Eventos em meses diferentes:** quais eventos curtidos não cabem na mesma viagem e quantos dá para pegar juntos, no máximo.
 - **Evento num mês ruim:** por exemplo, "Comiket em agosto pega tufões e calor forte, e pode pegar Obon. Em dezembro também tem." "Pode pegar" é para temporadas de poucos dias do mês (Golden Week, Obon, ano-novo).

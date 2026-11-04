@@ -12,7 +12,7 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
   const [viagens, setViagens] = useState<Viagem[]>([])
   const [pais, setPais] = useState('')
   const [nome, setNome] = useState('')
-  const [regiao, setRegiao] = useState<Regiao>({ dias: null, cidade_base: null, raio_km: null })
+  const [regiao, setRegiao] = useState<Regiao>({ dias: null, cidade_base: null, raio_km: null, ano: new Date().getFullYear() + 1 })
   const [importacoes, setImportacoes] = useState<Record<string, Importacao>>({})
   const [erro, setErro] = useState<string | null>(null)
   // Viagem cujo "Excluir" já foi clicado uma vez e espera a confirmação.
