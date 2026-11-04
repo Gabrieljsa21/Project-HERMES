@@ -4,6 +4,21 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-04
+
+### Adicionado
+
+- **Fase 2: quando ir, com os conflitos (2026-11-04)** - pedido do usuário ("tem q ser a fase 2, indicar os conflitos"). A seleção ganhou a aba "Quando ir", que avalia os 12 meses para a viagem e mostra os três melhores. Cada mês soma os eventos curtidos (+3) e marcados como talvez (+1) que acontecem nele, as temporadas do país (+1 ou -1) e o clima da cidade base (calor forte, frio ou mês chuvoso tiram 1 ponto). Os conflitos aparecem em destaque:
+  - eventos curtidos em meses diferentes, com quantos cabem numa viagem só;
+  - evento num mês ruim ("Comiket em agosto pega tufões e calor forte, e pode pegar Obon. Em dezembro também tem.");
+  - lugar curtido que só funciona em certos meses (a subida do Monte Fuji, de julho ao começo de setembro).
+
+  Clima: média de 2015 a 2024 do arquivo histórico do Open-Meteo (CC BY 4.0, sem chave), guardada na tabela nova `clima_mensal` (esquema 8). Temporadas do Japão em `config/paises.json` (`temporadas`, com fonte na JNTO): florada das cerejeiras, Golden Week, estação das chuvas, tufões, Obon, folhas de outono e ano-novo; as que pegam só parte do mês aparecem como "pode pegar" e não mudam a nota. Restrições de lugar em `restricoes`. Rota nova `GET /api/viagens/{id}/quando`. Com os dados reais da viagem, os recomendados saíram julho (Hanabi Taikai e Fuji Rock), dezembro (Comiket e Chichibu) e março (AnimeJapan).
+
+### Corrigido
+
+- O `frontend/dist/index.html` de uma compilação saiu cheio de bytes nulos e a página abria em branco; recompilado. Se a janela "Viagens" da GAIA continuar em branco, é o cache dela: fechar e abrir de novo.
+
 ## [0.8.0] - 2026-11-04
 
 ### Adicionado

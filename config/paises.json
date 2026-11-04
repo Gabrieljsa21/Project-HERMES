@@ -20,6 +20,89 @@
       "osm:node/3350332480": "J-World Tokyo: fechou em 2019",
       "wikidata:Q1202921": "Tokyo International Anime Fair: substituída pela AnimeJapan em 2014",
       "wikidata:Q3022490": "Incêndio do edifício Myojo 56: acontecimento, não lugar"
+    },
+    "temporadas": [
+      {
+        "nome": "florada das cerejeiras",
+        "meses": [
+          3,
+          4
+        ],
+        "efeito": 1,
+        "texto": "Florada das cerejeiras (sakura): em Tóquio, fim de março e começo de abril."
+      },
+      {
+        "nome": "Golden Week",
+        "meses": [
+          5
+        ],
+        "efeito": -1,
+        "texto": "Golden Week (29/04 a 05/05): feriados seguidos, tudo lotado e hospedagem mais cara.",
+        "meses_parciais": [
+          4
+        ]
+      },
+      {
+        "nome": "estação das chuvas",
+        "meses": [
+          6
+        ],
+        "efeito": -1,
+        "texto": "Estação das chuvas (tsuyu): de junho a meados de julho (em Tóquio, costuma acabar perto do dia 20).",
+        "cobre": "chuva",
+        "meses_parciais": [
+          7
+        ]
+      },
+      {
+        "nome": "tufões",
+        "meses": [
+          8,
+          9
+        ],
+        "efeito": -1,
+        "texto": "Temporada de tufões, mais forte em agosto e setembro: voos e trens podem parar.",
+        "cobre": "chuva"
+      },
+      {
+        "nome": "Obon",
+        "meses": [],
+        "efeito": -1,
+        "texto": "Obon (meados de agosto): os japoneses viajam, trens e hotéis lotam.",
+        "meses_parciais": [
+          8
+        ]
+      },
+      {
+        "nome": "folhas de outono",
+        "meses": [
+          11
+        ],
+        "efeito": 1,
+        "texto": "Folhas de outono (koyo): em Tóquio, de meados de novembro ao começo de dezembro."
+      },
+      {
+        "nome": "ano-novo",
+        "meses": [
+          1
+        ],
+        "efeito": -1,
+        "texto": "Ano-novo (29/12 a 03/01): muitos museus, lojas e restaurantes fecham.",
+        "meses_parciais": [
+          12
+        ]
+      }
+    ],
+    "fonte_temporadas": "Japan National Tourism Organization (japan.travel), conferido em 2026-11-04",
+    "restricoes": {
+      "wikidata:Q39231": {
+        "meses": [
+          7,
+          8,
+          9
+        ],
+        "texto": "Monte Fuji: as trilhas de subida só abrem de julho ao começo de setembro; fora disso, dá só para ver de longe (Kawaguchiko, Hakone)."
+      }
     }
   }
 }

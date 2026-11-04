@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ROTULOS_REACAO, type Card, type TipoReacao, type Viagem } from '../api'
 import ListaTipos from '../componentes/ListaTipos'
+import QuandoIr from '../componentes/QuandoIr'
 
 const ABAS: { tipo: TipoReacao; nome: string }[] = [
   { tipo: 'curtir', nome: 'Curtidas' },
@@ -15,7 +16,7 @@ type Props = {
 }
 
 export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
-  const [aba, setAba] = useState<TipoReacao | 'tipos'>('curtir')
+  const [aba, setAba] = useState<TipoReacao | 'tipos' | 'quando'>('curtir')
   const [base, setBase] = useState<string | null>(null)
   const [cards, setCards] = useState<Card[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -25,7 +26,7 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
   }, [viagem.id])
 
   useEffect(() => {
-    if (aba === 'tipos') return
+    if (aba === 'tipos' || aba === 'quando') return
     setCards(null)
     api.cards(viagem.id, aba).then(setCards).catch((e: Error) => setErro(e.message))
   }, [viagem.id, aba])
@@ -62,11 +63,14 @@ export default function Selecao({ viagem, aoVoltarAoDeck }: Props) {
           </button>
         ))}
         <button className={aba === 'tipos' ? 'aba ativa' : 'aba'} onClick={() => setAba('tipos')}>Tipos</button>
+        <button className={aba === 'quando' ? 'aba ativa' : 'aba'} onClick={() => setAba('quando')}>Quando ir</button>
       </nav>
 
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
 
-      {aba === 'tipos' ? (
+      {aba === 'quando' ? (
+        <QuandoIr viagem={viagem} />
+      ) : aba === 'tipos' ? (
         <ListaTipos viagem={viagem} base={base} />
       ) : cards === null ? (
         <p className="estado">Carregando...</p>

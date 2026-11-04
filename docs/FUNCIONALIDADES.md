@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.8.0 (Fase 1: Descoberta)
+## Versão 0.9.0 (Fases 1 e 2: Descoberta e Quando ir)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -34,7 +34,19 @@ Para cada interesse, e sempre para os "principais pontos turísticos" do país, 
 
 ### Seleção
 
-Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos: a resposta de cada pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
+Abas Curtidas, Talvez, Já conheço, Descartadas, **Tipos** e **Quando ir**. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos: a resposta de cada pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
+
+### Quando ir (Fase 2)
+
+Aba da seleção. Mostra os **três melhores meses** a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
+
+- **Eventos em meses diferentes:** quais eventos curtidos não cabem na mesma viagem e quantos dá para pegar juntos, no máximo.
+- **Evento num mês ruim:** por exemplo, "Comiket em agosto pega tufões e calor forte, e pode pegar Obon. Em dezembro também tem." "Pode pegar" é para temporadas de poucos dias do mês (Golden Week, Obon, ano-novo).
+- **Lugar que só funciona em certos meses:** a subida do Monte Fuji (julho ao começo de setembro), se você curtiu o Fuji.
+
+Depois, os 12 meses em cards: nota (dourada quando soma, avermelhada quando tira), faixa de temperatura, chuva do mês, eventos curtidos e etiquetas das temporadas (passe o mouse para ver o texto). Os três recomendados ficam com borda dourada.
+
+A nota de cada mês: evento curtido +3, talvez +1, temporada boa +1 (florada, folhas de outono), temporada ruim -1 (Golden Week, estação das chuvas, tufões, ano-novo), calor forte (máxima média de 30 °C ou mais), frio (mínima média de 3 °C ou menos) e mês chuvoso (180 mm ou mais, quando nenhuma temporada já explica a chuva) -1 cada. O clima é a média de 2015 a 2024 do Open-Meteo na cidade base; sem destino definido, a aba avalia só eventos e temporadas. Os meses dos eventos vêm da pesquisa por IA: confira as datas oficiais.
 
 ### Perfil de viagem
 

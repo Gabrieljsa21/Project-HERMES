@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+import { api, type QuandoIr as Avaliacao, type Viagem } from '../api'
+
+function capitalizar(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+function rotuloNota(nota: number): string {
+  return nota > 0 ? `+${nota}` : String(nota)
+}
+
+// Fase 2: os 12 meses para a viagem, os recomendados e o que não cabe junto.
+export default function QuandoIr({ viagem }: { viagem: Viagem }) {
+  const [dados, setDados] = useState<Avaliacao | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.quando(viagem.id).then(setDados).catch((e: Error) => setErro(e.message))
+  }, [viagem.id])
+
+  if (erro) return <div className="aviso erro">{erro}</div>
+  if (!dados) return <p className="estado">Calculando o clima e as temporadas...</p>
+
+  const recomendados = dados.recomendados.map((n) => dados.meses[n - 1])
+
+  return (
+    <div className="quando-ir">
+      <section className="resumo-quando">
+        <span className="categoria">Melhores meses{dados.cidade ? ` a partir de ${dados.cidade}` : ''}</span>
+        <div className="meses-recomendados">
+          {recomendados.map((m, posicao) => (
+            <div key={m.mes} className={posicao === 0 ? 'mes-recomendado primeiro' : 'mes-recomendado'}>
+              <strong>{capitalizar(m.nome)}</strong>
+              <span>{m.eventos.length ? m.eventos.map((e) => e.nome).join(', ') : 'sem eventos curtidos'}</span>
+            </div>
+          ))}
+        </div>
+        {!dados.cidade && <p className="estado">Defina o destino da viagem para o HERMES usar o clima da cidade.</p>}
+        {dados.erro_clima && <p className="estado">{dados.erro_clima}</p>}
+      </section>
+
+      {dados.conflitos.length > 0 && (
+        <section className="conflitos">
+          <h3>Conflitos</h3>
+          <ul>
+            {dados.conflitos.map((c) => (
+              <li key={c.texto} className={`conflito conflito-${c.tipo}`}>{c.texto}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="meses">
+        {dados.meses.map((m) => (
+          <article key={m.mes} className={dados.recomendados.includes(m.mes) ? 'mes recomendado' : 'mes'}>
+            <header>
+              <strong>{capitalizar(m.nome)}</strong>
+              <span className={m.nota > 0 ? 'pontos boa' : m.nota < 0 ? 'pontos ruim' : 'pontos'}>{rotuloNota(m.nota)}</span>
+            </header>
+            {m.clima && (
+              <span className="estado">
+                {Math.round(m.clima.tmin ?? 0)} a {Math.round(m.clima.tmax ?? 0)} °C · {m.clima.chuva_mm} mm de chuva
+              </span>
+            )}
+            {m.eventos.length > 0 && (
+              <ul className="eventos-mes">
+                {m.eventos.map((e) => (
+                  <li key={e.chave}>{e.nome}{e.reacao === 'talvez' ? ' (talvez)' : ''}</li>
+                ))}
+              </ul>
+            )}
+            {m.avisos.length > 0 && (
+              <ul className="avisos-mes">
+                {m.avisos.map((a) => (
+                  <li key={a.texto} className={a.efeito > 0 ? 'bom' : a.efeito < 0 ? 'ruim' : 'parcial'} title={a.texto}>
+                    {capitalizar(a.rotulo)}{a.parcial ? ' (parte do mês)' : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        ))}
+      </section>
+
+      <p className="estado nota">
+        {[dados.fontes.clima && `Clima: ${dados.fontes.clima}.`, dados.fontes.temporadas && `Temporadas: ${dados.fontes.temporadas}.`,
+          dados.fontes.eventos].filter(Boolean).join(' ')}
+      </p>
+    </div>
+  )
+}

@@ -9,6 +9,7 @@
   --prata: #d9d9dc;
   --texto: #f1efe9;
   --texto-fraco: #8f8d8a;
+  --alerta: #d9826f;
 
   color-scheme: dark;
   font-family: 'Segoe UI', system-ui, sans-serif;
@@ -789,4 +790,152 @@ button.perigo {
 
 button.perigo:hover {
   background: #a83a47;
+}
+
+/* Quando ir (Fase 2) */
+
+.quando-ir {
+  display: grid;
+  gap: 16px;
+}
+
+.resumo-quando,
+.conflitos {
+  padding: 14px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.meses-recomendados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mes-recomendado {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.mes-recomendado.primeiro {
+  border-color: var(--ouro);
+}
+
+.mes-recomendado strong {
+  color: var(--ouro);
+  font-size: 1.05rem;
+}
+
+.mes-recomendado span {
+  color: var(--texto-fraco);
+  font-size: 0.85rem;
+}
+
+.conflitos h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.conflitos ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conflito {
+  padding-left: 12px;
+  border-left: 3px solid var(--alerta);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.conflito-eventos {
+  font-weight: 600;
+}
+
+.meses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.mes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.mes.recomendado {
+  border-color: var(--ouro);
+}
+
+.mes header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pontos {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--destaque);
+  color: var(--texto-fraco);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pontos.boa {
+  color: var(--ouro);
+}
+
+.pontos.ruim {
+  color: var(--alerta);
+}
+
+.eventos-mes,
+.avisos-mes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.eventos-mes li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--destaque);
+  color: var(--texto);
+}
+
+.avisos-mes li {
+  padding: 2px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  color: var(--texto-fraco);
+  cursor: help;
+}
+
+.avisos-mes li.bom {
+  border-color: var(--ouro);
+  color: var(--ouro);
+}
+
+.avisos-mes li.ruim {
+  border-color: var(--alerta);
+  color: var(--alerta);
 }

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import __version__, banco, recomendacao, temas
+from hermes import __version__, banco, quando, recomendacao, temas
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
@@ -284,6 +284,13 @@ def criar_app(
                                   "pergunta": texto_da_pergunta(chave, config_pais),
                                   "resposta": respostas.get(chave, {}).get("resposta"), "ranking": ranking[:8]})
         return resultado
+
+    @app.get("/api/viagens/{viagem_id}/quando")
+    def quando_ir(viagem_id: int):
+        """Fase 2: os 12 meses avaliados para a viagem, os recomendados e os conflitos."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        return quando.avaliar(conexao, viagem_id, paises.get(pais, {}))
 
     @app.post("/api/viagens/{viagem_id}/tipos")
     def responder_tipo(viagem_id: int, corpo: RespostaTipo):

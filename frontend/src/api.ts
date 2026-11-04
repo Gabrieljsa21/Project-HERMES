@@ -40,6 +40,25 @@ export type TipoNaRegiao = {
   ranking: (Card & { escolhido: boolean })[]
 }
 
+export type MesAvaliado = {
+  mes: number
+  nome: string
+  nota: number
+  clima: { tmax: number | null; tmin: number | null; chuva_mm: number | null; dias_chuva: number | null } | null
+  eventos: { chave: string; nome: string; reacao: TipoReacao }[]
+  avisos: { texto: string; rotulo: string; efeito: number; origem: string; parcial?: boolean }[]
+  restricoes: string[]
+}
+
+export type QuandoIr = {
+  cidade: string | null
+  erro_clima: string | null
+  recomendados: number[]
+  meses: MesAvaliado[]
+  conflitos: { tipo: string; texto: string }[]
+  fontes: { clima: string | null; temporadas: string | null; eventos: string }
+}
+
 export type Regiao = {
   dias: number | null
   cidade_base: string | null
@@ -140,6 +159,7 @@ export const api = {
   estadoTemas: (pais: string) => pedir<EstadoTemas>(`/api/paises/${pais}/temas`),
   pesquisarTemas: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/temas/pesquisar`, 'POST'),
   tipos: (id: number) => pedir<TipoNaRegiao[]>(`/api/viagens/${id}/tipos`),
+  quando: (id: number) => pedir<QuandoIr>(`/api/viagens/${id}/quando`),
   responderTipo: (id: number, tipo: string, resposta: RespostaTipo) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/tipos`, 'POST', { tipo, resposta }),
   desfazerTipo: (id: number, tipo: string) =>

@@ -198,3 +198,17 @@ CREATE TABLE IF NOT EXISTS reacao_tipo (
     criado_em TEXT NOT NULL,
     PRIMARY KEY (viagem_id, tipo)
 );
+
+-- Clima de cada mês num ponto (média de dez anos do Open-Meteo), cache da Fase 2.
+CREATE TABLE IF NOT EXISTS clima_mensal (
+    latitude REAL NOT NULL,               -- arredondada em 2 casas
+    longitude REAL NOT NULL,
+    mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+    tmax REAL,                            -- máxima média do mês, °C
+    tmin REAL,
+    chuva_mm REAL,                        -- chuva média do mês
+    dias_chuva REAL,                      -- dias com 1 mm ou mais
+    periodo TEXT NOT NULL,                -- "2015-2024"
+    atualizado_em TEXT NOT NULL,
+    PRIMARY KEY (latitude, longitude, mes)
+);
