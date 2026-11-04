@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.10.0 (Fases 1 e 2: Descoberta e Quando ir)
+## Versão 0.11.0 (Fases 1 e 2: Descoberta e Quando ir)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -16,7 +16,7 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**, em quatro grupos: **Cultura pop** (cultura otaku, anime e mangá, games, cosplay, música e idols), **Comida e noite** (gastronomia, cafés temáticos, vida noturna), **Cultura, arte e história** (cultura tradicional, samurais e história, arte e design) e **Cidade e passeios** (tecnologia e robôs, moda e compras, mirantes e fotografia) e **Esporte e aventura** (esportes, trilhas e natureza, mergulho, que procura escolas com curso de certificação). Marcar a categoria "Anime, games e cultura pop" já marca os interesses do grupo Cultura pop (dá para desmarcar). "Pular" começa com tudo igual.
 
-Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O botão "Interesses", na linha dos filtros (ao lado da categoria e da busca), edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
+Para cada interesse, sempre para os "principais pontos turísticos" do país e para o destino de cada viagem (assim os destinos pequenos, como Fernando de Noronha, não ficam de fora), o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O botão "Interesses", na linha dos filtros (ao lado da categoria e da busca), edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 
 ### Deck
 

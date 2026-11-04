@@ -116,5 +116,120 @@
         "texto": "Monte Fuji: as trilhas de subida só abrem de julho ao começo de setembro; fora disso, dá só para ver de longe (Kawaguchiko, Hakone)."
       }
     }
+  },
+  "BR": {
+    "nome": "Brasil",
+    "moeda": "BRL",
+    "wikidata": "Q155",
+    "classe_regiao": "Q485258",
+    "populacao_minima_cidade": 100000,
+    "cidades_extras": [
+      "Q175057"
+    ],
+    "limite_por_classe": 80,
+    "minimo_sitelinks": 3,
+    "provedores": {
+      "cidades": [
+        "wikidata"
+      ],
+      "lugares": [
+        "wikidata"
+      ]
+    },
+    "idioma": "pt",
+    "temporadas": [
+      {
+        "nome": "Carnaval",
+        "meses": [],
+        "meses_parciais": [
+          2,
+          3
+        ],
+        "efeito": -1,
+        "texto": "Carnaval (fevereiro ou começo de março, muda a cada ano): festa nas ruas, mas hospedagem e passagens bem mais caras."
+      },
+      {
+        "nome": "alta temporada de verão",
+        "meses": [
+          1
+        ],
+        "meses_parciais": [
+          12
+        ],
+        "efeito": -1,
+        "texto": "Férias de verão (fim de dezembro a janeiro): praias e destinos de praia lotados e mais caros."
+      },
+      {
+        "nome": "férias de julho",
+        "meses": [
+          7
+        ],
+        "efeito": -1,
+        "texto": "Férias escolares de julho: destinos turísticos mais cheios e mais caros."
+      },
+      {
+        "nome": "chuvas no Sudeste e Sul",
+        "meses": [
+          12,
+          1,
+          2,
+          3
+        ],
+        "efeito": -1,
+        "cobre": "chuva",
+        "texto": "Verão chuvoso no Sudeste e no Sul (São Paulo, Curitiba): pancadas quase todo fim de tarde.",
+        "cidades": [
+          "wikidata:Q174",
+          "wikidata:Q4361"
+        ]
+      },
+      {
+        "nome": "inverno no Sul",
+        "meses": [
+          6,
+          7,
+          8
+        ],
+        "efeito": 0,
+        "texto": "Inverno no Sul (Curitiba): frio de verdade, com mínimas perto de 5 °C e às vezes geada.",
+        "cidades": [
+          "wikidata:Q4361"
+        ]
+      },
+      {
+        "nome": "mar calmo em Noronha",
+        "meses": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          1
+        ],
+        "efeito": 1,
+        "texto": "Fernando de Noronha: de agosto a janeiro chove pouco e o mar fica mais claro e calmo, melhor para mergulho; de março a julho é a época das chuvas e o mar do lado de fora fica agitado.",
+        "cidades": [
+          "wikidata:Q175057"
+        ]
+      },
+      {
+        "nome": "água boa para mergulho",
+        "meses": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          1
+        ],
+        "efeito": 1,
+        "tema": "mergulho",
+        "texto": "Mergulho em Noronha: água de 26 a 28 °C o ano todo, com a melhor visibilidade de agosto a janeiro.",
+        "cidades": [
+          "wikidata:Q175057"
+        ]
+      }
+    ],
+    "fonte_temporadas": "Calendário escolar e de feriados nacionais; clima pelo Open-Meteo; Noronha pelo ICMBio (Parque Nacional Marinho de Fernando de Noronha). Conferido em 2026-11-04."
   }
 }

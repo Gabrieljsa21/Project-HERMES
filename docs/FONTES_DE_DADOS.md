@@ -24,6 +24,8 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 
 ## Observações por fonte
 
+- **Brasil:** mesmas fontes do Japão. Cidades: municípios com 100 mil habitantes ou mais e, por `cidades_extras`, Fernando de Noronha. Lugares com 3 artigos ou mais na Wikipedia (no Japão, 6), porque os brasileiros têm menos artigos em outras línguas. Temporadas curadas a partir do calendário de feriados e férias, do clima e do ICMBio (Noronha).
+
 - **Open-Meteo (arquivo histórico):** em uso desde a 0.9.0 para o clima de cada mês (máxima e mínima médias, chuva do mês) na cidade base, média de 2015 a 2024. CC BY 4.0, sem chave, uma consulta por ponto, guardada em `clima_mensal`.
 - **Temporadas do Japão:** curadas à mão em `config/paises.json` a partir da JNTO (japan.travel): florada das cerejeiras, Golden Week, estação das chuvas, tufões, Obon, folhas de outono, ano-novo.
 

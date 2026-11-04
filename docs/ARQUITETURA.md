@@ -87,7 +87,7 @@ A interface mostra quatro estados derivados deles: confirmado, recorrente (sem c
 
 Fase 2, determinística, sem LLM. `quando.avaliar` pega os eventos curtidos e marcados como talvez (mesmo fora do raio), as `temporadas` e `restricoes` do país (`config/paises.json`) e as normais de clima da cidade base, e devolve os 12 meses com nota, clima, eventos, avisos (`origem` temporada ou clima, `efeito` +1/0/-1, `rotulo` curto, `parcial` para temporada de poucos dias), os 3 recomendados e os conflitos (`tipo`: `eventos`, `evento_mes_ruim`, `lugar`).
 
-- **Temporadas:** `meses` (efeito cheio), `meses_parciais` (efeito 0, "pode pegar"), `tema` (só vale com o interesse marcado) e `cobre: "chuva"` (a estação das chuvas e os tufões já explicam a chuva; o clima não desconta de novo).
+- **Temporadas:** `meses` (efeito cheio), `meses_parciais` (efeito 0, "pode pegar"), `tema` (só vale com o interesse marcado), `cidades` (só vale com um desses destinos; no Brasil, o inverno de Curitiba não entra numa viagem a Noronha) e `cobre: "chuva"` (a estação das chuvas e os tufões já explicam a chuva; o clima não desconta de novo).
 - **Clima:** `clima.normais_mensais` busca uma vez o arquivo diário do Open-Meteo de 2015 a 2024 no ponto (coordenada arredondada em 2 casas) e guarda as médias em `clima_mensal` (inclusive `neve_cm`, desde o esquema 9; cache sem neve é refeito). A resposta traz `temporadas` (as que valem para a viagem), que o calendário desenha como faixas. A chuva usa milímetros do mês (180 mm ou mais), não dias de chuva: a reanálise conta garoa como dia de chuva e quase todo mês de Tóquio passava de 12 dias. Falha de rede não derruba a avaliação: volta `erro_clima` e o resto continua.
 
 ## Motor de recomendação (`hermes/recomendacao.py`)
@@ -153,7 +153,7 @@ Interesses de nicho (16 em `TEMAS`, de `hermes/tipos.py`, cada um com grupo e ca
 3. O que não estiver no Wikidata é buscado no Nominatim (OpenStreetMap), filtrado pelo país, no máximo 1 consulta por segundo. Achado, entra com chave `osm:<tipo>/<id>`, sem foto e com a frase do LLM marcada como fonte `llm-pt` (confiança baixa, sem tradução).
 4. Os lugares do Wikidata passam pela mesma montagem da importação (`detalhar`: resumo, foto, autoria) e todos são gravados por `catalogo.gravar_lugares` e ligados ao tema em `atracao_tema`. A tradução roda no fim.
 
-Cada tema também tem a pesquisa de eventos (`eventos:<tema>`, ver "Eventos"), feita depois dos lugares; os eventos ficam ligados ao mesmo tema em `atracao_tema`.
+Cada destino de viagem do país ganha a pesquisa `destino:<chave da cidade>`: o mesmo fluxo com o pedido "principais pontos turísticos de <destino> e arredores" (até 30), e os achados ficam ligados ao tema "principais". Cada tema também tem a pesquisa de eventos (`eventos:<tema>`, ver "Eventos"), feita depois dos lugares; os eventos ficam ligados ao mesmo tema em `atracao_tema`.
 
 Erros conhecidos: a confirmação descarta itens cuja classe desce de desastre, crime, acidente ou incêndio (`ACONTECIMENTOS_EXCLUIDOS`, consulta com `hint:gearing "forward"` para o `P279*` não varrer a árvore toda). O que o Wikidata não marca vai em `ignorar` de `config/paises.json` (chave e motivo), filtrado em `listar_cards`.
 

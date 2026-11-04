@@ -18,6 +18,11 @@ foto, tradução) e ficam ligados ao tema em `atracao_tema`.
 Cada tema também tem a pesquisa de eventos anuais (`hermes.eventos`), com a
 chave "eventos:<tema>" em `pesquisa_tema`; os eventos ficam ligados ao mesmo
 tema.
+
+Cada destino de viagem do país também ganha uma pesquisa dos principais pontos
+dele ("destino:<chave da cidade>"): a pesquisa do país inteiro lista o que é
+famoso nacionalmente e deixa de fora destinos pequenos (as praias de Fernando
+de Noronha). Os lugares achados entram como "principais".
 """
 
 import re
@@ -112,8 +117,17 @@ SELECT ?item (MAX(?sl) AS ?sitelinks) (GROUP_CONCAT(DISTINCT ?tipo) AS ?tipos) W
 """
 
 
-def candidatos_llm(nome_pais: str, tema: str) -> list[dict]:
-    pedido, quantidade = PEDIDOS[tema]
+PREFIXO_DESTINO = "destino:"
+QUANTIDADE_DESTINO = 30
+
+
+def pedido_de_destino(nome: str) -> str:
+    return (f"os principais pontos turísticos de {nome} e arredores: praias, mirantes, trilhas, parques, museus, "
+            f"bairros e lugares que todo visitante conhece")
+
+
+def candidatos_llm(nome_pais: str, tema: str, pedido_livre: tuple[str, int] | None = None) -> list[dict]:
+    pedido, quantidade = pedido_livre or PEDIDOS[tema]
     resposta = llm.chamar_json([
         {"role": "system", "content": INSTRUCOES},
         {"role": "user", "content": f"País: {nome_pais}. Tema: {pedido}. Liste até {quantidade} lugares."},
@@ -233,7 +247,11 @@ def pendentes(conexao: sqlite3.Connection, pais: str) -> list[str]:
     with banco.trava:
         feitos = {l["tema"] for l in conexao.execute("SELECT tema FROM pesquisa_tema WHERE pais = ?", (pais,))}
     temas = [TEMA_PRINCIPAIS, *interesses(conexao)]
-    todas = temas + [eventos.chave(t) for t in temas if t in eventos.PEDIDOS]
+    with banco.trava:
+        destinos = [f"{PREFIXO_DESTINO}{l['cidade_base']}" for l in conexao.execute(
+            "SELECT DISTINCT cidade_base FROM viagem WHERE pais = ? AND cidade_base IS NOT NULL ORDER BY cidade_base",
+            (pais,))]
+    todas = temas + destinos + [eventos.chave(t) for t in temas if t in eventos.PEDIDOS]
     return [t for t in todas if t not in feitos]
 
 
@@ -247,9 +265,18 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
         _ligar_ao_tema(conexao, pais, tema, tema_base, achados,
                        f"Evento sugerido por {MODELO} e confirmado no Wikidata (país).")
         return len(achados)
-    rotulo = "principais pontos turísticos" if tema == TEMA_PRINCIPAIS else TEMAS[tema].split(":")[0].lower()
+    pesquisa, pedido_livre = tema, None
+    if tema.startswith(PREFIXO_DESTINO):
+        with banco.trava:
+            cidade = conexao.execute("SELECT nome FROM cidade WHERE chave = ?",
+                                     (tema.removeprefix(PREFIXO_DESTINO),)).fetchone()
+        nome_destino = cidade["nome"] if cidade else tema.removeprefix(PREFIXO_DESTINO)
+        pedido_livre = (pedido_de_destino(nome_destino), QUANTIDADE_DESTINO)
+        tema, rotulo = TEMA_PRINCIPAIS, f"principais de {nome_destino}"
+    else:
+        rotulo = "principais pontos turísticos" if tema == TEMA_PRINCIPAIS else TEMAS[tema].split(":")[0].lower()
     progresso(f"Pesquisando {rotulo}")
-    candidatos = candidatos_llm(config_pais["nome"], tema)
+    candidatos = candidatos_llm(config_pais["nome"], tema, pedido_livre)
     with banco.trava:
         cidades = {l["chave"] for l in conexao.execute("SELECT chave FROM cidade WHERE pais = ?", (pais,))}
     progresso(f"Conferindo {len(candidatos)} sugestões no Wikidata ({rotulo})")
@@ -266,7 +293,7 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
         progresso(f"Procurando {len(sem_wikidata)} lugares no OpenStreetMap ({rotulo})")
         lugares += localizar_no_osm(sem_wikidata, pais, tema)
     gravar_lugares(conexao, pais, f"tema:{tema}", lugares)
-    _ligar_ao_tema(conexao, pais, tema, tema, lugares,
+    _ligar_ao_tema(conexao, pais, pesquisa, tema, lugares,
                    f"Sugerido por {MODELO} para o tema e confirmado no Wikidata (país e coordenada).")
     return len(lugares)
 

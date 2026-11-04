@@ -126,6 +126,20 @@ def test_interesses_e_temas_pendentes(conexao):
         temas.definir_interesses(conexao, ["futebol"])
 
 
+def test_destino_da_viagem_ganha_pesquisa_propria(catalogo, monkeypatch):
+    catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-2' WHERE id = 1")
+    catalogo.commit()
+    assert "destino:exemplo:cidade-2" in temas.pendentes(catalogo, "JP")
+    pedidos = []
+    monkeypatch.setattr(temas, "candidatos_llm", lambda pais, tema, pedido_livre=None: pedidos.append(
+        (tema, pedido_livre)) or [])
+    monkeypatch.setattr(temas, "confirmar", lambda *a: ({}, []))
+    monkeypatch.setattr(temas, "subclasses_de_interesse", lambda: {})
+    assert temas.pesquisar_tema(catalogo, "JP", {"nome": "Japão", "wikidata": "Q17"}, "destino:exemplo:cidade-2") == 0
+    assert pedidos[0][0] == "principais" and "Quioto" in pedidos[0][1][0]
+    assert "destino:exemplo:cidade-2" not in temas.pendentes(catalogo, "JP")
+
+
 def test_confirmar_fica_com_o_mais_citado_e_descarta_cidades(monkeypatch):
     buscas = {"Kiyomizu-dera": ["Q2", "Q1"], "Tokyo": ["Q10"], "Lugar inventado": ["Q99"], "Quase vazio": ["Q5"]}
     monkeypatch.setattr(temas, "_buscar_ids", lambda texto, idioma: buscas.get(texto, []))

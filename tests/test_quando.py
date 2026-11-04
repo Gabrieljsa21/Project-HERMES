@@ -115,3 +115,13 @@ def test_normais_trazem_a_neve_e_refazem_cache_sem_neve(conexao, monkeypatch):
     normais = clima.normais_mensais(conexao, 1.0, 2.0)
     assert len(chamadas) == 1 and "snowfall_sum" in chamadas[0]
     assert normais[1]["neve_cm"] == 2.0 and normais[2]["neve_cm"] == 0.0
+
+
+def test_temporada_regional_so_vale_no_destino(catalogo):
+    _base_toquio(catalogo)                                    # exemplo:cidade-1
+    config = {"temporadas": [
+        {"nome": "inverno no Sul", "meses": [7], "efeito": -1, "texto": "Frio.", "cidades": ["exemplo:cidade-2"]},
+        {"nome": "chuva em Tóquio", "meses": [6], "efeito": -1, "texto": "Chuva.", "cidades": ["exemplo:cidade-1"]},
+    ]}
+    nomes = {t["nome"] for t in quando.avaliar(catalogo, 1, config, _normais)["temporadas"]}
+    assert nomes == {"chuva em Tóquio"}

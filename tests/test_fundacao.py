@@ -217,3 +217,25 @@ def test_api_excluir_viagem_apaga_reacoes_e_mantem_perfil(tmp_path):
     banco_aberto = sqlite3.connect(tmp_path / "hermes.db")
     for tabela in ("reacao", "reacao_historico", "reacao_tipo"):
         assert banco_aberto.execute(f"SELECT COUNT(*) FROM {tabela} WHERE viagem_id = ?", (sai,)).fetchone()[0] == 0
+
+
+def test_cidades_extras_entram_sem_populacao(monkeypatch):
+    from hermes.provedores.cidades import wikidata as cidades_wikidata
+
+    consultas = []
+
+    def sparql(consulta):
+        consultas.append(consulta)
+        if "VALUES ?cidade" in consulta:                      # Fernando de Noronha, sem população
+            return [{"cidade": "http://www.wikidata.org/entity/Q175057", "cidadeLabel": "Fernando de Noronha",
+                     "coordenada": "Point(-32.42 -3.85)", "reg": "http://www.wikidata.org/entity/Q40942",
+                     "reg_nome": "Pernambuco"}]
+        return [{"cidade": "http://www.wikidata.org/entity/Q174", "cidadeLabel": "São Paulo", "populacao": "11451999",
+                 "coordenada": "Point(-46.63 -23.55)"}]
+
+    monkeypatch.setattr(cidades_wikidata, "sparql", sparql)
+    config = {"wikidata": "Q155", "classe_regiao": "Q485258", "cidades_extras": ["Q175057"]}
+    cidades = cidades_wikidata.ProvedorCidadesWikidata().buscar("BR", config, lambda m: None)
+    assert [(c.nome, c.populacao, c.regiao_nome) for c in cidades] == [
+        ("São Paulo", 11451999, None), ("Fernando de Noronha", None, "Pernambuco")]
+    assert len(consultas) == 2

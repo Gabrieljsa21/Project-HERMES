@@ -68,9 +68,13 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
         except Exception as erro:  # noqa: BLE001  (sem clima, o resto da avaliação continua valendo)
             erro_clima = f"Clima indisponível agora ({type(erro).__name__})."
 
-    # Temporada com `tema` (água boa para mergulho) só vale para quem tem o interesse.
+    # Temporada com `tema` (água boa para mergulho) só vale para quem tem o interesse; com
+    # `cidades`, só para viagem com uma delas de destino (o Brasil é grande demais para
+    # o inverno de Curitiba valer em Noronha). Sem destino, as regionais ficam de fora.
     interesses = recomendacao.interesses(conexao)
-    temporadas = [t for t in config_pais.get("temporadas", []) if not t.get("tema") or t["tema"] in interesses]
+    temporadas = [t for t in config_pais.get("temporadas", [])
+                  if (not t.get("tema") or t["tema"] in interesses)
+                  and (not t.get("cidades") or regiao["cidade_base"] in t["cidades"])]
 
     meses = []
     for numero in range(1, 13):

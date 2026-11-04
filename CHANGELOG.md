@@ -4,6 +4,15 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-04
+
+### Adicionado
+
+- **Viagens pelo Brasil (2026-11-04)** - pedido do usuário ("adiciona opção de viagens pelo brasil. Por enquanto tenho intenção de ir para SP, Curitiba e Noronha"). O Brasil entrou em `config/paises.json`: 302 cidades (municípios com 100 mil habitantes ou mais, por estado) e, numa importação de teste, 829 lugares. Como os lugares brasileiros têm menos artigos na Wikipedia que os japoneses, o mínimo é de 3 artigos (no Japão, 6) e o limite é de 80 por classe. A partir de cada destino, num raio de 80 km: São Paulo com 125 lugares, Curitiba com 21.
+- **Destino fora da lista de cidades** - `cidades_extras` no país inclui como destino um lugar que não é município grande, pelo QID do Wikidata. Fernando de Noronha (arquipélago, sem população no Wikidata) entra assim.
+- **Pesquisa dos principais de cada destino** - a pesquisa por IA dos principais pontos era só do país inteiro e deixava de fora destinos pequenos: Noronha tinha 2 lugares. Agora cada destino de viagem ganha a própria pesquisa ("destino:<cidade>" em `pesquisa_tema`), que roda em segundo plano ao abrir o deck. Em Noronha ela achou 12, entre eles a Praia do Sancho, a Praia do Leão, a Baía do Sueste, a Praia da Conceição e o Mirante do Boldró.
+- **Temporadas do Brasil e temporadas regionais** - Carnaval, alta temporada de verão e férias de julho (mais caros e cheios), verão chuvoso em São Paulo e Curitiba, inverno de Curitiba e mar calmo em Noronha (agosto a janeiro), além da água boa para mergulho em Noronha para quem marcou o interesse. Temporada com `cidades` só vale para viagem com um desses destinos: o inverno de Curitiba não aparece numa viagem a Noronha.
+
 ## [0.10.0] - 2026-11-04
 
 ### Adicionado
