@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-11-03
+
+### Alterado
+
+- **Cabeçalho do deck redesenhado (2026-11-03)** - pedido do usuário ("eu ainda achei bem feio esses botões. Voce não tem nada de estilo e posição p deixar profissional?"). O destino virou uma barra própria logo abaixo do título, no formato das barras de busca de apps de viagem: ícone de local, cidade em destaque, raio, dias e lugares em cinza e "Editar" à direita; a barra inteira abre o painel de destino e fica com borda dourada enquanto ele está aberto. "Interesses" saiu do cabeçalho e foi para a linha dos filtros, como botão secundário com ícone, ao lado da categoria e da busca. No celular, o número de lugares some do resumo e o botão de interesses fica só com o ícone.
+
 ## [0.7.3] - 2026-11-03
 
 ### Corrigido

@@ -67,11 +67,15 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
     }
   }
 
-  const descricaoRegiao = [
-    dados.cidade_base_nome ? `Destino: ${dados.cidade_base_nome}, até ${dados.raio_km} km` : 'Destino não definido',
+  const detalhesRegiao = [
+    dados.cidade_base_nome ? `até ${dados.raio_km} km` : null,
     dados.dias ? `${dados.dias} dias` : null,
     typeof dados.atracoes === 'number' ? `${dados.atracoes} lugares` : null,
-  ].filter(Boolean).join(' · ')
+  ].filter((item): item is string => Boolean(item))
+
+  function alternarRegiao() {
+    setRascunho(rascunho ? null : { dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km })
+  }
 
   // A busca só vale depois de uma pausa na digitação.
   useEffect(() => {
@@ -206,19 +210,26 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
         <div className="titulo-viagem">
           <strong>{viagem.nome}</strong>
           <span className="estado">{contagem.curtir} curtidas · {contagem.talvez} talvez</span>
-          <span className="links-viagem">
-            <button className="pilula" title="Mudar destino, raio e dias" onClick={() => setRascunho(rascunho ? null : {
-              dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km,
-            })}>
-              {descricaoRegiao} ✎
-            </button>
-            <button className="pilula" title="Mudar interesses (otaku, anime, games, cosplay)" onClick={aoEditarInteresses}>
-              Interesses ✎
-            </button>
-          </span>
         </div>
         <button onClick={aoAbrirSelecao}>Pronto</button>
       </header>
+
+      {/* Resumo da viagem no formato de barra de busca (Airbnb, Booking): o todo é clicável. */}
+      <button
+        className={rascunho ? 'resumo-viagem aberto' : 'resumo-viagem'}
+        onClick={alternarRegiao}
+        aria-expanded={rascunho !== null}
+      >
+        <svg className="icone" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+        <span className="destino">{dados.cidade_base_nome ?? 'Destino não definido'}</span>
+        {detalhesRegiao.map((item) => (
+          <span key={item} className={item.endsWith('lugares') ? 'detalhe opcional' : 'detalhe'}>{item}</span>
+        ))}
+        <span className="acao">{rascunho ? 'Fechar' : 'Editar'}</span>
+      </button>
 
       {rascunho && (
         <div className="painel-regiao">
@@ -249,6 +260,15 @@ export default function Deck({ viagem, categorias, aoVoltar, aoAbrirSelecao, aoE
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
+        <button className="secundario com-icone" onClick={aoEditarInteresses} title="Cultura otaku, anime, games, cosplay">
+          <svg className="icone" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+            <circle cx="16" cy="6" r="2" />
+            <circle cx="10" cy="12" r="2" />
+            <circle cx="18" cy="18" r="2" />
+          </svg>
+          Interesses
+        </button>
       </div>
 
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}

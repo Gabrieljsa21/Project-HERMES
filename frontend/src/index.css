@@ -576,18 +576,91 @@ button.aba.ativa {
   font-size: 0.8rem;
 }
 
-/* Ações da viagem no cabeçalho: com borda, para não parecer texto solto. */
-button.pilula {
-  padding: 3px 10px;
-  border: 1px solid var(--ouro);
-  border-radius: 999px;
-  color: var(--ouro);
-  background: none;
-  font-size: 0.8rem;
+/* Resumo da viagem: barra clicável no formato das barras de busca de apps de viagem. */
+button.resumo-viagem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  text-align: left;
+  transition: border-color 0.15s;
 }
 
-button.pilula:hover {
-  background: var(--destaque);
+button.resumo-viagem:hover,
+button.resumo-viagem.aberto {
+  background: var(--superficie);
+  border-color: var(--ouro);
+}
+
+.resumo-viagem .destino {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.resumo-viagem .detalhe {
+  color: var(--texto-fraco);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.resumo-viagem .detalhe::before {
+  content: "·";
+  margin-right: 10px;
+}
+
+.resumo-viagem .acao {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--ouro);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.icone {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.resumo-viagem .icone {
+  color: var(--ouro);
+}
+
+button.com-icone {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Telas estreitas: o número de lugares sai do resumo e o botão fica só com o ícone. */
+@media (max-width: 520px) {
+  .resumo-viagem .opcional {
+    display: none;
+  }
+
+  button.resumo-viagem {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  button.com-icone {
+    font-size: 0;
+    gap: 0;
+    padding: 8px 10px;
+  }
 }
 
 /* Pergunta por tipo */
@@ -615,12 +688,6 @@ button.pilula:hover {
   font-size: 0.85rem;
 }
 
-.links-viagem {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 12px;
-}
 
 /* Aba Tipos */
 

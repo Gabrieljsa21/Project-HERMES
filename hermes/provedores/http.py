@@ -9,7 +9,7 @@ import time
 
 import httpx
 
-USER_AGENT = "HERMES/0.7.3 (https://github.com/Gabrieljsa21/Project-HERMES; uso pessoal)"
+USER_AGENT = "HERMES/0.7.4 (https://github.com/Gabrieljsa21/Project-HERMES; uso pessoal)"
 TENTATIVAS = 4
 
 
