@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-03
+
+### Alterado
+
+- **Pergunta de templo e santuário mais curta** - pedido do usuário ("n acho q a pergunta dos santuarios devesse ter a parte dos papeis, polui demais"). Volta a ser "Quer visitar um templo ou santuário?"; o texto do omikuji saiu de `config/paises.json`. O mecanismo de texto por país (`perguntas`) continua disponível.
+
 ## [0.7.0] - 2026-11-03
 
 ### Adicionado

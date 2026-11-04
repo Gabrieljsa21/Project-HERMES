@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.7.0 (Fase 1: Descoberta)
+## Versão 0.7.1 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -20,7 +20,7 @@ Para cada interesse, e sempre para os "principais pontos turísticos" do país, 
 
 ### Deck
 
-- **Primeiro as perguntas por tipo:** "Quer visitar um aquário?", com as três melhores opções da região e a distância. Templo e santuário são uma pergunta só (no Japão: "Quer visitar um templo ou santuário e tirar o omikuji, o papel da sorte dos animes?"), porque o que importa é a experiência, não o lugar exato. Lugares de tipos como aquário, templo, castelo, onsen, montanha, torre ou igreja não viram card, mesmo os famosos: entram só pelo ranking da pergunta.
+- **Primeiro as perguntas por tipo:** "Quer visitar um aquário?", com as três melhores opções da região e a distância. Templo e santuário são uma pergunta só ("Quer visitar um templo ou santuário?"), porque o que importa é a experiência, não o lugar exato. Lugares de tipos como aquário, templo, castelo, onsen, montanha, torre ou igreja não viram card, mesmo os famosos: entram só pelo ranking da pergunta.
 - **Depois os cards de lugar e de evento:** lugares sem tipo substituível (como o Cruzamento de Shibuya), os lugares dos seus interesses (sempre aparecem, e antes) e os **eventos anuais** (festivais, feiras, convenções), com a linha "Quando: maio (mês sugerido por IA, confira)".
 - **Bairro não é card:** ele aparece como "Em Akihabara" nos cards dos lugares a até 1 km dele. Só vira card se for de um dos seus interesses.
 - Card de lugar: foto, categoria, nome, bairro, cidade e prefeitura, e o começo do texto. Quando o lugar tem artigo no **Wikivoyage** (guia de viagem), o texto é um resumo de 2 a 4 frases do que dá para fazer lá e quando ir (ex.: a temporada de escalada do Monte Fuji), escrito por IA só com o que o guia diz. Senão, o resumo vem da Wikipedia em português quando existe; senão em inglês, espanhol, italiano, francês ou alemão, nessa ordem; senão a descrição curta do Wikidata. Se nenhuma fonte aberta descreve o lugar, o card avisa em vez de ficar só com a foto. Texto em outra língua aparece traduzido para português por IA, com o aviso "traduzido por IA" e o link do artigo original nos créditos ("Ver mais").
