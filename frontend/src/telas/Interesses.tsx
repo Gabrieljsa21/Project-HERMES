@@ -7,6 +7,8 @@ type Props = {
   aoConcluir: () => void
 }
 
+const CATEGORIA_DOS_TEMAS = 'cultura_pop'
+
 function alternado(conjunto: Set<string>, codigo: string): Set<string> {
   const novo = new Set(conjunto)
   if (novo.has(codigo)) novo.delete(codigo)
@@ -35,6 +37,16 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
       .catch((e: Error) => setErro(e.message))
   }, [])
 
+  // Quem marca "Anime, games e cultura pop" quer os lugares desses temas: sem
+  // os interesses específicos marcados, o HERMES não pesquisa nenhum deles.
+  function escolherCategoria(codigo: string) {
+    const novas = alternado(escolhidas, codigo)
+    setEscolhidas(novas)
+    if (codigo === CATEGORIA_DOS_TEMAS && novas.has(codigo)) {
+      setTemasEscolhidos(new Set([...temasEscolhidos, ...temas.map((t) => t.codigo)]))
+    }
+  }
+
   async function salvar() {
     setSalvando(true)
     try {
@@ -61,7 +73,7 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
               <button
                 key={c.codigo}
                 className={escolhidas.has(c.codigo) ? 'chip escolhido' : 'chip'}
-                onClick={() => setEscolhidas(alternado(escolhidas, c.codigo))}
+                onClick={() => escolherCategoria(c.codigo)}
                 aria-pressed={escolhidas.has(c.codigo)}
               >
                 {c.nome}

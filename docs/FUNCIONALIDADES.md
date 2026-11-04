@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.7.1 (Fase 1: Descoberta)
+## Versão 0.7.2 (Fase 1: Descoberta)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -14,7 +14,7 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 ### Pergunta inicial e interesses
 
-Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**: cultura otaku, anime e mangá, games, cosplay. "Pular" começa com tudo igual.
+Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**: cultura otaku, anime e mangá, games, cosplay. Marcar a categoria "Anime, games e cultura pop" já marca os quatro interesses (dá para desmarcar). "Pular" começa com tudo igual.
 
 Para cada interesse, e sempre para os "principais pontos turísticos" do país, o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O link "Interesses", ao lado da região, edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 

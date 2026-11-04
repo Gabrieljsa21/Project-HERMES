@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-11-03
+
+### Corrigido
+
+- **Marcar a categoria "Anime, games e cultura pop" marca os interesses específicos** - o usuário marcou a categoria em todas as viagens, mas não os interesses do bloco de baixo (cultura otaku, anime e mangá, games, cosplay), e o HERMES nunca pesquisou lugares nem eventos desses temas ("todos os decks q fiz ja foram com todas as categorias selecionado. Msm trocando, n tem nd agr"). Agora, na pergunta inicial, marcar essa categoria já marca os quatro; dá para desmarcar um por um.
+
 ## [0.7.1] - 2026-11-03
 
 ### Alterado
