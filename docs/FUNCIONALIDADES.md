@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.13.0 (Fases 1 e 2: Descoberta e Quando ir)
+## Versão 0.14.0 (Fases 1 a 3: Descoberta, Quando ir e Roteiro)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -34,7 +34,7 @@ Para cada interesse, sempre para os "principais pontos turísticos" do país e p
 
 ### Etapas da viagem
 
-Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro** e **5 Hospedagem e custo**. As duas últimas aparecem apagadas, com "em breve". A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". "Início" volta para a lista de viagens.
+Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro** e **5 Hospedagem e custo**. A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". "Início" volta para a lista de viagens.
 
 ### Seleção (etapa Revisar)
 
@@ -55,6 +55,17 @@ Logo abaixo dos melhores meses, o **calendário do ano** na cidade base: tempera
 Depois, os 12 meses em cards: nota (dourada quando soma, avermelhada quando tira), faixa de temperatura, chuva do mês, eventos curtidos e etiquetas das temporadas (passe o mouse para ver o texto). Os três recomendados ficam com borda dourada.
 
 A nota de cada mês: evento curtido +3, talvez +1, temporada boa +1 (florada, folhas de outono), temporada ruim -1 (Golden Week, estação das chuvas, tufões, ano-novo), calor forte (máxima média de 30 °C ou mais), frio (mínima média de 3 °C ou menos) e mês chuvoso (180 mm ou mais, quando nenhuma temporada já explica a chuva) -1 cada. O clima é a média de 2015 a 2024 do Open-Meteo na cidade base; sem destino definido, a aba avalia só eventos e temporadas. Os meses dos eventos vêm da pesquisa por IA: confira as datas oficiais.
+
+### Roteiro (Fase 3)
+
+Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curtidos e os eventos curtidos do mês da viagem (o escolhido em "Quando ir", com "Escolher este mês"; sem escolha, o primeiro recomendado).
+
+- **Duração:** cada lugar tem uma duração pelo tipo (parque temático, o dia inteiro; montanha e parque nacional, 7h; evento, 6h; museu e castelo, 2h30; bairro, 2h; templo, santuário, jardim e torre, 1h30; loja, café e fliperama, 1h). O dia tem 9 horas; o da chegada e o da partida, 4. O deslocamento entre um lugar e o próximo entra na conta.
+- **Bate-volta:** lugar a mais de 50 km da cidade base vira um dia de bate-volta, junto com os vizinhos dele, com a ida e a volta de trem descontadas. No máximo um terço dos dias vira bate-volta, pelos mais importantes.
+- **Dias na cidade:** cada dia começa pelo lugar mais importante que sobrou (imperdível, evento, depois o mais famoso) e puxa o vizinho mais perto enquanto couber.
+- **Não coube:** o que sobrou, do mais ao menos importante. Aumentar os dias da viagem ou mover um item resolve.
+- **Ajustes:** "Mover para" coloca um lugar num dia e trava ali (🔒), ou tira do roteiro; "Deixar o HERMES decidir" desfaz. O roteiro é refeito na hora, respeitando o que foi travado.
+- Cada dia mostra o título (Chegada, Partida, o bairro ou a cidade onde passa mais tempo, ou "Bate-volta: <cidade>"), as horas usadas de quantas cabem, uma barra de ocupação e o link "Ver a rota do dia no mapa". Avisos de restrição aparecem no topo (a subida do Monte Fuji fora da temporada).
 
 ### Perfil de viagem
 

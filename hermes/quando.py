@@ -129,6 +129,7 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
     return {
         "cidade": regiao["base_nome"],
         "ano": ano,
+        "mes_escolhido": regiao.get("mes"),
         # Linhas do calendário: as temporadas que valem para a viagem, na ordem da config.
         "temporadas": [{"nome": t["nome"], "texto": t["texto"], "efeito": t["efeito"], "meses": t["meses"],
                         "meses_parciais": t.get("meses_parciais", []), "tema": t.get("tema")} for t in temporadas],

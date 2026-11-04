@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import __version__, banco, edicoes, llm, quando, recomendacao, temas
+from hermes import __version__, banco, edicoes, llm, quando, recomendacao, roteiro, temas
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
 from hermes.importacao import Importacoes
@@ -27,6 +27,14 @@ class Regiao(BaseModel):
     cidade_base: str | None = None
     raio_km: int | None = Field(default=None, ge=5, le=3000)
     ano: int | None = Field(default=None, ge=2024, le=2100)
+
+
+class MesDaViagem(BaseModel):
+    mes: int | None = Field(default=None, ge=1, le=12)
+
+
+class AjusteRoteiro(BaseModel):
+    dia: int | None = Field(default=None, ge=0, le=90)
 
 
 class NovaViagem(Regiao):
@@ -211,7 +219,7 @@ def criar_app(
         categoria) e os interesses são do usuário e continuam."""
         exigir_viagem(viagem_id)
         with banco.trava:
-            for tabela in ("reacao", "reacao_historico", "reacao_tipo", "evento_imperdivel"):
+            for tabela in ("reacao", "reacao_historico", "reacao_tipo", "evento_imperdivel", "roteiro_ajuste"):
                 conexao.execute(f"DELETE FROM {tabela} WHERE viagem_id = ?", (viagem_id,))
             conexao.execute("DELETE FROM viagem WHERE id = ?", (viagem_id,))
             conexao.commit()
@@ -293,6 +301,29 @@ def criar_app(
         exigir_viagem(viagem_id)
         pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
         return quando.avaliar(conexao, viagem_id, paises.get(pais, {}))
+
+    @app.put("/api/viagens/{viagem_id}/mes")
+    def escolher_mes(viagem_id: int, corpo: MesDaViagem):
+        """Mês da viagem escolhido em "Quando ir" (o roteiro usa os eventos desse mês)."""
+        exigir_viagem(viagem_id)
+        with banco.trava:
+            conexao.execute("UPDATE viagem SET mes = ? WHERE id = ?", (corpo.mes, viagem_id))
+            conexao.commit()
+        return {"ok": True, "mes": corpo.mes}
+
+    @app.get("/api/viagens/{viagem_id}/roteiro")
+    def ver_roteiro(viagem_id: int):
+        """Fase 3: os dias da viagem com os lugares e eventos curtidos, por proximidade."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        return roteiro.montar(conexao, viagem_id, paises.get(pais, {}))
+
+    @app.put("/api/viagens/{viagem_id}/roteiro/{chave}")
+    def ajustar_roteiro(viagem_id: int, chave: str, corpo: AjusteRoteiro):
+        """Trava o item num dia, tira do roteiro (dia 0) ou devolve ao automático (dia nulo)."""
+        exigir_viagem(viagem_id)
+        roteiro.ajustar(conexao, viagem_id, chave, corpo.dia)
+        return {"ok": True}
 
     @app.post("/api/viagens/{viagem_id}/edicoes")
     def conferir_edicoes(viagem_id: int):

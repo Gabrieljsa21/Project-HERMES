@@ -88,7 +88,7 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
 
       <section className="meses">
         {dados.meses.map((m) => (
-          <article key={m.mes} className={dados.recomendados.includes(m.mes) ? 'mes recomendado' : 'mes'}>
+          <article key={m.mes} className={`mes${dados.recomendados.includes(m.mes) ? ' recomendado' : ''}${dados.mes_escolhido === m.mes ? ' escolhido' : ''}`}>
             <header>
               <strong>{capitalizar(m.nome)}</strong>
               <span className={m.nota > 0 ? 'pontos boa' : m.nota < 0 ? 'pontos ruim' : 'pontos'}>{rotuloNota(m.nota)}</span>
@@ -105,6 +105,12 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
                 ))}
               </ul>
             )}
+            <button
+              className={dados.mes_escolhido === m.mes ? 'pequeno' : 'secundario pequeno'}
+              onClick={() => api.escolherMes(viagem.id, dados.mes_escolhido === m.mes ? null : m.mes).then(carregar)}
+            >
+              {dados.mes_escolhido === m.mes ? 'Mês escolhido ✓' : 'Escolher este mês'}
+            </button>
             {m.avisos.length > 0 && (
               <ul className="avisos-mes">
                 {m.avisos.map((a) => (

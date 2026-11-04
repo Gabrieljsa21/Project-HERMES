@@ -4,6 +4,19 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-04
+
+### Adicionado
+
+- **Etapa 4: roteiro dia a dia (2026-11-04)** - pedido do usuário ("ja lança as proximas etapas tbm de uma vez"). A etapa "Roteiro" deixou de ser "em breve": divide os dias da viagem entre os lugares curtidos (com o escolhido de cada tipo) e os eventos curtidos que caem no mês da viagem, com as datas da edição.
+  - Cada lugar tem uma duração pelo tipo (parque temático, o dia inteiro; museu, 2h30; loja ou café, 1h) e o dia tem 9 horas (4 no dia da chegada e no da partida), com o deslocamento entre os lugares descontado.
+  - Lugares a mais de 50 km da base viram **bate-volta**, agrupados com os vizinhos; no máximo um terço dos dias, pelos mais importantes (imperdíveis e eventos primeiro).
+  - Os outros dias puxam os lugares mais perto uns dos outros a partir do mais importante que sobrou; o que não cabe vai para "Não coube", do mais ao menos importante.
+  - Cada dia mostra as horas usadas, uma barra de ocupação e um link "Ver a rota do dia no mapa" (Google Maps). "Mover para" trava um lugar num dia (🔒) ou tira do roteiro; "Deixar o HERMES decidir" desfaz.
+  - Avisos de lugar com restrição no mês (a subida do Monte Fuji fora de julho a setembro).
+  - Com os dados reais (7 dias em julho, 41 curtidos): bate-voltas para o Fuji Rock e o Monte Fuji, um dia de Akihabara com Mandarake e maid cafés, um de Shinjuku e Kabukichō; 17 lugares não couberam.
+- **Escolher o mês** - cada mês de "Quando ir" ganhou "Escolher este mês"; o roteiro usa o mês escolhido (sem escolha, o primeiro recomendado). Rotas novas `PUT /api/viagens/{id}/mes`, `GET /api/viagens/{id}/roteiro` e `PUT /api/viagens/{id}/roteiro/{chave}`; tabela `roteiro_ajuste` e coluna `viagem.mes` (esquema 11).
+
 ## [0.13.0] - 2026-11-04
 
 ### Corrigido

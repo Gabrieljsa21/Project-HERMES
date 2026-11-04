@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 10
+VERSAO_ESQUEMA = 11
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
@@ -31,6 +31,7 @@ MIGRACOES = {
     # passou a pedir mais eventos (feiras de figures, cosplay de rua): refaz as de eventos.
     10: ["DELETE FROM pesquisa_tema WHERE tema LIKE 'eventos:%'",
          "ALTER TABLE viagem ADD COLUMN ano INTEGER"],
+    11: ["ALTER TABLE viagem ADD COLUMN mes INTEGER"],  # e a tabela `roteiro_ajuste`, do esquema
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo

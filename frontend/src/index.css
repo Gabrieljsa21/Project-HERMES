@@ -1265,3 +1265,96 @@ button.perigo:hover {
   color: var(--alerta);
   font-size: 0.85rem;
 }
+
+.mes.escolhido {
+  box-shadow: 0 0 0 2px var(--ouro);
+}
+
+/* Roteiro (etapa 4) */
+
+.roteiro {
+  display: grid;
+  gap: 12px;
+}
+
+.dia-roteiro {
+  padding: 12px 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+
+.dia-roteiro.bate-volta {
+  border-left: 3px solid var(--ouro);
+}
+
+.dia-roteiro.nao-coube,
+.dia-roteiro.removidos {
+  border-style: dashed;
+}
+
+.dia-roteiro header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.barra-horas {
+  height: 4px;
+  margin: 8px 0;
+  border-radius: 999px;
+  background: var(--destaque);
+}
+
+.barra-horas span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ouro);
+}
+
+.dia-roteiro ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-roteiro {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.item-roteiro > img,
+.item-roteiro > .miniatura-vazia {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.mover-item {
+  max-width: 150px;
+  font-size: 0.8rem;
+}
+
+.link-mapa {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 520px) {
+  .item-roteiro {
+    grid-template-columns: 44px 1fr;
+  }
+
+  .mover-item {
+    grid-column: 2;
+    max-width: none;
+  }
+}

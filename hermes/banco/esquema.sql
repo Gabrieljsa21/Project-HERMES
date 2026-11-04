@@ -120,7 +120,8 @@ CREATE TABLE IF NOT EXISTS viagem (
     cidade_base TEXT REFERENCES cidade(chave),  -- sem cidade base, o deck usa o país todo
     raio_km INTEGER,                            -- distância máxima da cidade base
     criado_em TEXT NOT NULL,
-    ano INTEGER                                 -- ano da viagem (datas dos eventos); NULL: o ano que vem
+    ano INTEGER,                                -- ano da viagem (datas dos eventos); NULL: o ano que vem
+    mes INTEGER                                 -- mês escolhido em "Quando ir"; NULL: o primeiro recomendado
 );
 
 -- Última reação vale; o histórico completo fica em reacao_historico.
@@ -236,5 +237,13 @@ CREATE TABLE IF NOT EXISTS evento_edicao (
 CREATE TABLE IF NOT EXISTS evento_imperdivel (
     viagem_id INTEGER NOT NULL REFERENCES viagem(id),
     chave TEXT NOT NULL,
+    PRIMARY KEY (viagem_id, chave)
+);
+
+-- Ajustes do roteiro: item travado num dia (dia > 0) ou tirado do roteiro (dia = 0).
+CREATE TABLE IF NOT EXISTS roteiro_ajuste (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    chave TEXT NOT NULL,
+    dia INTEGER NOT NULL,
     PRIMARY KEY (viagem_id, chave)
 );

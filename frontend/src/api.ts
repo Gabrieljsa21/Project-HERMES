@@ -75,6 +75,34 @@ export type EventoAvaliado = {
   } | null
 }
 
+export type ItemRoteiro = {
+  chave: string
+  nome: string
+  tipo: string | null
+  tipo_nome: string | null
+  categoria_nome: string
+  imagem: Card['imagem']
+  cidade: string | null
+  bairro: string | null
+  distancia_base_km: number
+  horas: number
+  evento_periodos: [string, string][] | null
+  travado: boolean
+}
+
+export type Roteiro = {
+  dias: { numero: number; tipo: string; titulo: string; horas: number; capacidade: number; itens: ItemRoteiro[];
+    mapa: string | null }[]
+  nao_coube: ItemRoteiro[]
+  removidos: ItemRoteiro[]
+  mes: number
+  mes_nome: string
+  mes_escolhido: boolean
+  numero_dias: number
+  cidade: string | null
+  avisos: string[]
+}
+
 export type QuandoIr = {
   cidade: string | null
   erro_clima: string | null
@@ -83,6 +111,7 @@ export type QuandoIr = {
   conflitos: { tipo: string; texto: string }[]
   eventos: EventoAvaliado[]
   edicoes_pendentes: number
+  mes_escolhido: number | null
   temporadas: {
     nome: string
     texto: string
@@ -196,6 +225,10 @@ export const api = {
   pesquisarTemas: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/temas/pesquisar`, 'POST'),
   tipos: (id: number) => pedir<TipoNaRegiao[]>(`/api/viagens/${id}/tipos`),
   quando: (id: number) => pedir<QuandoIr>(`/api/viagens/${id}/quando`),
+  escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
+  roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),
+  ajustarRoteiro: (id: number, chave: string, dia: number | null) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/roteiro/${encodeURIComponent(chave)}`, 'PUT', { dia }),
   conferirEdicoes: (id: number) => pedir<Importacao>(`/api/viagens/${id}/edicoes`, 'POST'),
   estadoEdicoes: (id: number) => pedir<Importacao>(`/api/viagens/${id}/edicoes`),
   marcarImperdivel: (id: number, chave: string) =>

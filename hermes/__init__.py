@@ -1,3 +1,3 @@
 """HERMES: planejador de viagens pessoal do ecossistema GAIA."""
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"

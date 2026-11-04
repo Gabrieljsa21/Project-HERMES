@@ -6,7 +6,7 @@ export const ETAPAS: { codigo: Etapa; nome: string; pronta: boolean }[] = [
   { codigo: 'descobrir', nome: 'Descobrir', pronta: true },
   { codigo: 'revisar', nome: 'Revisar', pronta: true },
   { codigo: 'quando', nome: 'Quando ir', pronta: true },
-  { codigo: 'roteiro', nome: 'Roteiro', pronta: false },
+  { codigo: 'roteiro', nome: 'Roteiro', pronta: true },
   { codigo: 'orcamento', nome: 'Hospedagem e custo', pronta: false },
 ]
 
