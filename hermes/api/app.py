@@ -317,10 +317,15 @@ def criar_app(
     def definir_datas(viagem_id: int, corpo: DatasViagem):
         """Data de chegada e cidade de origem do voo (etapa de hospedagem e custo)."""
         exigir_viagem(viagem_id)
+        # Só muda o que veio no pedido: escolher um plano manda só a data, sem apagar a origem.
+        campos = corpo.model_fields_set
         with banco.trava:
-            conexao.execute("UPDATE viagem SET inicio = ?, origem = ? WHERE id = ?",
-                            (corpo.inicio.isoformat() if corpo.inicio else None, (corpo.origem or "").strip() or None,
-                             viagem_id))
+            if "inicio" in campos:
+                conexao.execute("UPDATE viagem SET inicio = ? WHERE id = ?",
+                                (corpo.inicio.isoformat() if corpo.inicio else None, viagem_id))
+            if "origem" in campos:
+                conexao.execute("UPDATE viagem SET origem = ? WHERE id = ?",
+                                ((corpo.origem or "").strip() or None, viagem_id))
             conexao.commit()
         return {"ok": True}
 

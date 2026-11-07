@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type QuandoIr as Avaliacao, type Viagem } from '../api'
 import CalendarioClima from './CalendarioClima'
+import Planos from './Planos'
 import SeusEventos from './SeusEventos'
 
 function capitalizar(texto: string): string {
@@ -17,6 +18,7 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
   const [erro, setErro] = useState<string | null>(null)
   const [conferindo, setConferindo] = useState<string | null>(null)
   const [raio, setRaio] = useState<number | null>(null)
+  const [visao, setVisao] = useState<'planos' | 'meses'>('planos')
 
   const carregar = useCallback(() => {
     api.quando(viagem.id).then(setDados).catch((e: Error) => setErro(e.message))
@@ -58,15 +60,28 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
   return (
     <div className="quando-ir">
       <section className="resumo-quando">
-        <span className="categoria">Melhores meses{dados.cidade ? ` a partir de ${dados.cidade}` : ''}</span>
-        <div className="meses-recomendados">
-          {recomendados.map((m, posicao) => (
-            <div key={m.mes} className={posicao === 0 ? 'mes-recomendado primeiro' : 'mes-recomendado'}>
-              <strong>{capitalizar(m.nome)}</strong>
-              <span>{m.eventos.length ? m.eventos.map((e) => e.nome).join(', ') : 'sem eventos curtidos'}</span>
-            </div>
-          ))}
+        <div className="cabeca-resumo">
+          <span className="categoria">Quando ir{dados.cidade ? `, a partir de ${dados.cidade}` : ''}</span>
+          <div className="alternador" role="tablist">
+            <button role="tab" aria-selected={visao === 'planos'} className={visao === 'planos' ? 'ativo' : ''}
+              onClick={() => setVisao('planos')}>Planos por evento</button>
+            <button role="tab" aria-selected={visao === 'meses'} className={visao === 'meses' ? 'ativo' : ''}
+              onClick={() => setVisao('meses')}>Melhores meses</button>
+          </div>
         </div>
+        {visao === 'planos' ? (
+          <Planos viagem={viagem} planos={dados.planos} dias={dados.dias} mesEscolhido={dados.mes_escolhido}
+            inicio={dados.inicio} aoEscolher={carregar} />
+        ) : (
+          <div className="meses-recomendados">
+            {recomendados.map((m, posicao) => (
+              <div key={m.mes} className={posicao === 0 ? 'mes-recomendado primeiro' : 'mes-recomendado'}>
+                <strong>{capitalizar(m.nome)}</strong>
+                <span>{m.eventos.length ? m.eventos.map((e) => e.nome).join(', ') : 'sem eventos curtidos'}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {!dados.cidade && <p className="estado">Defina o destino da viagem para o HERMES usar o clima da cidade.</p>}
         {dados.erro_clima && <p className="estado">{dados.erro_clima}</p>}
       </section>

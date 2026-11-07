@@ -1467,3 +1467,109 @@ button.perigo:hover {
     justify-content: space-between;
   }
 }
+
+/* Planos por evento (Quando ir) */
+
+.cabeca-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.alternador {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--fundo);
+}
+
+.alternador button {
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: var(--texto-fraco);
+  background: none;
+  font-size: 0.82rem;
+}
+
+.alternador button.ativo {
+  color: var(--fundo);
+  background: var(--ouro);
+}
+
+.planos {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.plano {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.plano.escolhido {
+  border-color: var(--ouro);
+}
+
+.plano header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.eventos-plano {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+
+/* Tipos como subcategorias (Revisar) */
+
+.subabas {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--borda) transparent;
+}
+
+.subaba {
+  flex: none;
+  padding: 5px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  color: var(--texto-fraco);
+  background: var(--superficie);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.subaba.ativa {
+  border-color: var(--ouro);
+  color: var(--texto);
+}
+
+.subaba.nao {
+  opacity: 0.6;
+}
+
+.marca-resposta {
+  margin-right: 5px;
+  color: var(--ouro);
+  font-weight: 700;
+}
+
+.subaba.nao .marca-resposta {
+  color: var(--alerta);
+}

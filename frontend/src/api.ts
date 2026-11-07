@@ -148,6 +148,19 @@ export type Hospedagem = {
   falta?: string
 }
 
+export type Plano = {
+  mes: number
+  mes_nome: string
+  nota: number
+  chegada: string | null
+  eventos: { chave: string; nome: string; imperdivel: boolean; inicio: string | null; fim: string | null;
+    fora_da_regiao: boolean }[]
+  boas: string[]
+  ruins: string[]
+  parciais: string[]
+  imperdivel: boolean
+}
+
 export type QuandoIr = {
   cidade: string | null
   erro_clima: string | null
@@ -156,6 +169,9 @@ export type QuandoIr = {
   conflitos: { tipo: string; texto: string }[]
   eventos: EventoAvaliado[]
   edicoes_pendentes: number
+  planos: Plano[]
+  dias: number
+  inicio: string | null
   mes_escolhido: number | null
   temporadas: {
     nome: string
@@ -273,6 +289,7 @@ export const api = {
   hospedagem: (id: number) => pedir<Hospedagem>(`/api/viagens/${id}/hospedagem`),
   definirDatas: (id: number, inicio: string | null, origem: string | null) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/datas`, 'PUT', { inicio, origem }),
+  definirChegada: (id: number, inicio: string) => pedir<{ ok: boolean }>(`/api/viagens/${id}/datas`, 'PUT', { inicio }),
   escolher: (id: number, tipo: 'hotel' | 'voo', item: Hotel | Voo | null) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/escolha`, 'PUT', { tipo, item }),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),

@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.15.0 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.16.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -38,13 +38,15 @@ Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Desc
 
 ### Seleção (etapa Revisar)
 
-Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**, cada uma com a quantidade de itens; aba vazia não aparece, e a tela abre na primeira que tem algo. No ranking de cada tipo, cada opção mostra foto, a **fama** em estrelas (1 a 5, do menos ao mais conhecido daquele tipo na região, pelos artigos na Wikipedia; não é nota de visitante) e duas linhas do resumo. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos: a resposta de cada pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
+Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**, cada uma com a quantidade de itens; aba vazia não aparece, e a tela abre na primeira que tem algo. No ranking de cada tipo, cada opção mostra foto, a **fama** em estrelas (1 a 5, do menos ao mais conhecido daquele tipo na região, pelos artigos na Wikipedia; não é nota de visitante) e duas linhas do resumo. Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos, uma fileira de subcategorias (uma por tipo, com ✓, ? ou ✕ conforme a resposta) mostra um tipo por vez: a resposta da pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
 
 ### Quando ir (Fase 2)
 
 Etapa 3 da viagem. Logo no topo, **Seus eventos**: cada evento curtido com as datas da edição do ano da viagem (pesquisadas na web, com o link da fonte e "data confirmada" ou "data estimada"), o local e um aviso quando a edição fica fora do raio da viagem. A estrela ☆ marca o evento como **imperdível**, e ele passa a mandar na escolha do mês. Ao abrir a etapa, o HERMES pesquisa sozinho as datas que faltam (um aviso mostra o andamento). O ano da viagem fica no painel do destino (campo "Ano"; padrão, o ano que vem).
 
-Mostra os **três melhores meses** a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
+No topo, o alternador **Planos por evento | Melhores meses**. Em **Planos por evento** (o padrão), cada evento curtido vira um plano: a viagem com os dias definidos montada em volta dele (um plano por edição: o Comiket tem um em agosto e outro em dezembro), com os outros eventos curtidos que cabem junto, a chegada sugerida (véspera do primeiro evento), a nota do mês e o que ajuda, atrapalha ou pega só parte do mês. "Escolher este plano" grava o mês e a chegada, usados pelo roteiro e pela hospedagem. Assim não é preciso decidir de antemão qual evento importa mais: os planos ficam lado a lado.
+
+Em **Melhores meses**, os a partir da cidade base, com os eventos curtidos de cada um, e logo abaixo os **conflitos**:
 
 - **Eventos em meses diferentes:** quais eventos curtidos não cabem na mesma viagem e quantos dá para pegar juntos, no máximo.
 - **Evento num mês ruim:** por exemplo, "Comiket em agosto pega tufões e calor forte, e pode pegar Obon. Em dezembro também tem." "Pode pegar" é para temporadas de poucos dias do mês (Golden Week, Obon, ano-novo).

@@ -125,3 +125,33 @@ def test_temporada_regional_so_vale_no_destino(catalogo):
     ]}
     nomes = {t["nome"] for t in quando.avaliar(catalogo, 1, config, _normais)["temporadas"]}
     assert nomes == {"chuva em Tóquio"}
+
+
+def test_planos_um_por_evento_e_juntam_o_que_cabe(catalogo):
+    _base_toquio(catalogo)
+    catalogo.execute("UPDATE viagem SET dias = 7 WHERE id = 1")
+    catalogo.execute("UPDATE atracao SET tipo = 'evento', meses = '8' WHERE chave = 'exemplo:10'")   # outro evento
+    catalogo.commit()
+    rec.reagir(catalogo, 1, "exemplo:13", "curtir")          # Comiket: agosto e dezembro
+    rec.reagir(catalogo, 1, "exemplo:10", "curtir")          # agosto
+    resultado = quando.avaliar(catalogo, 1, CONFIG, _normais)
+    titulos = [(p["mes"], sorted(e["nome"] for e in p["eventos"])) for p in resultado["planos"]]
+    assert titulos == [(8, ["Comiket", "Museu Ghibli"]), (12, ["Comiket"])]
+    agosto = resultado["planos"][0]
+    assert "tufões" in agosto["ruins"] and agosto["chegada"] is None
+
+
+def test_plano_com_datas_separa_edicoes_longe(catalogo):
+    _base_toquio(catalogo)
+    catalogo.execute("UPDATE viagem SET dias = 5, ano = 2027 WHERE id = 1")
+    catalogo.execute("UPDATE atracao SET tipo = 'evento', meses = '8' WHERE chave = 'exemplo:10'")
+    catalogo.executemany(
+        "INSERT INTO evento_edicao (chave, ano, inicio, fim, situacao, fonte_url, verificado_em) "
+        "VALUES (?, 2027, ?, ?, 'confirmada', 'https://x', '2026-11-04T10:00:00')",
+        [("exemplo:13", "2027-08-14", "2027-08-15"), ("exemplo:10", "2027-08-28", "2027-08-29")])
+    catalogo.commit()
+    rec.reagir(catalogo, 1, "exemplo:13", "curtir")
+    rec.reagir(catalogo, 1, "exemplo:10", "curtir")
+    planos = quando.avaliar(catalogo, 1, {}, _normais)["planos"]
+    assert [[e["nome"] for e in p["eventos"]] for p in planos] == [["Comiket"], ["Museu Ghibli"]]
+    assert planos[0]["chegada"] == "2027-08-13"

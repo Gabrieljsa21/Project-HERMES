@@ -16,6 +16,7 @@ type Props = { viagem: Viagem; base: string | null }
 // aquário?") e o ranking dos lugares do tipo na região, para trocar a escolha.
 export default function ListaTipos({ viagem, base }: Props) {
   const [tipos, setTipos] = useState<TipoNaRegiao[] | null>(null)
+  const [ativo, setAtivo] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
   const carregar = useCallback(() => {
@@ -35,11 +36,22 @@ export default function ListaTipos({ viagem, base }: Props) {
 
   if (tipos === null) return <p className="estado">Carregando...</p>
   const ordenados = [...tipos].sort((a, b) => ORDEM.indexOf(a.resposta) - ORDEM.indexOf(b.resposta))
+  // Um tipo por vez, escolhido nas subcategorias: a lista de todos, um embaixo do outro, era longa demais.
+  const atual = ordenados.find((t) => t.tipo === ativo) ?? ordenados[0]
+  const MARCA: Record<string, string> = { sim: '✓', talvez: '?', nao: '✕' }
 
   return (
     <div className="lista-tipos">
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
-      {ordenados.map((t) => (
+      <nav className="subabas" aria-label="Tipos">
+        {ordenados.map((t) => (
+          <button key={t.tipo} className={t.tipo === atual?.tipo ? `subaba ativa ${t.resposta ?? 'sem'}` : `subaba ${t.resposta ?? 'sem'}`}
+            onClick={() => setAtivo(t.tipo)}>
+            {t.resposta ? <span className="marca-resposta">{MARCA[t.resposta]}</span> : null}{t.nome}
+          </button>
+        ))}
+      </nav>
+      {atual && [atual].map((t) => (
         <section key={t.tipo} className={`bloco-tipo ${t.resposta === 'nao' ? 'recusado' : ''}`}>
           <header>
             <strong>{t.nome}</strong>

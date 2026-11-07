@@ -17,6 +17,7 @@ Monte Fuji, em `restricoes`).
 """
 
 import sqlite3
+from datetime import date, timedelta
 
 from hermes import banco, clima, edicoes, recomendacao
 from hermes.catalogo import distancia_km
@@ -126,6 +127,9 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
 
     ordem = sorted(meses, key=lambda m: (-m["nota"], -len(m["eventos"]), m["mes"]))
     recomendados = [m["mes"] for m in ordem[:RECOMENDADOS]]
+    with banco.trava:
+        viagem = conexao.execute("SELECT dias, inicio FROM viagem WHERE id = ?", (viagem_id,)).fetchone()
+    dias = viagem["dias"] or 7
     return {
         "cidade": regiao["base_nome"],
         "ano": ano,
@@ -135,6 +139,9 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
                         "meses_parciais": t.get("meses_parciais", []), "tema": t.get("tema")} for t in temporadas],
         "erro_clima": erro_clima,
         "recomendados": recomendados,
+        "planos": planos(eventos, meses, dias, regiao),
+        "dias": dias,
+        "inicio": viagem["inicio"],
         "meses": meses,
         "conflitos": _conflitos(eventos, meses, restricoes, recomendados, regiao),
         # Os eventos curtidos, com a próxima edição e se é imperdível (lista da tela).
@@ -148,6 +155,64 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
                         "achada, vale o mês tradicional sugerido por IA."),
         },
     }
+
+
+def _janelas(evento: dict) -> list[tuple[int, str | None, str | None]]:
+    """(mês, início, fim) de cada edição do evento; sem edição achada, um por mês tradicional."""
+    edicao = evento["edicao"]
+    if edicao and edicao.get("periodos"):
+        return [(int(p["inicio"][5:7]), p["inicio"], p["fim"]) for p in edicao["periodos"]]
+    return [(mes, None, None) for mes in evento["meses"]]
+
+
+def _juntos(a: tuple, b: tuple, dias: int) -> bool:
+    """Duas edições cabem na mesma viagem: com datas, se começam a menos de `dias` uma da outra; sem, no mesmo mês."""
+    if a[1] and b[1]:
+        return abs((date.fromisoformat(a[1]) - date.fromisoformat(b[1])).days) < dias
+    return a[0] == b[0]
+
+
+def planos(eventos: list[dict], meses: list[dict], dias: int, regiao: dict) -> list[dict]:
+    """Um plano por evento curtido (e por edição dele): a viagem em volta daquele evento, com os outros
+    eventos curtidos que cabem junto na mesma janela de dias, o que o mês tem de bom e de ruim e a
+    data de chegada sugerida. Planos com os mesmos eventos no mesmo mês viram um só."""
+    por_numero = {m["mes"]: m for m in meses}
+    curtidos = [e for e in eventos if e["reacao"] == "curtir" or e["imperdivel"]]
+    vistos, resultado = set(), []
+    for ancora in curtidos:
+        for janela in _janelas(ancora):
+            grupo = [(ancora, janela)]
+            for outro in curtidos:
+                if outro is ancora:
+                    continue
+                junto = next((j for j in _janelas(outro) if _juntos(janela, j, dias)), None)
+                if junto:
+                    grupo.append((outro, junto))
+            chave = (janela[0], frozenset(e["chave"] for e, _ in grupo))
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            mes = por_numero[janela[0]]
+            inicios = [j[1] for _, j in grupo if j[1]]
+            chegada = (date.fromisoformat(min(inicios)) - timedelta(days=1)).isoformat() if inicios else None
+            raio = regiao.get("raio_km")
+            resultado.append({
+                "mes": janela[0], "mes_nome": NOMES_MES[janela[0] - 1], "nota": mes["nota"], "chegada": chegada,
+                "eventos": [{"chave": e["chave"], "nome": e["nome"], "imperdivel": e["imperdivel"], "inicio": j[1],
+                             "fim": j[2], "fora_da_regiao": bool(e["edicao"] and e["edicao"]["distancia_km"] and raio
+                                                                 and e["edicao"]["distancia_km"] > raio)}
+                            for e, j in sorted(grupo, key=lambda par: par[1][1] or "")],
+                "boas": [a["rotulo"] for a in mes["avisos"] if a["efeito"] > 0],
+                "ruins": [a["rotulo"] for a in mes["avisos"] if a["efeito"] < 0],
+                "parciais": [a["rotulo"] for a in mes["avisos"] if a.get("parcial")],
+                "imperdivel": any(e["imperdivel"] for e, _ in grupo),
+            })
+    # Planos que são parte de outro maior (mesmo mês, menos eventos) saem: "Fuji Rock" some se há "Fuji Rock + Hanabi".
+    maiores = [p for p in resultado if not any(
+        o is not p and o["mes"] == p["mes"] and {e["chave"] for e in p["eventos"]} < {e["chave"] for e in o["eventos"]}
+        for o in resultado)]
+    maiores.sort(key=lambda p: (not p["imperdivel"], -len(p["eventos"]), -p["nota"], p["mes"]))
+    return maiores
 
 
 def _datas(edicao: dict) -> str:

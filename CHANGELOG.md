@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-07
+
+### Adicionado
+
+- **Planos por evento no "Quando ir" (2026-11-07)** - pedido do usuário ("em vez de ter q escolher qual evento prefiro, acho q devia ter uma opcao no 'Melhores meses a partir de Tóquio', p propor varios planos, pegano cd um dos eventos q escolhemos"). O topo de "Quando ir" ganhou o alternador **Planos por evento | Melhores meses**, começando nos planos. Cada plano é uma viagem com os dias da viagem montada em volta de um evento curtido (e de cada edição dele: o Comiket rende um plano em agosto e outro em dezembro), com os outros eventos curtidos que cabem na mesma janela (com datas, os que começam a menos dias que a viagem um do outro; sem datas, os do mesmo mês), a chegada sugerida (a véspera do primeiro evento), a nota do mês e as etiquetas do que ajuda, atrapalha ou pega parte do mês. Plano contido em outro maior no mesmo mês some. "Escolher este plano" grava o mês e a data de chegada; o roteiro e a hospedagem passam a usar os dois. Com os dados reais: julho (Fuji Rock + Hanabi Taikai, +6), dezembro com o Comiket (+5), dezembro com o Chichibu (+5, separado: quase 4 semanas depois), novembro (World Cosplay Summit, +4), março (AnimeJapan, +2), setembro (Tokyo Game Show, +2) e agosto (Comiket de verão, +1).
+
+### Alterado
+
+- **Tipos como subcategorias na revisão (2026-11-07)** - pedido do usuário ("ter os tipos abaixo um do outro ta horrivel. Deveria ser uma subcategoria, p ficar facil de pular entre tipos"). A aba Tipos mostra uma fileira de subcategorias (com ✓, ? ou ✕ conforme a resposta) e só o tipo escolhido embaixo.
+- `PUT /api/viagens/{id}/datas` só altera os campos enviados: escolher um plano manda só a chegada e não apaga a cidade de saída.
+
 ## [0.15.0] - 2026-11-04
 
 ### Adicionado
