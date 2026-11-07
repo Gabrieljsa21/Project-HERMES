@@ -44,6 +44,10 @@ class Escolha(BaseModel):
     item: dict | None = None
 
 
+class ModoNoite(BaseModel):
+    noturno: bool
+
+
 class AjusteRoteiro(BaseModel):
     dia: int | None = Field(default=None, ge=0, le=90)
 
@@ -376,6 +380,21 @@ def criar_app(
         exigir_viagem(viagem_id)
         pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
         return roteiro.montar(conexao, viagem_id, paises.get(pais, {}))
+
+    @app.put("/api/viagens/{viagem_id}/noturno")
+    def modo_noite(viagem_id: int, corpo: ModoNoite):
+        """Liga o bloco da noite no roteiro. Ligar também marca o interesse "vida noturna" e começa a
+        pesquisa de bares, karaokê e ruas da noite que ainda faltam."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        with banco.trava:
+            conexao.execute("UPDATE viagem SET noturno = ? WHERE id = ?", (int(corpo.noturno), viagem_id))
+            conexao.commit()
+        if corpo.noturno and "vida_noturna" not in temas.interesses(conexao):
+            temas.definir_interesses(conexao, [*temas.interesses(conexao), "vida_noturna"])
+            if llm.disponivel():
+                importacoes.pesquisar_temas(pais)
+        return {"ok": True, "noturno": corpo.noturno}
 
     @app.put("/api/viagens/{viagem_id}/roteiro/{chave}")
     def ajustar_roteiro(viagem_id: int, chave: str, corpo: AjusteRoteiro):

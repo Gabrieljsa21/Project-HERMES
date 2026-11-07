@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-07
+
+### Adicionado
+
+- **Modo "Sou da noite" no roteiro (2026-11-07)** - pedido do usuário ("eu sou da noite, posso dormir pouco. Gostaria de aproveitar a noite em tokyo. E não vi o distrito da luz vermelha no roteiro"). Um interruptor no topo do roteiro dá a cada dia, menos o da partida, um bloco de 4 horas à noite com os lugares da noite, puxados a partir de onde o dia termina. Lugar da noite: tema de vida noturna, torre ou arranha-céu (a vista à noite), nome de bar, izakaya, karaokê, yokocho ou club, ou um dos lugares da noite do país (`lugares_noturnos`: no Japão, Kabukichō, Golden Gai, Omoide Yokocho, Roppongi, Yoshiwara, Shibuya, Daikoku e outros). Ligar o modo marca o interesse "vida noturna" e começa a pesquisa de bares e ruas da noite que faltam. O roteiro também lista os lugares da noite que foram descartados na região, com "Trazer de volta". Com os dados reais: Kabukichō (o distrito da luz vermelha de Shinjuku, que já estava de dia no dia 4) foi para a noite do dia 1; o Golden Gai e o Omoide Yokocho, descartados, aparecem para trazer de volta. Coluna `viagem.noturno` (esquema 13), rota `PUT /api/viagens/{id}/noturno`.
+- **Interesse "Carros e cultura JDM" (2026-11-07)** - pedido do usuário ("eu tbm gostaria de ir nos eventos p ver carros customizados, como desafio em tokyo"). No grupo Cultura pop: pontos de encontro de carros customizados (como o Daikoku PA, que entra na noite), pistas de drift, museus e showrooms, lojas de peças e estradas de montanha famosas; eventos como o Tokyo Auto Salon, o Japan Mobility Show e os de drift.
+
+### Corrigido
+
+- **Lugar do dia inteiro no dia da chegada** - o dia começava pelo lugar mais importante que sobrou mesmo que ele não coubesse: o Tokyo Disney Resort (9 horas) caía no dia da chegada (4 horas). Agora o dia começa pelo mais importante que cabe nele.
+
 ## [0.16.0] - 2026-11-07
 
 ### Adicionado

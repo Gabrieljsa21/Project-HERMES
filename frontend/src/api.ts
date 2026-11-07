@@ -92,7 +92,10 @@ export type ItemRoteiro = {
 
 export type Roteiro = {
   dias: { numero: number; tipo: string; titulo: string; horas: number; capacidade: number; itens: ItemRoteiro[];
-    mapa: string | null }[]
+    mapa: string | null; noite: ItemRoteiro[]; horas_noite: number }[]
+  noturno: boolean
+  horas_noite: number
+  noite_descartados: ItemRoteiro[]
   nao_coube: ItemRoteiro[]
   removidos: ItemRoteiro[]
   mes: number
@@ -294,6 +297,7 @@ export const api = {
     pedir<{ ok: boolean }>(`/api/viagens/${id}/escolha`, 'PUT', { tipo, item }),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
   roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),
+  modoNoite: (id: number, noturno: boolean) => pedir<{ ok: boolean }>(`/api/viagens/${id}/noturno`, 'PUT', { noturno }),
   ajustarRoteiro: (id: number, chave: string, dia: number | null) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/roteiro/${encodeURIComponent(chave)}`, 'PUT', { dia }),
   conferirEdicoes: (id: number) => pedir<Importacao>(`/api/viagens/${id}/edicoes`, 'POST'),

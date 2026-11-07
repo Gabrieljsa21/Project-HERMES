@@ -14,6 +14,11 @@ uma hora e meia) e a distância da cidade base.
    `HORAS_DIA` (no dia da chegada e no da partida, `HORAS_DIA_CURTO`).
 3. O que não coube vai para "não coube", do mais ao menos importante.
 
+Modo da noite (`viagem.noturno`, "Sou da noite"): cada dia, menos o da partida,
+ganha um bloco de `HORAS_NOITE` com os lugares da noite (vida noturna, bairros
+de bares e o distrito da luz vermelha, mirantes e torres para a vista noturna),
+perto de onde o dia termina. Sem o modo, esses lugares entram de dia.
+
 Ajustes do usuário ficam em `roteiro_ajuste`: mover um item para outro dia
 (fica travado lá) ou tirar do roteiro. O roteiro é refeito a cada consulta,
 respeitando os ajustes.
@@ -21,6 +26,7 @@ respeitando os ajustes.
 
 import math
 import sqlite3
+import unicodedata
 from urllib.parse import quote
 
 from hermes import banco, edicoes, quando, recomendacao
@@ -41,13 +47,33 @@ LIMITE_BATE_VOLTA_KM = 50
 RAIO_GRUPO_KM = 30
 VELOCIDADE_CIDADE_KMH = 25   # trem, metrô e caminhada dentro da cidade
 VELOCIDADE_TREM_KMH = 90     # trem até um bate-volta
+HORAS_NOITE = 4              # das 20h à meia-noite (ou mais, para quem dorme pouco)
+TIPOS_NOITE = ("torre", "arranha_ceu")          # a vista à noite vale mais que de dia
+PALAVRAS_NOITE = ("bar", "izakaya", "karaok", "yokocho", "club", "pub", "night")
+
+
+def _sem_acento(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
+
+
+def eh_noturno(card: dict, config_pais: dict) -> bool:
+    """Lugar que rende mais à noite: tema de vida noturna, torre ou arranha-céu (vista), bar ou
+    karaokê pelo nome, ou um dos lugares da noite do país (`lugares_noturnos`: Kabukichō, Golden Gai)."""
+    if "vida_noturna" in (card.get("temas") or []) or card.get("tipo") in TIPOS_NOITE:
+        return True
+    nome = _sem_acento(card.get("nome", ""))
+    palavras = nome.replace("-", " ").split()
+    if any(p in palavras or (len(p) > 4 and p in nome) for p in PALAVRAS_NOITE):
+        return True
+    return any(_sem_acento(lugar) in nome for lugar in config_pais.get("lugares_noturnos", []))
 
 
 def _horas_de_deslocamento(km: float, longe: bool = False) -> float:
     return max(0.25, km / (VELOCIDADE_TREM_KMH if longe else VELOCIDADE_CIDADE_KMH))
 
 
-def _itens(conexao: sqlite3.Connection, viagem_id: int, mes: int | None, regiao: dict) -> list[dict]:
+def _itens(conexao: sqlite3.Connection, viagem_id: int, mes: int | None, regiao: dict,
+           config_pais: dict | None = None) -> list[dict]:
     """Curtidos da viagem com duração, distância da base e importância."""
     curtidos = recomendacao.listar_cards(conexao, viagem_id, reacao="curtir")
     marcados = quando.imperdiveis(conexao, viagem_id)
@@ -75,6 +101,7 @@ def _itens(conexao: sqlite3.Connection, viagem_id: int, mes: int | None, regiao:
             "longitude": card["longitude"], "cidade": card["cidade"], "bairro": card.get("bairro"),
             "distancia_base_km": round(distancia), "horas": DURACAO_H.get(card["tipo"], DURACAO_PADRAO_H),
             "importancia": importancia, "evento_periodos": periodos,
+            "noturno": not evento and eh_noturno(card, config_pais or {}),
         })
     return itens
 
@@ -121,12 +148,13 @@ def ajustes(conexao: sqlite3.Connection, viagem_id: int) -> dict[str, int]:
 def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> dict:
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
     with banco.trava:
-        viagem = dict(conexao.execute("SELECT dias, mes FROM viagem WHERE id = ?", (viagem_id,)).fetchone())
+        viagem = dict(conexao.execute("SELECT dias, mes, noturno FROM viagem WHERE id = ?", (viagem_id,)).fetchone())
     numero_dias = viagem["dias"] or DIAS_PADRAO
     mes, mes_escolhido = viagem["mes"], viagem["mes"] is not None
     if mes is None:
         mes = quando.avaliar(conexao, viagem_id, config_pais, normais=lambda *a: {})["recomendados"][0]
-    itens = _itens(conexao, viagem_id, mes, regiao)
+    itens = _itens(conexao, viagem_id, mes, regiao, config_pais)
+    noturno = bool(viagem["noturno"])
     marcados_dia = ajustes(conexao, viagem_id)
     removidos = [i for i in itens if marcados_dia.get(i["chave"]) == 0]
     itens = [i for i in itens if marcados_dia.get(i["chave"]) != 0]
@@ -142,6 +170,9 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
         dias[marcados_dia[item["chave"]]].append({**item, "travado": True})
     livres = sorted([i for i in itens if marcados_dia.get(i["chave"], 0) not in dias],
                     key=lambda i: -i["importancia"])
+    # No modo da noite, os lugares da noite saem do dia e esperam o bloco da noite.
+    noite_livres = [i for i in livres if noturno and i["noturno"] and i["distancia_base_km"] <= LIMITE_BATE_VOLTA_KM]
+    livres = [i for i in livres if i not in noite_livres]
 
     # Bate-voltas: dias do meio, a partir do segundo, do mais importante ao menos.
     meio = [d for d in dias if d not in (1, numero_dias)] or list(dias)
@@ -167,11 +198,28 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
     for dia in ordem_dias:
         if tipo_dia[dia] == "bate-volta" or not perto:
             continue
-        sementes = dias[dia] or [perto.pop(0)]
+        if not dias[dia]:
+            # Começa pelo mais importante que cabe no dia: o Disney (dia inteiro) não vai para a chegada.
+            cabe = next((i for i in perto if i["horas"] <= capacidade[dia]), None)
+            if cabe is None:
+                continue
+            perto.remove(cabe)
+        sementes = dias[dia] or [cabe]
         escolhidos, _ = _montar_dia(sementes, perto, capacidade[dia], longe=False)
         dias[dia] = escolhidos
 
-    usados = {i["chave"] for lista in dias.values() for i in lista}
+    # Noite: a partir do lugar onde o dia termina (ou da base), puxa o lugar da noite mais perto.
+    noites = {d: [] for d in dias}
+    for dia in [d for d in dias if d != numero_dias or numero_dias == 1]:
+        if not noite_livres:
+            break
+        referencia = dias[dia][-1] if dias[dia] and tipo_dia[dia] == "cidade" else None
+        semente = (min(noite_livres, key=lambda i: _perto(referencia, i)) if referencia
+                   else noite_livres[0])
+        noite_livres.remove(semente)
+        noites[dia], _ = _montar_dia([semente], noite_livres, HORAS_NOITE, longe=False)
+
+    usados = {i["chave"] for lista in list(dias.values()) + list(noites.values()) for i in lista}
     nao_coube = sorted([i for i in itens if i["chave"] not in usados], key=lambda i: -i["importancia"])
 
     saida_dias = []
@@ -185,14 +233,27 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
                   "Partida" if numero == numero_dias and numero_dias > 1 else
                   f"Bate-volta: {lista[0]['cidade'] or lista[0]['nome']}" if tipo_dia[numero] == "bate-volta" and lista
                   else principal or "Livre")
+        noite = noites[numero]
+        horas_noite = sum(i["horas"] for i in noite) + sum(_horas_de_deslocamento(_perto(a, b))
+                                                           for a, b in zip(noite, noite[1:]))
         saida_dias.append({
             "numero": numero, "tipo": tipo_dia[numero], "titulo": rotulo, "horas": round(horas, 1),
-            "capacidade": capacidade[numero], "itens": [_publico(i) for i in lista], "mapa": _link_mapa(lista),
+            "capacidade": capacidade[numero], "itens": [_publico(i) for i in lista], "mapa": _link_mapa(lista + noite),
+            "noite": [_publico(i) for i in noite], "horas_noite": round(horas_noite, 1),
         })
 
     avisos = [dado["texto"] for chave, dado in config_pais.get("restricoes", {}).items()
               if mes not in dado["meses"] and any(i["chave"] == chave for i in itens)]
+    # Lugares da noite descartados na região: o modo da noite oferece trazer de volta.
+    descartados = []
+    if noturno:
+        descartados = [_publico({**c, "horas": DURACAO_H.get(c["tipo"], DURACAO_PADRAO_H),
+                                 "distancia_base_km": c["distancia_km"] or 0, "evento_periodos": None})
+                       for c in recomendacao.listar_cards(conexao, viagem_id, reacao="descartar")
+                       if c["tipo"] != "evento" and eh_noturno(c, config_pais)
+                       and (c["distancia_km"] is None or c["distancia_km"] <= (regiao["raio_km"] or 10 ** 6))]
     return {
+        "noturno": noturno, "horas_noite": HORAS_NOITE, "noite_descartados": descartados,
         "dias": saida_dias, "nao_coube": [_publico(i) for i in nao_coube], "removidos": [_publico(i) for i in removidos],
         "mes": mes, "mes_nome": quando.NOMES_MES[mes - 1], "mes_escolhido": mes_escolhido,
         "numero_dias": numero_dias, "cidade": regiao["base_nome"], "avisos": avisos,

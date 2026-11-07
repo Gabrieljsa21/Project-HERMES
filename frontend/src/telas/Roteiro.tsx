@@ -30,6 +30,25 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
 
   useEffect(carregar, [carregar])
 
+  async function alternarNoite() {
+    if (!dados) return
+    try {
+      await api.modoNoite(viagem.id, !dados.noturno)
+      carregar()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+
+  async function trazerDeVolta(item: ItemRoteiro) {
+    try {
+      await api.reagir(viagem.id, item.chave, 'curtir')
+      carregar()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+
   async function mover(item: ItemRoteiro, valor: string) {
     try {
       await api.ajustarRoteiro(viagem.id, item.chave, valor === 'auto' ? null : Number(valor))
@@ -95,7 +114,35 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
               trocar um lugar de dia (ele fica travado 🔒) ou tirar do roteiro.
             </p>
             {dados.avisos.map((a) => <p key={a} className="alerta-evento">{a}</p>)}
+            <label className="interruptor-noite">
+              <input type="checkbox" checked={dados.noturno} onChange={alternarNoite} />
+              <span>
+                <strong>Sou da noite</strong>
+                <span className="estado">
+                  Cada dia ganha {dados.horas_noite} horas à noite para bares, ruas da noite, o Kabukichō, mirantes e
+                  encontros de carros, e o HERMES pesquisa os lugares de vida noturna que faltam.
+                </span>
+              </span>
+            </label>
           </section>
+
+          {dados.noturno && dados.noite_descartados.length > 0 && (
+            <section className="dia-roteiro removidos">
+              <header><strong>Lugares da noite que você descartou ({dados.noite_descartados.length})</strong></header>
+              <ol>
+                {dados.noite_descartados.map((i) => (
+                  <li key={i.chave} className="item-roteiro">
+                    {i.imagem ? <img src={i.imagem.url} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
+                    <div className="info-opcao">
+                      <strong>{i.nome}</strong>
+                      <span className="estado">{[i.tipo_nome ?? i.categoria_nome, i.bairro ? `em ${i.bairro}` : i.cidade].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    <button className="secundario pequeno" onClick={() => trazerDeVolta(i)}>Trazer de volta</button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
           {dados.dias.map((dia) => (
             <section key={dia.numero} className={`dia-roteiro ${dia.tipo}`}>
@@ -108,6 +155,12 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
               <div className="barra-horas"><span style={{ width: `${Math.min(100, (dia.horas / dia.capacidade) * 100)}%` }} /></div>
               {dia.itens.length ? <ol>{dia.itens.map((i) => linhaItem(i, dia.numero))}</ol>
                 : <p className="estado">Dia livre: descanso, compras ou o que não coube.</p>}
+              {dia.noite.length > 0 && (
+                <div className="bloco-noite">
+                  <span className="categoria">Noite · {horas(dia.horas_noite)} de {horas(dados.horas_noite)}</span>
+                  <ol>{dia.noite.map((i) => linhaItem(i, dia.numero))}</ol>
+                </div>
+              )}
               {dia.mapa && <a className="link-mapa" href={dia.mapa} target="_blank" rel="noreferrer">Ver a rota do dia no mapa</a>}
             </section>
           ))}

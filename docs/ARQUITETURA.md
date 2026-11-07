@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 12). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 13). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -100,7 +100,7 @@ Para cada evento curtido ou imperdível e cada janela dele (edição com datas o
 
 ## Roteiro (`hermes/roteiro.py`)
 
-Fase 3, determinística. `montar` junta os curtidos com coordenada (eventos só se a edição, ou o mês da IA, cair em `viagem.mes`; sem mês, o primeiro recomendado de `quando.avaliar`, sem clima), com duração por tipo (`DURACAO_H`), distância da base e importância (imperdível 100, evento 10, mais log dos sitelinks). Ordem: itens travados em `roteiro_ajuste` (dia > 0; dia 0 tira do roteiro); bate-voltas (> `LIMITE_BATE_VOLTA_KM`, agrupados até `RAIO_GRUPO_KM`, ida e volta a `VELOCIDADE_TREM_KMH`) nos dias do meio, até `FRACAO_BATE_VOLTA` dos dias; dias de cidade por vizinho mais perto a partir do mais importante, até `HORAS_DIA` (`HORAS_DIA_CURTO` na chegada e na partida), deslocamento a `VELOCIDADE_CIDADE_KMH`. Cada dia leva um link de rota do Google Maps com as coordenadas.
+Fase 3, determinística. `montar` junta os curtidos com coordenada (eventos só se a edição, ou o mês da IA, cair em `viagem.mes`; sem mês, o primeiro recomendado de `quando.avaliar`, sem clima), com duração por tipo (`DURACAO_H`), distância da base e importância (imperdível 100, evento 10, mais log dos sitelinks). Ordem: itens travados em `roteiro_ajuste` (dia > 0; dia 0 tira do roteiro); bate-voltas (> `LIMITE_BATE_VOLTA_KM`, agrupados até `RAIO_GRUPO_KM`, ida e volta a `VELOCIDADE_TREM_KMH`) nos dias do meio, até `FRACAO_BATE_VOLTA` dos dias; dias de cidade por vizinho mais perto a partir do mais importante, até `HORAS_DIA` (`HORAS_DIA_CURTO` na chegada e na partida), deslocamento a `VELOCIDADE_CIDADE_KMH`. Cada dia leva um link de rota do Google Maps com as coordenadas. Com `viagem.noturno`, os itens de `eh_noturno` (tema `vida_noturna`, `TIPOS_NOITE`, `PALAVRAS_NOITE` como palavra no nome, `lugares_noturnos` do país) saem do dia e vão para `noite` (até `HORAS_NOITE`, a partir do último item do dia); a partida não tem noite. O dia começa pelo item mais importante que cabe na capacidade dele.
 
 ## Hospedagem e custo (`hermes/cotacoes.py`)
 
@@ -211,6 +211,7 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `POST`/`GET /api/viagens/{id}/edicoes` | Começa e acompanha a busca das datas oficiais dos eventos |
 | `PUT`/`DELETE /api/viagens/{id}/imperdiveis/{chave}` | Marca e desmarca evento imperdível |
 | `PUT /api/viagens/{id}/mes` | Mês escolhido da viagem (`{"mes": 1-12}` ou nulo) |
+| `PUT /api/viagens/{id}/noturno` | Liga ou desliga o bloco da noite (`{"noturno": bool}`); ligar marca o interesse "vida noturna" |
 | `GET /api/viagens/{id}/roteiro` | Fase 3: dias, itens, não coube, removidos, avisos |
 | `PUT /api/viagens/{id}/roteiro/{chave}` | `{"dia": n}` trava no dia, `0` tira, nulo volta ao automático |
 | `PUT /api/viagens/{id}/datas` | Data de chegada e cidade de saída |

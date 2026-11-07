@@ -44,6 +44,9 @@ PEDIDOS = {
     "cosplay": ("eventos anuais de cosplay: campeonatos, festivais de cosplay de rua (inclusive os de Halloween, "
                 "como o de Ikebukuro) e feiras onde o cosplay é tradição", 15),
     "musica": ("festivais de música e grandes shows anuais de música pop e idols", 10),
+    "carros": ("salões e eventos anuais de carros customizados e de automobilismo abertos ao público: salões de "
+               "tuning (como o Tokyo Auto Salon), salões de montadoras (como o Japan Mobility Show), campeonatos e "
+               "festivais de drift e corridas famosas", 10),
     "gastronomia": ("festivais anuais de comida e bebida (ramen, saquê, comida regional)", 8),
     "tradicional": ("festivais tradicionais e apresentações anuais de dança, teatro e artesanato", 10),
     "historia": ("festivais históricos anuais, desfiles de samurais e reconstituições", 8),

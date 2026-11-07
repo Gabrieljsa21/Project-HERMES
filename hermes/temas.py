@@ -61,6 +61,10 @@ PEDIDOS = {
     "cosplay": ("cosplay: bairros, lojas e locais conhecidos por encontros de cosplay", 20),
     "musica": ("música pop e idols: casas de show famosas, lojas de música, teatros de idols e lugares ligados "
                "a artistas", 20),
+    "carros": ("carros e cultura JDM (como em Velozes e Furiosos: Desafio em Tóquio e Initial D): pontos de "
+               "encontro de carros customizados (como o Daikoku PA), pistas de drift abertas ao público, museus e "
+               "showrooms de montadoras e de carros esportivos, lojas famosas de peças e de tuning, estradas de "
+               "montanha famosas entre os fãs", 25),
     "gastronomia": ("gastronomia: ruas e mercados de comida, praças de alimentação famosas, museus de comida "
                     "(ramen, por exemplo) e restaurantes históricos ou muito famosos", 30),
     "cafes_tematicos": ("cafés e restaurantes temáticos: cafés de animais (gatos, corujas, ouriços), maid cafés "

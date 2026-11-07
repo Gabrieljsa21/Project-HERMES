@@ -74,3 +74,36 @@ def test_api_roteiro_e_mes(tmp_path):
     assert cliente.put(f"/api/viagens/{viagem['id']}/roteiro/exemplo:9", json={"dia": 2}).json()["ok"]
     dados = cliente.get(f"/api/viagens/{viagem['id']}/roteiro").json()
     assert dados["dias"][1]["itens"][0]["chave"] == "exemplo:9"
+
+
+def test_item_do_dia_inteiro_nao_vai_para_a_chegada(catalogo):
+    _viagem(catalogo, dias=3)
+    rec.reagir(catalogo, 1, "exemplo:6", "curtir")             # Tokyo Disneyland: 9 horas
+    rec.reagir(catalogo, 1, "exemplo:11", "curtir")            # Super Potato: 1 hora
+    dias = {d["numero"]: [i["nome"] for i in d["itens"]] for d in roteiro.montar(catalogo, 1, {})["dias"]}
+    assert "Tokyo Disneyland" not in dias[1] and "Tokyo Disneyland" in dias[2]
+
+
+def test_modo_da_noite_leva_os_lugares_da_noite_para_o_bloco_da_noite(catalogo):
+    _viagem(catalogo, dias=3)
+    catalogo.execute("UPDATE viagem SET noturno = 1 WHERE id = 1")
+    catalogo.execute("UPDATE atracao SET nome = 'Kabukichō' WHERE chave = 'exemplo:9'")   # vira lugar da noite
+    catalogo.commit()
+    for chave in ("exemplo:9", "exemplo:11"):
+        rec.reagir(catalogo, 1, chave, "curtir")
+    rec.reagir(catalogo, 1, "exemplo:7", "descartar")         # Aquário de Sumida: não é da noite
+    config = {"lugares_noturnos": ["Kabukichō"]}
+    resultado = roteiro.montar(catalogo, 1, config)
+    noites = [i["nome"] for d in resultado["dias"] for i in d["noite"]]
+    dias = [i["nome"] for d in resultado["dias"] for i in d["itens"]]
+    assert noites == ["Kabukichō"] and "Kabukichō" not in dias and "Super Potato" in dias
+    assert resultado["dias"][-1]["noite"] == []                # sem noite no dia da partida
+    assert resultado["noturno"] and resultado["noite_descartados"] == []
+
+
+def test_eh_noturno():
+    assert roteiro.eh_noturno({"nome": "Bar High Five", "tipo": None}, {})
+    assert roteiro.eh_noturno({"nome": "Tokyo Sky Tree", "tipo": "torre"}, {})
+    assert roteiro.eh_noturno({"nome": "Shinjuku Golden Gai", "tipo": "bairro"}, {"lugares_noturnos": ["Golden Gai"]})
+    assert not roteiro.eh_noturno({"nome": "Barcelona Café", "tipo": None}, {})   # "bar" só como palavra
+    assert not roteiro.eh_noturno({"nome": "Akihabara", "tipo": "bairro"}, {"lugares_noturnos": ["Golden Gai"]})

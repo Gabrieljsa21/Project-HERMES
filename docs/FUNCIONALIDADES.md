@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.16.0 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.17.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
@@ -14,7 +14,7 @@ Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela
 
 ### Pergunta inicial e interesses
 
-Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**, em quatro grupos: **Cultura pop** (cultura otaku, anime e mangá, games, cosplay, música e idols), **Comida e noite** (gastronomia, cafés temáticos, vida noturna), **Cultura, arte e história** (cultura tradicional, samurais e história, arte e design) e **Cidade e passeios** (tecnologia e robôs, moda e compras, mirantes e fotografia) e **Esporte e aventura** (esportes, trilhas e natureza, mergulho, que procura escolas com curso de certificação). Marcar a categoria "Anime, games e cultura pop" já marca os interesses do grupo Cultura pop (dá para desmarcar). "Pular" começa com tudo igual.
+Na primeira viagem, o HERMES pergunta quais categorias mais atraem (cultura e história, natureza, parques temáticos/zoológicos/aquários, bairros e vida urbana, gastronomia e mercados, compras, torres/pontes/arquitetura, anime/games/cultura pop) e os **interesses específicos**, em quatro grupos: **Cultura pop** (cultura otaku, anime e mangá, games, cosplay, música e idols, carros e cultura JDM), **Comida e noite** (gastronomia, cafés temáticos, vida noturna), **Cultura, arte e história** (cultura tradicional, samurais e história, arte e design) e **Cidade e passeios** (tecnologia e robôs, moda e compras, mirantes e fotografia) e **Esporte e aventura** (esportes, trilhas e natureza, mergulho, que procura escolas com curso de certificação). Marcar a categoria "Anime, games e cultura pop" já marca os interesses do grupo Cultura pop (dá para desmarcar). "Pular" começa com tudo igual.
 
 Para cada interesse, sempre para os "principais pontos turísticos" do país e para o destino de cada viagem (assim os destinos pequenos, como Fernando de Noronha, não ficam de fora), o HERMES pesquisa lugares e eventos anuais em segundo plano: o modelo de linguagem sugere, e cada sugestão só entra se for achada no Wikidata (com país e coordenada) ou, para lojas e fliperamas que não estão lá, no OpenStreetMap. A pesquisa começa ao abrir o deck (só o que ainda falta) e ao salvar os interesses; um aviso acima do deck mostra o andamento e o deck recarrega ao terminar. O botão "Interesses", na linha dos filtros (ao lado da categoria e da busca), edita os temas depois (as categorias não aparecem de novo, para não apagar o que o HERMES aprendeu).
 
@@ -65,6 +65,7 @@ Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curti
 - **Duração:** cada lugar tem uma duração pelo tipo (parque temático, o dia inteiro; montanha e parque nacional, 7h; evento, 6h; museu e castelo, 2h30; bairro, 2h; templo, santuário, jardim e torre, 1h30; loja, café e fliperama, 1h). O dia tem 9 horas; o da chegada e o da partida, 4. O deslocamento entre um lugar e o próximo entra na conta.
 - **Bate-volta:** lugar a mais de 50 km da cidade base vira um dia de bate-volta, junto com os vizinhos dele, com a ida e a volta de trem descontadas. No máximo um terço dos dias vira bate-volta, pelos mais importantes.
 - **Dias na cidade:** cada dia começa pelo lugar mais importante que sobrou (imperdível, evento, depois o mais famoso) e puxa o vizinho mais perto enquanto couber.
+- **Sou da noite:** o interruptor no topo dá a cada dia (menos o da partida) um bloco de 4 horas à noite com os lugares da noite (vida noturna, bares, karaokê, yokocho, o Kabukichō e outras ruas da noite, torres e mirantes pela vista, encontros de carros no Daikoku), a partir de onde o dia termina. Ligar marca o interesse "vida noturna" (o HERMES pesquisa bares e ruas da noite) e mostra os lugares da noite que você descartou, com "Trazer de volta".
 - **Não coube:** o que sobrou, do mais ao menos importante. Aumentar os dias da viagem ou mover um item resolve.
 - **Ajustes:** "Mover para" coloca um lugar num dia e trava ali (🔒), ou tira do roteiro; "Deixar o HERMES decidir" desfaz. O roteiro é refeito na hora, respeitando o que foi travado.
 - Cada dia mostra o título (Chegada, Partida, o bairro ou a cidade onde passa mais tempo, ou "Bate-volta: <cidade>"), as horas usadas de quantas cabem, uma barra de ocupação e o link "Ver a rota do dia no mapa". Avisos de restrição aparecem no topo (a subida do Monte Fuji fora da temporada).

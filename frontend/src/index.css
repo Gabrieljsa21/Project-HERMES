@@ -1573,3 +1573,40 @@ button.perigo:hover {
 .subaba.nao .marca-resposta {
   color: var(--alerta);
 }
+
+/* Modo da noite (roteiro) */
+
+.interruptor-noite {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.interruptor-noite input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--ouro);
+}
+
+.interruptor-noite > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bloco-noite {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #121624;
+  border: 1px solid #262c44;
+}
+
+.bloco-noite .categoria {
+  display: block;
+  margin-bottom: 8px;
+  color: #9fb0e8;
+}

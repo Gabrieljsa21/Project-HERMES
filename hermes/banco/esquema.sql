@@ -125,7 +125,8 @@ CREATE TABLE IF NOT EXISTS viagem (
     inicio TEXT,                                -- data de chegada (AAAA-MM-DD), da etapa de hospedagem
     origem TEXT,                                -- cidade de onde sai o voo
     hospedagem TEXT,                            -- JSON do hotel escolhido
-    voo TEXT                                    -- JSON da passagem escolhida
+    voo TEXT,                                   -- JSON da passagem escolhida
+    noturno INTEGER NOT NULL DEFAULT 0          -- "Sou da noite": o roteiro ganha um bloco da noite por dia
 );
 
 -- Última reação vale; o histórico completo fica em reacao_historico.

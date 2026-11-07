@@ -238,6 +238,6 @@ def test_api_lista_temas_com_grupo(tmp_path):
 
     cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
     lista = cliente.get("/api/temas").json()
-    assert len(lista) == 17
+    assert len(lista) == 18
     assert {t["grupo_nome"] for t in lista} == {"Cultura pop", "Comida e noite", "Cultura, arte e história",
                                                "Cidade e passeios", "Esporte e aventura"}
