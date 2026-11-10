@@ -77,7 +77,10 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
   ].filter((item): item is string => Boolean(item))
 
   function alternarRegiao() {
-    setRascunho(rascunho ? null : { dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km, ano: dados.ano })
+    setRascunho(rascunho ? null : {
+      dias: dados.dias, cidade_base: dados.cidade_base, raio_km: dados.raio_km, ano: dados.ano,
+      bases: (dados.bases ?? []).map((b) => ({ cidade: b.cidade, raio_km: b.raio_km, dias: b.dias })),
+    })
   }
 
   // A busca só vale depois de uma pausa na digitação.
@@ -229,7 +232,10 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
           <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
           <circle cx="12" cy="10" r="2.5" />
         </svg>
-        <span className="destino">{dados.cidade_base_nome ?? 'Destino não definido'}</span>
+        <span className="destino">
+          {dados.cidade_base_nome ? [dados.cidade_base_nome, ...(dados.bases ?? []).map((b) => b.nome)].join(' + ')
+            : 'Destino não definido'}
+        </span>
         {detalhesRegiao.map((item) => (
           <span key={item} className={item.endsWith('lugares') ? 'detalhe opcional' : 'detalhe'}>{item}</span>
         ))}

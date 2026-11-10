@@ -88,11 +88,22 @@ export type ItemRoteiro = {
   horas: number
   evento_periodos: [string, string][] | null
   travado: boolean
+  data_fixa: boolean
+  horario: string | null
+  fecha: number[]
+  melhor: number[]
+  reserva: boolean
 }
 
 export type Roteiro = {
   dias: { numero: number; tipo: string; titulo: string; horas: number; capacidade: number; itens: ItemRoteiro[];
-    mapa: string | null; noite: ItemRoteiro[]; horas_noite: number }[]
+    mapa: string | null; noite: ItemRoteiro[]; horas_noite: number; data: string; semana: string;
+    base: string | null }[]
+  inicio: string
+  fim: string
+  datas_definidas: boolean
+  bases: { nome: string; dias: number; primeiro_dia: number | null }[]
+  praticos_pendentes: number
   noturno: boolean
   horas_noite: number
   noite_descartados: ItemRoteiro[]
@@ -132,7 +143,42 @@ export type Voo = {
   link: string
 }
 
+export type BaseHospedagem = {
+  indice: number
+  nome: string
+  chegada: string
+  saida: string
+  noites: number
+  hoteis: Hotel[]
+  escolhido: Hotel | null
+  ponto: { latitude: number; longitude: number; descricao: string }
+}
+
+export type ItemAntes = {
+  chave: string
+  tipo: 'reserva' | 'geral'
+  nome: string
+  texto: string | null
+  data: string
+  visita: string | null
+  dia: number | null
+  url: string | null
+  situacao: 'feito' | 'agora' | 'depois'
+}
+
+export type AntesDeIr = {
+  itens: ItemAntes[]
+  inicio: string
+  datas_definidas: boolean
+  feitos: number
+  praticos_pendentes: number
+}
+
+export type Aviso = { id: number; viagem_id: number; viagem: string; tipo: string; texto: string; link: string | null }
+
 export type Hospedagem = {
+  bases: BaseHospedagem[]
+  precos: { alerta: boolean; historico: { dia: string; preco: number; link: string | null }[] }
   inicio: string | null
   fim?: string
   noites?: number
@@ -187,11 +233,15 @@ export type QuandoIr = {
   fontes: { clima: string | null; temporadas: string | null; eventos: string }
 }
 
+// Mais uma base da viagem, depois da cidade base: quantos dias ficar e até onde ir a partir dela.
+export type BaseExtra = { cidade: string; raio_km: number; dias: number; nome?: string }
+
 export type Regiao = {
   dias: number | null
   cidade_base: string | null
   raio_km: number | null
   ano: number | null
+  bases?: BaseExtra[]
 }
 
 export type Cidade = { chave: string; nome: string; regiao: string | null; populacao: number | null }
@@ -202,6 +252,7 @@ export type Viagem = Regiao & {
   nome: string
   criado_em: string
   cidade_base_nome?: string | null
+  bases?: BaseExtra[]
   curtidas?: number
   reacoes?: number | Record<TipoReacao, number>
   atracoes?: number
@@ -293,8 +344,17 @@ export const api = {
   definirDatas: (id: number, inicio: string | null, origem: string | null) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/datas`, 'PUT', { inicio, origem }),
   definirChegada: (id: number, inicio: string) => pedir<{ ok: boolean }>(`/api/viagens/${id}/datas`, 'PUT', { inicio }),
-  escolher: (id: number, tipo: 'hotel' | 'voo', item: Hotel | Voo | null) =>
-    pedir<{ ok: boolean }>(`/api/viagens/${id}/escolha`, 'PUT', { tipo, item }),
+  escolher: (id: number, tipo: 'hotel' | 'voo', item: Hotel | Voo | null, base = 0) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/escolha`, 'PUT', { tipo, item, base }),
+  alertaPreco: (id: number, ativo: boolean) => pedir<{ ok: boolean }>(`/api/viagens/${id}/alerta`, 'PUT', { ativo }),
+  conferirPraticos: (id: number) => pedir<Importacao>(`/api/viagens/${id}/praticos`, 'POST'),
+  estadoPraticos: (id: number) => pedir<Importacao>(`/api/viagens/${id}/praticos`),
+  antes: (id: number) => pedir<AntesDeIr>(`/api/viagens/${id}/antes`),
+  marcarAntes: (id: number, chave: string, feito: boolean) =>
+    pedir<{ ok: boolean }>(`/api/viagens/${id}/antes/${encodeURIComponent(chave)}`, 'PUT', { feito }),
+  avisos: (viagem?: number) => pedir<Aviso[]>(`/api/avisos${consulta({ viagem })}`),
+  avisoLido: (id: number) => pedir<{ ok: boolean }>(`/api/avisos/${id}/lido`, 'POST'),
+  endereco: () => pedir<{ url: string | null }>('/api/endereco'),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
   roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),
   modoNoite: (id: number, noturno: boolean) => pedir<{ ok: boolean }>(`/api/viagens/${id}/noturno`, 'PUT', { noturno }),

@@ -5,29 +5,40 @@ GAIA via WebEngine: o FastAPI entrega `frontend/dist` na raiz e a API em `/api`.
 """
 
 import json
+import socket
 import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import __version__, banco, cotacoes, edicoes, llm, quando, recomendacao, roteiro, temas
+from hermes import (__version__, antes, banco, cotacoes, edicoes, exportar, llm, pratico, quando, recomendacao,
+                    roteiro, temas, vigia)
 from hermes.categorias import CATEGORIAS
-from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, carregar_paises
+from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, PORTA, carregar_paises
 from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
 from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS, perguntas, texto_da_pergunta
 
 
+class BaseExtra(BaseModel):
+    """Mais uma base da viagem, depois da cidade base."""
+    cidade: str
+    raio_km: int = Field(default=80, ge=5, le=3000)
+    dias: int = Field(ge=1, le=60)
+
+
 class Regiao(BaseModel):
-    """Onde e quanto tempo: sem cidade base, o deck usa o país todo."""
+    """Onde e quanto tempo: sem cidade base, o deck usa o país todo. `dias` é o total da
+    viagem; cada base extra fica com os dias dela e a cidade base com o resto."""
     dias: int | None = Field(default=None, ge=1, le=90)
     cidade_base: str | None = None
     raio_km: int | None = Field(default=None, ge=5, le=3000)
     ano: int | None = Field(default=None, ge=2024, le=2100)
+    bases: list[BaseExtra] | None = None      # None: não mexe nas bases extras
 
 
 class MesDaViagem(BaseModel):
@@ -42,6 +53,15 @@ class DatasViagem(BaseModel):
 class Escolha(BaseModel):
     tipo: str = Field(pattern="^(hotel|voo)$")
     item: dict | None = None
+    base: int = Field(default=0, ge=0, le=20)     # de qual base é o hotel (0: a cidade base)
+
+
+class Feito(BaseModel):
+    feito: bool
+
+
+class Alerta(BaseModel):
+    ativo: bool
 
 
 class ModoNoite(BaseModel):
@@ -85,6 +105,7 @@ def criar_app(
     app = FastAPI(title="HERMES", version=__version__)
     app.state.conexao = conexao
     app.state.importacoes = importacoes
+    app.state.paises = paises
 
     def exigir_pais(codigo: str) -> None:
         if codigo not in paises:
@@ -98,6 +119,27 @@ def criar_app(
         if not existe:
             raise HTTPException(422, f"Cidade não encontrada no país: {chave}")
 
+    def gravar_bases(viagem_id: int, pais: str, corpo: Regiao) -> None:
+        """Troca as bases extras da viagem pelas do pedido (dentro da trava de quem chama)."""
+        if corpo.bases is None:
+            return
+        if corpo.bases and not corpo.cidade_base:
+            raise HTTPException(422, "Defina o destino antes de incluir outra base.")
+        if sum(b.dias for b in corpo.bases) >= (corpo.dias or recomendacao.DIAS_PADRAO):
+            raise HTTPException(422, "Os dias das outras bases precisam ser menos que o total da viagem.")
+        for base in corpo.bases:
+            exigir_cidade(pais, base.cidade)
+        antigas = {l["cidade"]: l["hospedagem"] for l in conexao.execute(
+            "SELECT cidade, hospedagem FROM viagem_base WHERE viagem_id = ?", (viagem_id,))}
+        conexao.execute("DELETE FROM viagem_base WHERE viagem_id = ?", (viagem_id,))
+        conexao.executemany(
+            "INSERT INTO viagem_base (viagem_id, ordem, cidade, raio_km, dias, hospedagem) VALUES (?, ?, ?, ?, ?, ?)",
+            [(viagem_id, ordem, b.cidade, b.raio_km, b.dias, antigas.get(b.cidade))
+             for ordem, b in enumerate(corpo.bases, start=1)])
+
+    def config_da_viagem(viagem_id: int) -> dict:
+        return paises.get(recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"], {})
+
     def exigir_viagem(viagem_id: int) -> dict:
         with banco.trava:
             linha = conexao.execute("SELECT * FROM viagem WHERE id = ?", (viagem_id,)).fetchone()
@@ -110,6 +152,27 @@ def criar_app(
         with banco.trava:
             esquema = banco.versao(conexao)
         return {"status": "ok", "versao": __version__, "esquema": esquema}
+
+    @app.get("/api/endereco")
+    def endereco():
+        """Endereço do HERMES na rede local, para abrir no celular (mesmo Wi-Fi)."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sonda:
+                sonda.connect(("10.255.255.255", 1))      # não envia nada: só descobre a interface de saída
+                ip = sonda.getsockname()[0]
+        except OSError:
+            return {"url": None}
+        return {"url": None if ip.startswith("127.") else f"http://{ip}:{PORTA}"}
+
+    @app.get("/api/avisos")
+    def listar_avisos(viagem: int | None = None):
+        """Avisos não lidos (passagem que caiu, prazo de reserva que chegou)."""
+        return vigia.avisos(conexao, viagem)
+
+    @app.post("/api/avisos/{aviso_id}/lido")
+    def aviso_lido(aviso_id: int):
+        vigia.marcar_lido(conexao, aviso_id)
+        return {"ok": True}
 
     @app.get("/api/categorias")
     def listar_categorias():
@@ -212,6 +275,7 @@ def criar_app(
                  corpo.raio_km if corpo.cidade_base else None, datetime.now().isoformat(timespec="seconds"),
                  corpo.ano),
             ).lastrowid
+            gravar_bases(viagem_id, corpo.pais, corpo)
             conexao.commit()
         return obter_viagem(viagem_id)
 
@@ -225,6 +289,10 @@ def criar_app(
                 "UPDATE viagem SET dias = ?, cidade_base = ?, raio_km = ?, ano = ? WHERE id = ?",
                 (corpo.dias, corpo.cidade_base, corpo.raio_km if corpo.cidade_base else None, corpo.ano, viagem_id),
             )
+            if not corpo.cidade_base:
+                conexao.execute("DELETE FROM viagem_base WHERE viagem_id = ?", (viagem_id,))
+            else:
+                gravar_bases(viagem_id, viagem["pais"], corpo)
             conexao.commit()
         return obter_viagem(viagem_id)
 
@@ -234,7 +302,8 @@ def criar_app(
         categoria) e os interesses são do usuário e continuam."""
         exigir_viagem(viagem_id)
         with banco.trava:
-            for tabela in ("reacao", "reacao_historico", "reacao_tipo", "evento_imperdivel", "roteiro_ajuste"):
+            for tabela in ("reacao", "reacao_historico", "reacao_tipo", "evento_imperdivel", "roteiro_ajuste",
+                           "viagem_base", "antes_feito", "preco_voo", "aviso"):
                 conexao.execute(f"DELETE FROM {tabela} WHERE viagem_id = ?", (viagem_id,))
             conexao.execute("DELETE FROM viagem WHERE id = ?", (viagem_id,))
             conexao.commit()
@@ -260,6 +329,8 @@ def criar_app(
             regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
         return {**viagem, "reacoes": {tipo: contagem.get(tipo, 0) for tipo in recomendacao.TIPOS_REACAO},
                 "cidade_base_nome": regiao["base_nome"],
+                "bases": [{"cidade": b["cidade"], "nome": b["nome"], "raio_km": b["raio_km"], "dias": b["dias"]}
+                          for b in regiao["bases"][1:]],
                 # Lugares que o deck considera (dentro do raio, ou o país todo).
                 "atracoes": len(recomendacao.listar_cards(conexao, viagem_id))}
 
@@ -327,6 +398,9 @@ def criar_app(
             if "inicio" in campos:
                 conexao.execute("UPDATE viagem SET inicio = ? WHERE id = ?",
                                 (corpo.inicio.isoformat() if corpo.inicio else None, viagem_id))
+                if corpo.inicio:      # a data manda no mês e no ano da viagem
+                    conexao.execute("UPDATE viagem SET mes = ?, ano = ? WHERE id = ?",
+                                    (corpo.inicio.month, corpo.inicio.year, viagem_id))
             if "origem" in campos:
                 conexao.execute("UPDATE viagem SET origem = ? WHERE id = ?",
                                 ((corpo.origem or "").strip() or None, viagem_id))
@@ -342,26 +416,32 @@ def criar_app(
         dados_roteiro = roteiro.montar(conexao, viagem_id, config_pais)
         tipos = [i["tipo"] for d in dados_roteiro["dias"] for i in d["itens"]]
         resultado = cotacoes.montar(conexao, viagem_id, config_pais, dados_roteiro["dias"], tipos)
-        resultado["sugestao_inicio"] = sugerir_inicio(viagem_id, dados_roteiro)
+        # Sem data definida, o roteiro já trabalha com uma chegada sugerida (véspera do primeiro evento).
+        resultado["sugestao_inicio"] = dados_roteiro["inicio"]
         resultado["mes_nome"] = dados_roteiro["mes_nome"]
         return resultado
 
-    def sugerir_inicio(viagem_id: int, dados_roteiro: dict) -> str:
-        """Chegada sugerida: a véspera do primeiro evento do roteiro, ou o dia 10 do mês da viagem."""
-        ano = edicoes.ano_da_viagem(conexao, viagem_id)
-        datas = sorted(p[0] for d in dados_roteiro["dias"] for i in d["itens"] for p in (i["evento_periodos"] or []))
-        if datas:
-            return (date.fromisoformat(datas[0]) - timedelta(days=1)).isoformat()
-        return date(ano, dados_roteiro["mes"], 10).isoformat()
+    @app.put("/api/viagens/{viagem_id}/alerta")
+    def alerta_de_preco(viagem_id: int, corpo: Alerta):
+        """Liga ou desliga o aviso de queda no preço da passagem (conferido uma vez por dia)."""
+        exigir_viagem(viagem_id)
+        with banco.trava:
+            conexao.execute("UPDATE viagem SET alerta_preco = ? WHERE id = ?", (int(corpo.ativo), viagem_id))
+            conexao.commit()
+        return {"ok": True, "ativo": corpo.ativo}
 
     @app.put("/api/viagens/{viagem_id}/escolha")
     def escolher(viagem_id: int, corpo: Escolha):
         """Guarda (ou limpa) o hotel ou a passagem escolhida; o orçamento passa a usar o preço dela."""
         exigir_viagem(viagem_id)
         coluna = "hospedagem" if corpo.tipo == "hotel" else "voo"
+        valor = json.dumps(corpo.item, ensure_ascii=False) if corpo.item else None
         with banco.trava:
-            conexao.execute(f"UPDATE viagem SET {coluna} = ? WHERE id = ?",
-                            (json.dumps(corpo.item, ensure_ascii=False) if corpo.item else None, viagem_id))
+            if corpo.tipo == "hotel" and corpo.base > 0:
+                conexao.execute("UPDATE viagem_base SET hospedagem = ? WHERE viagem_id = ? AND ordem = ?",
+                                (valor, viagem_id, corpo.base))
+            else:
+                conexao.execute(f"UPDATE viagem SET {coluna} = ? WHERE id = ?", (valor, viagem_id))
             conexao.commit()
         return {"ok": True}
 
@@ -371,6 +451,9 @@ def criar_app(
         exigir_viagem(viagem_id)
         with banco.trava:
             conexao.execute("UPDATE viagem SET mes = ? WHERE id = ?", (corpo.mes, viagem_id))
+            # Uma chegada marcada em outro mês deixa de valer: o roteiro volta a sugerir a data.
+            conexao.execute("UPDATE viagem SET inicio = NULL WHERE id = ? AND inicio IS NOT NULL "
+                            "AND CAST(substr(inicio, 6, 2) AS INTEGER) IS NOT ?", (viagem_id, corpo.mes))
             conexao.commit()
         return {"ok": True, "mes": corpo.mes}
 
@@ -380,6 +463,52 @@ def criar_app(
         exigir_viagem(viagem_id)
         pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
         return roteiro.montar(conexao, viagem_id, paises.get(pais, {}))
+
+    @app.post("/api/viagens/{viagem_id}/praticos")
+    def conferir_praticos(viagem_id: int):
+        """Começa (em segundo plano) a pesquisa de dias de fechamento, horários e reservas dos curtidos."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        if llm.disponivel() and pratico.pendentes(conexao, viagem_id):
+            importacoes.conferir_praticos(viagem_id, pais)
+        return importacoes.estado(f"viagem/{viagem_id}/praticos")
+
+    @app.get("/api/viagens/{viagem_id}/praticos")
+    def estado_praticos(viagem_id: int):
+        exigir_viagem(viagem_id)
+        return importacoes.estado(f"viagem/{viagem_id}/praticos")
+
+    @app.get("/api/viagens/{viagem_id}/antes")
+    def antes_de_ir(viagem_id: int):
+        """Lista "Antes de ir": reservas do roteiro e itens gerais do país, com a data de cada um."""
+        exigir_viagem(viagem_id)
+        return antes.montar(conexao, viagem_id, config_da_viagem(viagem_id))
+
+    @app.put("/api/viagens/{viagem_id}/antes/{chave}")
+    def marcar_antes(viagem_id: int, chave: str, corpo: Feito):
+        exigir_viagem(viagem_id)
+        antes.marcar(conexao, viagem_id, chave, corpo.feito)
+        return {"ok": True}
+
+    @app.get("/api/viagens/{viagem_id}/exportar/{formato}")
+    def exportar_roteiro(viagem_id: int, formato: str):
+        """O roteiro num arquivo para o celular: `ics` (calendário), `kml` (Google My Maps) ou `html`."""
+        viagem = exigir_viagem(viagem_id)
+        config_pais = config_da_viagem(viagem_id)
+        dados = roteiro.montar(conexao, viagem_id, config_pais)
+        nome = viagem["nome"]
+        arquivo = "".join(c if c.isalnum() else "-" for c in recomendacao._normalizar(nome)).strip("-") or "roteiro"
+        if formato == "ics":
+            corpo, tipo = exportar.ics(dados, nome, viagem_id), "text/calendar; charset=utf-8"
+        elif formato == "kml":
+            corpo, tipo = exportar.kml(dados, nome), "application/vnd.google-earth.kml+xml; charset=utf-8"
+        elif formato == "html":
+            lista = antes.montar(conexao, viagem_id, config_pais, dados_roteiro=dados)
+            return Response(exportar.html(dados, lista, nome), media_type="text/html; charset=utf-8")
+        else:
+            raise HTTPException(404, f"Formato desconhecido: {formato}")
+        return Response(corpo, media_type=tipo,
+                        headers={"Content-Disposition": f'attachment; filename="{arquivo}.{formato}"'})
 
     @app.put("/api/viagens/{viagem_id}/noturno")
     def modo_noite(viagem_id: int, corpo: ModoNoite):

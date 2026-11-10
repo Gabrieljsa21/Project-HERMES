@@ -2,13 +2,13 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.17.0 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.18.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
 
 ### Início
 
-- **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Destino" (a cidade onde a viagem começa, entre as 60 mais populosas, ou "Não definido", que usa o país todo) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
+- **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Destino" (a cidade onde a viagem começa, entre as 60 mais populosas, ou "Não definido", que usa o país todo) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Com destino definido, "+ Outra cidade na mesma viagem" inclui outra base, com o raio e os dias dela ("Dias" vira o total da viagem e a primeira base fica com o resto). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
 - **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações. "Excluir" apaga a viagem e as reações dela depois de um segundo clique em "Excluir de vez" ("Cancelar" desiste). O perfil de viagem e os interesses continuam.
 - **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
 
@@ -34,7 +34,7 @@ Para cada interesse, sempre para os "principais pontos turísticos" do país e p
 
 ### Etapas da viagem
 
-Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro** e **5 Hospedagem e custo**. A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". "Início" volta para a lista de viagens.
+Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro**, **5 Hospedagem e custo** e **6 Antes de ir**. A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". "Início" volta para a lista de viagens.
 
 ### Seleção (etapa Revisar)
 
@@ -60,7 +60,13 @@ A nota de cada mês: evento curtido +3, talvez +1, temporada boa +1 (florada, fo
 
 ### Roteiro (Fase 3)
 
-Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curtidos e os eventos curtidos do mês da viagem (o escolhido em "Quando ir", com "Escolher este mês"; sem escolha, o primeiro recomendado).
+Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curtidos e os eventos curtidos que acontecem nas datas da viagem.
+
+- **Datas:** cada dia tem data e dia da semana. O campo "Chegada" marca a data; sem ela, o HERMES usa uma chegada sugerida (a véspera do primeiro evento curtido do mês escolhido ou recomendado em "Quando ir", ou o dia 10) e avisa que é sugestão. Escolher um plano em "Quando ir" já marca a chegada.
+- **Evento no dia certo:** evento com data oficial entra no dia em que acontece (📌); se dura vários dias, de preferência no fim de semana. Evento que passa a até 10 dias das datas da viagem vira aviso ("mude a chegada para pegar").
+- **Várias bases:** os dias se dividem entre as bases, na ordem. Cada lugar entra só nos dias da base que o atende, e o primeiro dia de cada base seguinte é o do deslocamento ("Tóquio → Osaka"), com menos horas. Evento que cai num dia em que a viagem está em outra base vira aviso.
+- **Horários e dias de fechamento:** o HERMES pesquisa na web, com a fonte, os dias em que cada lugar curtido fecha, o horário e se precisa de reserva (o andamento aparece no topo). Nenhum lugar cai no dia da semana em que fecha; o que só funciona em alguns dias (os encontros de carros do Daikoku, de sexta e sábado) só entra neles; e o que fecha antes das 21h não vai para o bloco da noite. Cada item mostra "abre 10:00 às 18:00 · fecha às terças · reserva antecipada".
+- **Levar no celular:** no fim da tela, a página do roteiro (para salvar ou imprimir em PDF), o calendário (.ics, para o Google Agenda) e o mapa (.kml, para o Google My Maps), que funcionam sem o HERMES ligado. A tela mostra o endereço do HERMES na rede local para baixar pelo celular no mesmo Wi-Fi.
 
 - **Duração:** cada lugar tem uma duração pelo tipo (parque temático, o dia inteiro; montanha e parque nacional, 7h; evento, 6h; museu e castelo, 2h30; bairro, 2h; templo, santuário, jardim e torre, 1h30; loja, café e fliperama, 1h). O dia tem 9 horas; o da chegada e o da partida, 4. O deslocamento entre um lugar e o próximo entra na conta.
 - **Bate-volta:** lugar a mais de 50 km da cidade base vira um dia de bate-volta, junto com os vizinhos dele, com a ida e a volta de trem descontadas. No máximo um terço dos dias vira bate-volta, pelos mais importantes.
@@ -74,11 +80,24 @@ Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curti
 
 Etapa 5. Pede a **data de chegada** (com uma sugestão: a véspera do primeiro evento do roteiro ou o dia 10 do mês da viagem) e a **cidade de saída** (padrão: São Paulo), e mostra:
 
-- **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia.
-- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada.
-- **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher".
+- **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, transporte entre as cidades quando há mais de uma base, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia.
+- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada. A ida e a volta são pela primeira base.
+- **Avisar quando o preço cair:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço fica pelo menos 5% abaixo do menor anterior.
+- **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher". Com mais de uma base, há uma lista por base, com as datas e as noites de cada uma.
 
 O HERMES não reserva nada: o link leva ao site da oferta. As consultas ficam guardadas por 12 horas; preço muda até a reserva.
+
+### Antes de ir
+
+Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em três grupos: "Para resolver agora" (a data chegou ou chega em até 7 dias), "Mais para a frente" e "Resolvido". No topo, quantos itens já foram resolvidos.
+
+- **Reservas do roteiro:** lugares e eventos que pedem reserva ou ingresso antecipado, com "Reservar a partir de" (o dia da visita menos a antecedência achada na pesquisa; sem ela, 30 dias), como reservar e o link do site.
+- **Itens do país:** passaporte e regras de entrada, passagem, hospedagem, seguro, internet no celular e cartão de transporte (Japão); passagem, hospedagem e a taxa de Noronha (Brasil), cada um com o prazo.
+- A caixa de cada item marca como resolvido.
+
+### Avisos
+
+A tela inicial e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. "Ok" dispensa o aviso. Com `HERMES_DISCORD_WEBHOOK` no `.env` do HERMES, cada aviso novo vai também para o Discord.
 
 ### Perfil de viagem
 

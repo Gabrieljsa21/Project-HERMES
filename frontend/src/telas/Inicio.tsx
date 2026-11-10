@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Importacao, type Pais, type Regiao, type Viagem } from '../api'
+import Avisos from '../componentes/Avisos'
 import CamposRegiao from '../componentes/CamposRegiao'
 
 type Props = {
@@ -92,6 +93,7 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
   return (
     <div className="tela-inicio">
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
+      <Avisos />
 
       <section className="bloco">
         <h2>Para onde vamos?</h2>

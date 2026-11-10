@@ -1610,3 +1610,158 @@ button.perigo:hover {
   margin-bottom: 8px;
   color: #9fb0e8;
 }
+
+/* Várias bases na mesma viagem */
+
+.outras-bases {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.linha-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.linha-base select {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.linha-base .dias-base {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.selo-base {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  color: var(--texto-fraco);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.dia-roteiro.troca {
+  border-left: 3px solid var(--prata);
+}
+
+/* Datas, horários e exportação do roteiro */
+
+.chegada-roteiro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.estado.pratico {
+  color: var(--prata);
+}
+
+.links-exportar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.botao-link {
+  padding: 8px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--destaque);
+  color: var(--texto);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.botao-link:hover {
+  border-color: var(--ouro);
+  color: var(--ouro);
+}
+
+/* Avisos (passagem caiu, prazo chegou) */
+
+.avisos {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aviso-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ouro);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.aviso-item a {
+  color: var(--ouro);
+}
+
+.alerta-preco {
+  margin-bottom: 12px;
+}
+
+/* Antes de ir */
+
+.grupo-antes ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grupo-antes.agora {
+  border-left: 3px solid var(--ouro);
+}
+
+.grupo-antes.feito {
+  opacity: 0.6;
+}
+
+.item-antes {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.item-antes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.item-antes input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--ouro);
+  flex: none;
+}
+
+.item-antes a {
+  color: var(--ouro);
+  white-space: nowrap;
+}

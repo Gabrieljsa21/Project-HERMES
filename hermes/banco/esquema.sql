@@ -126,7 +126,20 @@ CREATE TABLE IF NOT EXISTS viagem (
     origem TEXT,                                -- cidade de onde sai o voo
     hospedagem TEXT,                            -- JSON do hotel escolhido
     voo TEXT,                                   -- JSON da passagem escolhida
-    noturno INTEGER NOT NULL DEFAULT 0          -- "Sou da noite": o roteiro ganha um bloco da noite por dia
+    noturno INTEGER NOT NULL DEFAULT 0,         -- "Sou da noite": o roteiro ganha um bloco da noite por dia
+    alerta_preco INTEGER NOT NULL DEFAULT 1     -- avisa quando a passagem das datas escolhidas cair
+);
+
+-- Outras bases da viagem, depois da cidade base (`viagem.cidade_base`, a primeira): a viagem
+-- passa `dias` em cada uma, na ordem. Os dias da primeira são o total menos os destas.
+CREATE TABLE IF NOT EXISTS viagem_base (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    ordem INTEGER NOT NULL,               -- 1, 2, 3...
+    cidade TEXT NOT NULL REFERENCES cidade(chave),
+    raio_km INTEGER NOT NULL,
+    dias INTEGER NOT NULL,
+    hospedagem TEXT,                      -- JSON do hotel escolhido nesta base
+    PRIMARY KEY (viagem_id, ordem)
 );
 
 -- Última reação vale; o histórico completo fica em reacao_historico.
@@ -251,6 +264,50 @@ CREATE TABLE IF NOT EXISTS roteiro_ajuste (
     chave TEXT NOT NULL,
     dia INTEGER NOT NULL,
     PRIMARY KEY (viagem_id, chave)
+);
+
+-- O que saber para visitar um lugar (pesquisa na web por IA, com a fonte): dias em que fecha,
+-- dias em que vale ir, horário e se precisa de reserva ou ingresso antecipado.
+CREATE TABLE IF NOT EXISTS pratico (
+    chave TEXT PRIMARY KEY,               -- atracao.chave
+    fecha TEXT,                           -- JSON: dias da semana em que fecha (0 = segunda ... 6 = domingo)
+    melhor TEXT,                          -- JSON: dias da semana em que funciona ou vale ir, se forem só alguns
+    horario TEXT,                         -- "10:00-17:00"
+    reserva INTEGER NOT NULL DEFAULT 0,   -- precisa reservar ou comprar ingresso antes
+    antecedencia_dias INTEGER,            -- com quantos dias de antecedência a venda abre ou convém comprar
+    como TEXT,                            -- uma frase sobre como reservar
+    fonte_url TEXT,
+    verificado_em TEXT NOT NULL
+);
+
+-- Itens da lista "Antes de ir" que o usuário já resolveu.
+CREATE TABLE IF NOT EXISTS antes_feito (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    chave TEXT NOT NULL,
+    PRIMARY KEY (viagem_id, chave)
+);
+
+-- Menor preço da passagem das datas da viagem, um por dia (alerta de queda).
+CREATE TABLE IF NOT EXISTS preco_voo (
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    dia TEXT NOT NULL,                    -- AAAA-MM-DD da consulta
+    consulta TEXT NOT NULL,               -- origem, destino e datas: preço de outra data não se compara
+    preco INTEGER NOT NULL,
+    link TEXT,
+    PRIMARY KEY (viagem_id, dia)
+);
+
+-- Avisos para o usuário (passagem caiu, prazo de reserva chegou). Um por (viagem, tipo, chave).
+CREATE TABLE IF NOT EXISTS aviso (
+    id INTEGER PRIMARY KEY,
+    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    tipo TEXT NOT NULL,                   -- 'preco' ou 'prazo'
+    chave TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    link TEXT,
+    criado_em TEXT NOT NULL,
+    lido INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (viagem_id, tipo, chave)
 );
 
 -- Cache das cotações (Trivago, Kiwi, câmbio): a mesma consulta não repete por algumas horas.

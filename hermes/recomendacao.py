@@ -244,22 +244,61 @@ def _card(linha: sqlite3.Row) -> dict:
     }
 
 
+DIAS_PADRAO = 7
+
+
 def regiao_da_viagem(conexao: sqlite3.Connection, viagem_id: int) -> dict:
-    """País e, se a viagem tiver, cidade base (nome e coordenadas) e raio em km."""
-    linha = conexao.execute(
-        "SELECT v.pais, v.raio_km, v.cidade_base, v.ano, v.mes, c.nome AS base_nome, c.latitude AS base_lat, c.longitude AS base_lon "
-        "FROM viagem v LEFT JOIN cidade c ON c.chave = v.cidade_base WHERE v.id = ?",
-        (viagem_id,),
-    ).fetchone()
-    if linha is None:
-        raise KeyError(viagem_id)
-    return dict(linha)
+    """País e, se a viagem tiver, cidade base (nome e coordenadas) e raio em km.
+
+    `bases` lista todas as bases da viagem, na ordem: a cidade base e as de `viagem_base`,
+    cada uma com nome, coordenadas, raio e dias. Sem cidade base, fica vazia (o país todo).
+    """
+    with banco.trava:
+        linha = conexao.execute(
+            "SELECT v.pais, v.raio_km, v.cidade_base, v.ano, v.mes, v.dias, c.nome AS base_nome, "
+            "c.latitude AS base_lat, c.longitude AS base_lon "
+            "FROM viagem v LEFT JOIN cidade c ON c.chave = v.cidade_base WHERE v.id = ?",
+            (viagem_id,),
+        ).fetchone()
+        if linha is None:
+            raise KeyError(viagem_id)
+        extras = conexao.execute(
+            "SELECT b.cidade, b.raio_km, b.dias, c.nome, c.latitude AS lat, c.longitude AS lon "
+            "FROM viagem_base b JOIN cidade c ON c.chave = b.cidade WHERE b.viagem_id = ? ORDER BY b.ordem",
+            (viagem_id,)).fetchall()
+    regiao = dict(linha)
+    regiao["bases"] = []
+    if regiao["base_lat"] is not None:
+        total = regiao["dias"] or DIAS_PADRAO
+        regiao["bases"] = [{"cidade": regiao["cidade_base"], "nome": regiao["base_nome"], "lat": regiao["base_lat"],
+                            "lon": regiao["base_lon"], "raio_km": regiao["raio_km"],
+                            "dias": max(1, total - sum(e["dias"] for e in extras))}]
+        regiao["bases"] += [dict(e) for e in extras]
+    return regiao
 
 
-def _na_regiao(card: dict, regiao: dict) -> bool:
-    if regiao["base_lat"] is None or not regiao["raio_km"]:
+def base_mais_perto(regiao: dict, latitude: float | None, longitude: float | None) -> tuple[int | None, int]:
+    """(distância em km, índice da base) da base que atende o ponto: a mais perto entre as que o
+    têm dentro do raio; fora de todas, a mais perto. Sem bases ou sem coordenada: (None, 0)."""
+    if not regiao["bases"] or latitude is None:
+        return None, 0
+    distancias = [distancia_km(b["lat"], b["lon"], latitude, longitude) for b in regiao["bases"]]
+    dentro = [i for i, b in enumerate(regiao["bases"]) if b["raio_km"] and distancias[i] <= b["raio_km"]]
+    indice = min(dentro or range(len(distancias)), key=lambda i: distancias[i])
+    return round(distancias[indice]), indice
+
+
+def fora_da_regiao(regiao: dict, distancia: int | None, indice: int) -> bool:
+    """O ponto fica fora do raio de todas as bases (com base e raio definidos)."""
+    if not regiao["bases"] or not regiao["raio_km"] or distancia is None:
+        return False
+    return distancia > regiao["bases"][indice]["raio_km"]
+
+
+def na_regiao(card: dict, regiao: dict) -> bool:
+    if not regiao["bases"] or not regiao["raio_km"]:
         return True
-    return card["distancia_km"] is not None and card["distancia_km"] <= regiao["raio_km"]
+    return card["distancia_km"] is not None and not fora_da_regiao(regiao, card["distancia_km"], card["base"])
 
 
 def _combina(card: dict, categoria: str | None, busca: str | None) -> bool:
@@ -279,8 +318,8 @@ def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | N
     (o deck), só entram os que estão dentro do raio. A lista de uma reação
     (a seleção) mostra tudo o que já recebeu aquela reação, mesmo fora do raio.
     """
+    regiao = regiao_da_viagem(conexao, viagem_id)
     with banco.trava:
-        regiao = regiao_da_viagem(conexao, viagem_id)
         linhas = conexao.execute(_CONSULTA_CARDS + " ORDER BY a.popularidade DESC, a.nome",
                                  {"viagem": viagem_id, "pais": regiao["pais"]}).fetchall()
     # Erros conhecidos da pesquisa (lugar fechado, evento extinto) ficam fora de tudo.
@@ -288,11 +327,10 @@ def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | N
     cards = [_card(linha) for linha in linhas if linha["chave"] not in ignorados]
     _marcar_bairros(cards)
     for card in cards:
-        card["distancia_km"] = (
-            round(distancia_km(regiao["base_lat"], regiao["base_lon"], card["latitude"], card["longitude"]))
-            if regiao["base_lat"] is not None and card["latitude"] is not None else None)
+        # Com mais de uma base, vale a base que atende o lugar (`base`: a posição dela na viagem).
+        card["distancia_km"], card["base"] = base_mais_perto(regiao, card["latitude"], card["longitude"])
     if reacao in (None, "sem"):
-        cards = [c for c in cards if _na_regiao(c, regiao)]
+        cards = [c for c in cards if na_regiao(c, regiao)]
     if reacao == "sem":
         cards = [c for c in cards if c["reacao"] is None]
     elif reacao:

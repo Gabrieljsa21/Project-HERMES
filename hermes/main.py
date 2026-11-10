@@ -4,6 +4,7 @@ import sys
 
 import uvicorn
 
+from hermes import vigia
 from hermes.api import criar_app
 from hermes.config import HOST, PORTA, RAIZ
 
@@ -47,7 +48,9 @@ def _garantir_saida() -> None:
 
 def main() -> None:
     _garantir_saida()
-    uvicorn.run(criar_app(), host=HOST, port=PORTA)
+    app = criar_app()
+    vigia.iniciar(app.state.conexao, app.state.paises)
+    uvicorn.run(app, host=HOST, port=PORTA)
 
 
 if __name__ == "__main__":

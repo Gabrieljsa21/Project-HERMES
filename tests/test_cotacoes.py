@@ -59,7 +59,7 @@ def test_montar_orcamento_em_faixa(catalogo, monkeypatch):
     assert partes["passagem"] == [9500, 12000] and partes["hospedagem"] == [600, 1500]
     assert partes["comida"] == [840, 1680] and partes["ingressos"] == [80, 120]
     assert resultado["orcamento"]["total"][0] == 9500 + 600 + 840 + 280 + 80
-    escolhido = cotacoes.orcamento([], [], {}, {"hotel": {"total": 2400}, "voo": {"preco": 9800}})
+    escolhido = cotacoes.orcamento([], [([], {"total": 2400})], {}, {"preco": 9800})
     assert escolhido["total"] == [12200, 12200]
 
 

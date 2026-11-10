@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Categoria, type Pais, type Saude, type Viagem } from './api'
 import type { Etapa } from './componentes/Etapas'
+import AntesDeIr from './telas/AntesDeIr'
 import Deck from './telas/Deck'
 import Inicio from './telas/Inicio'
 import Interesses from './telas/Interesses'
@@ -17,14 +18,16 @@ type Tela =
   | { nome: 'quando'; viagem: Viagem }
   | { nome: 'roteiro'; viagem: Viagem }
   | { nome: 'orcamento'; viagem: Viagem }
+  | { nome: 'antes'; viagem: Viagem }
 
 // Cada etapa da viagem é uma tela; as que ainda não existem não navegam.
-const TELA_DA_ETAPA: Partial<Record<Etapa, 'deck' | 'selecao' | 'quando' | 'roteiro' | 'orcamento'>> = {
+const TELA_DA_ETAPA: Partial<Record<Etapa, 'deck' | 'selecao' | 'quando' | 'roteiro' | 'orcamento' | 'antes'>> = {
   descobrir: 'deck',
   revisar: 'selecao',
   quando: 'quando',
   roteiro: 'roteiro',
   orcamento: 'orcamento',
+  antes: 'antes',
 }
 
 function App() {
@@ -101,6 +104,10 @@ function App() {
       )}
       {tela.nome === 'orcamento' && (
         <Hospedagem viagem={tela.viagem} aoInicio={() => setTela({ nome: 'inicio' })}
+          aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)} />
+      )}
+      {tela.nome === 'antes' && (
+        <AntesDeIr viagem={tela.viagem} aoInicio={() => setTela({ nome: 'inicio' })}
           aoIrEtapa={(etapa) => irEtapa(etapa, tela.viagem)} />
       )}
       {tela.nome === 'roteiro' && (

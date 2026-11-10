@@ -67,18 +67,18 @@ def _com_edicao(evento: dict, edicao: dict | None, regiao: dict, marcados: set[s
     """O evento com a próxima edição (datas, local, fonte), se houver, e o peso no mês."""
     dados = {**evento, "imperdivel": evento["chave"] in marcados, "edicao": None}
     if edicao and edicao.get("inicio"):
-        distancia = (round(distancia_km(regiao["base_lat"], regiao["base_lon"], edicao["latitude"], edicao["longitude"]))
-                     if regiao["base_lat"] is not None and edicao.get("latitude") is not None else None)
+        distancia, base = recomendacao.base_mais_perto(regiao, edicao.get("latitude"), edicao.get("longitude"))
         dados["edicao"] = {campo: edicao[campo] for campo in ("inicio", "fim", "local", "cidade", "situacao", "fonte_url")}
         dados["edicao"]["distancia_km"] = distancia
+        dados["edicao"]["fora"] = recomendacao.fora_da_regiao(regiao, distancia, base)
+        dados["edicao"]["base_nome"] = regiao["bases"][base]["nome"] if regiao["bases"] else None
+        dados["edicao"]["raio_km"] = regiao["bases"][base]["raio_km"] if regiao["bases"] else None
         dados["edicao"]["periodos"] = [{"inicio": i, "fim": f} for i, f in edicoes.periodos(edicao)]
         dados["meses"] = edicoes.meses_da_edicao(edicao)
     dados["peso"] = PESO_IMPERDIVEL if dados["imperdivel"] else PESO_EVENTO[evento["reacao"]]
     # Edição fora do raio (AnimeJapan 2027 em Osaka, numa viagem a partir de Tóquio): vale um bate-volta
     # longo, então pesa como "talvez", a menos que seja imperdível.
-    fora = (dados["edicao"] and dados["edicao"]["distancia_km"] is not None and regiao["raio_km"]
-            and dados["edicao"]["distancia_km"] > regiao["raio_km"])
-    if fora and not dados["imperdivel"]:
+    if dados["edicao"] and dados["edicao"]["fora"] and not dados["imperdivel"]:
         dados["peso"] = PESO_EVENTO["talvez"]
     return dados
 
@@ -107,7 +107,7 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
     interesses = recomendacao.interesses(conexao)
     temporadas = [t for t in config_pais.get("temporadas", [])
                   if (not t.get("tema") or t["tema"] in interesses)
-                  and (not t.get("cidades") or regiao["cidade_base"] in t["cidades"])]
+                  and (not t.get("cidades") or {b["cidade"] for b in regiao["bases"]} & set(t["cidades"]))]
 
     meses = []
     for numero in range(1, 13):
@@ -131,7 +131,7 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
         viagem = conexao.execute("SELECT dias, inicio FROM viagem WHERE id = ?", (viagem_id,)).fetchone()
     dias = viagem["dias"] or 7
     return {
-        "cidade": regiao["base_nome"],
+        "cidade": juntar([b["nome"] for b in regiao["bases"]]) if regiao["bases"] else None,
         "ano": ano,
         "mes_escolhido": regiao.get("mes"),
         # Linhas do calendário: as temporadas que valem para a viagem, na ordem da config.
@@ -195,12 +195,10 @@ def planos(eventos: list[dict], meses: list[dict], dias: int, regiao: dict) -> l
             mes = por_numero[janela[0]]
             inicios = [j[1] for _, j in grupo if j[1]]
             chegada = (date.fromisoformat(min(inicios)) - timedelta(days=1)).isoformat() if inicios else None
-            raio = regiao.get("raio_km")
             resultado.append({
                 "mes": janela[0], "mes_nome": NOMES_MES[janela[0] - 1], "nota": mes["nota"], "chegada": chegada,
                 "eventos": [{"chave": e["chave"], "nome": e["nome"], "imperdivel": e["imperdivel"], "inicio": j[1],
-                             "fim": j[2], "fora_da_regiao": bool(e["edicao"] and e["edicao"]["distancia_km"] and raio
-                                                                 and e["edicao"]["distancia_km"] > raio)}
+                             "fim": j[2], "fora_da_regiao": bool(e["edicao"] and e["edicao"]["fora"])}
                             for e, j in sorted(grupo, key=lambda par: par[1][1] or "")],
                 "boas": [a["rotulo"] for a in mes["avisos"] if a["efeito"] > 0],
                 "ruins": [a["rotulo"] for a in mes["avisos"] if a["efeito"] < 0],
@@ -237,11 +235,12 @@ def _conflitos(eventos: list[dict], meses: list[dict], restricoes: dict, recomen
     # Edição fora da região da viagem (a AnimeJapan 2027 é em Osaka, não em Tóquio).
     for evento in curtidos:
         edicao = evento["edicao"]
-        if edicao and edicao["distancia_km"] is not None and regiao["raio_km"] and edicao["distancia_km"] > regiao["raio_km"]:
+        if edicao and edicao["fora"]:
             onde = ", ".join(filter(None, [edicao["local"], edicao["cidade"]]))
             conflitos.append({"tipo": "fora_da_regiao", "texto": (
                 f"{evento['nome']} ({_datas(edicao)}) é em {onde}, a {edicao['distancia_km']} km de "
-                f"{regiao['base_nome']}: fora do raio de {regiao['raio_km']} km da viagem.")})
+                f"{edicao['base_nome']}: fora do raio de {edicao['raio_km']} km. Dá para incluir "
+                f"{edicao['cidade'] or 'essa cidade'} como mais uma base da viagem, em \"Destino\".")})
 
     # Eventos curtidos que não cabem na mesma viagem.
     if curtidos and not set.intersection(*(set(e["meses"]) for e in curtidos)):

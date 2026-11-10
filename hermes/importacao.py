@@ -64,6 +64,14 @@ class Importacoes:
                                                                  progresso),
                              "Datas conferidas")
 
+    def conferir_praticos(self, viagem_id: int, pais: str) -> bool:
+        """Dias de fechamento, horários e reservas dos lugares curtidos da viagem (pesquisa na web)."""
+        from hermes import pratico
+        return self._iniciar(f"viagem/{viagem_id}/praticos",
+                             lambda progresso: pratico.atualizar(self.conexao, viagem_id, self.paises[pais], pais,
+                                                                 progresso),
+                             "Horários e reservas conferidos")
+
     def pesquisar_temas(self, pais: str) -> bool:
         """Pesquisa dos principais pontos e dos temas de interesse que faltam no país."""
         return self._iniciar(f"{pais}/temas",

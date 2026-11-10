@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type ItemRoteiro, type Roteiro as DadosRoteiro, type Viagem } from '../api'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
+import { usePraticos } from '../componentes/usePraticos'
 
 type Props = {
   viagem: Viagem
@@ -19,6 +20,18 @@ function datasEvento(item: ItemRoteiro): string | null {
   ).join(' e ')
 }
 
+const PLURAL_SEMANA = ['segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos']
+
+function dataCurta(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+}
+
+// "fecha às segundas e terças", "só às sextas e sábados"
+function diasDaSemana(dias: number[]): string {
+  const nomes = dias.map((d) => PLURAL_SEMANA[d])
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes.join('')
+}
+
 // Etapa 4: os dias da viagem, com os lugares agrupados por proximidade.
 export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
   const [dados, setDados] = useState<DadosRoteiro | null>(null)
@@ -29,6 +42,22 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
   }, [viagem.id])
 
   useEffect(carregar, [carregar])
+
+  const conferindo = usePraticos(viagem.id, dados?.praticos_pendentes ?? 0, carregar)
+  const [endereco, setEndereco] = useState<string | null>(null)
+  useEffect(() => {
+    api.endereco().then((e) => setEndereco(e.url)).catch(() => undefined)
+  }, [])
+
+  async function mudarChegada(valor: string) {
+    if (!valor) return
+    try {
+      await api.definirChegada(viagem.id, valor)
+      carregar()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
 
   async function alternarNoite() {
     if (!dados) return
@@ -81,12 +110,20 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
       <li key={item.chave} className={item.travado ? 'item-roteiro travado' : 'item-roteiro'}>
         {item.imagem ? <img src={item.imagem.url} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
         <div className="info-opcao">
-          <strong>{item.nome}{item.travado ? ' 🔒' : ''}</strong>
+          <strong>{item.nome}{item.travado ? ' 🔒' : ''}{item.data_fixa ? ' 📌' : ''}</strong>
           <span className="estado">
             {[item.tipo_nome ?? item.categoria_nome, horas(item.horas), item.bairro ? `em ${item.bairro}` : item.cidade,
               item.distancia_base_km > 1 ? `${item.distancia_base_km} km da base` : null, datas && `dias ${datas}`]
               .filter(Boolean).join(' · ')}
           </span>
+          {(item.horario || item.fecha.length > 0 || item.melhor.length > 0 || item.reserva) && (
+            <span className="estado pratico">
+              {[item.horario && `abre ${item.horario.replace('-', ' às ')}`,
+                item.fecha.length > 0 && `fecha às ${diasDaSemana(item.fecha)}`,
+                item.melhor.length > 0 && `só às ${diasDaSemana(item.melhor)}`,
+                item.reserva && 'reserva antecipada'].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </div>
         {seletor(item, diaAtual)}
       </li>
@@ -106,13 +143,30 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
         <div className="roteiro">
           <section className="resumo-quando">
             <span className="categoria">
-              {dados.numero_dias} dias em {dados.mes_nome}{dados.cidade ? `, a partir de ${dados.cidade}` : ''}
+              {dados.numero_dias} dias, de {dataCurta(dados.inicio)} a {dataCurta(dados.fim)}
+              {dados.cidade ? `, a partir de ${dados.cidade}` : ''}
             </span>
+            <label className="chegada-roteiro">
+              <span className="estado">Chegada</span>
+              <input type="date" value={dados.inicio} onChange={(e) => mudarChegada(e.target.value)} />
+              {!dados.datas_definidas && (
+                <span className="estado">
+                  Data sugerida pelo HERMES ({dados.mes_escolhido ? 'mês escolhido' : 'mês recomendado'} em "Quando ir").
+                  Escolha um plano lá ou marque a chegada aqui.
+                </span>
+              )}
+            </label>
             <p className="estado">
-              {dados.mes_escolhido ? 'Mês escolhido em "Quando ir".' : 'Mês recomendado em "Quando ir"; escolha outro lá se quiser.'}
-              {' '}Os lugares de cada dia ficam perto uns dos outros; os longe viram bate-volta. Use "Mover para" para
-              trocar um lugar de dia (ele fica travado 🔒) ou tirar do roteiro.
+              Os lugares de cada dia ficam perto uns dos outros; os longe viram bate-volta. Evento com data oficial entra
+              no dia em que acontece (📌) e nenhum lugar cai no dia da semana em que fecha. Use "Mover para" para trocar
+              um lugar de dia (ele fica travado 🔒) ou tirar do roteiro.
             </p>
+            {dados.bases.length > 0 && (
+              <p className="estado">
+                {dados.bases.map((b) => `${b.nome}: ${b.dias} ${b.dias === 1 ? 'dia' : 'dias'}`).join(' → ')}
+              </p>
+            )}
+            {conferindo && <p className="aviso-pesquisa">{conferindo}</p>}
             {dados.avisos.map((a) => <p key={a} className="alerta-evento">{a}</p>)}
             <label className="interruptor-noite">
               <input type="checkbox" checked={dados.noturno} onChange={alternarNoite} />
@@ -147,7 +201,10 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
           {dados.dias.map((dia) => (
             <section key={dia.numero} className={`dia-roteiro ${dia.tipo}`}>
               <header>
-                <strong>Dia {dia.numero} · {dia.titulo}</strong>
+                <strong>
+                  Dia {dia.numero} · {dataCurta(dia.data)} ({dia.semana}) · {dia.titulo}
+                  {dia.base && dia.tipo !== 'troca' ? <span className="selo-base">{dia.base}</span> : null}
+                </strong>
                 <span className={dia.horas > dia.capacidade ? 'pontos ruim' : 'pontos'}>
                   {horas(dia.horas)} de {horas(dia.capacidade)}
                 </span>
@@ -178,6 +235,23 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
               <ol>{dados.removidos.map((i) => linhaItem(i, 0))}</ol>
             </section>
           )}
+
+          <section className="resumo-quando exportar">
+            <span className="categoria">Levar no celular</span>
+            <p className="estado">O roteiro em arquivos que funcionam sem o HERMES ligado, inclusive sem internet.</p>
+            <div className="links-exportar">
+              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/html`} target="_blank" rel="noreferrer">
+                Página do roteiro
+              </a>
+              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/ics`}>Calendário (.ics)</a>
+              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/kml`}>Mapa (.kml)</a>
+            </div>
+            <p className="estado">
+              A página abre em qualquer navegador: salve-a ou imprima em PDF. O calendário entra no Google Agenda; o
+              mapa, no Google My Maps (os pontos aparecem no Google Maps do celular).
+              {endereco ? ` No mesmo Wi-Fi, abra ${endereco} no celular e baixe por lá.` : ''}
+            </p>
+          </section>
         </div>
       )}
       <RodapeEtapa atual="roteiro" aoIr={aoIrEtapa} />

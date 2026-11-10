@@ -4,6 +4,23 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-09
+
+Pedido do usuário, depois de seis sugestões de melhoria: "todos os 6 sao validos, aplique todos".
+
+### Adicionado
+
+- **Mais de uma base na mesma viagem** - em "Destino", "+ Outra cidade na mesma viagem" inclui outra base, com o raio e os dias dela (tabela `viagem_base`; "Dias" vira o total e a primeira base fica com o resto). O deck passa a mostrar os lugares de todas as bases, cada lugar pertence à base que o atende, e o roteiro divide os dias entre elas, na ordem; o primeiro dia de cada base seguinte é o do deslocamento ("Tóquio → Osaka"), com menos horas. A hospedagem busca um hotel por base, com as datas de cada uma, e o custo ganha "Entre as cidades" (estimativa por quilômetro, `custos.entre_bases_km`). O "Quando ir" considera todas as bases para dizer se um evento fica fora da região e para as temporadas regionais.
+- **Eventos no dia exato** - cada dia do roteiro tem data e dia da semana. Evento com data oficial entra no dia em que acontece (📌), de preferência no fim de semana quando dura vários dias; evento fora das datas da viagem sai do roteiro e, se passa a até 10 dias delas, vira aviso. Sem chegada definida, o roteiro usa uma chegada sugerida (a véspera do primeiro evento do mês, ou o dia 10) e a chegada pode ser marcada no próprio roteiro. A data de chegada passa a mandar no mês e no ano da viagem; trocar o mês desmarca uma chegada de outro mês.
+- **Horários de funcionamento** (`hermes/pratico.py`, tabela `pratico`) - pesquisa na web por IA, em lotes de 5 lugares curtidos, com a fonte: dias da semana em que fecha, dias em que funciona (quando são só alguns), horário e se precisa de reserva. O roteiro não coloca um lugar no dia em que ele fecha, só coloca nos dias certos o que funciona em alguns (os encontros do Daikoku, de sexta e sábado, em `melhores_dias`) e não põe no bloco da noite o que fecha antes das 21h. Com os dados reais: o Zoológico de Ueno saiu da segunda, o Castelo Edo (fecha às segundas e sextas) ficou no domingo e o Tokyo Game Show foi para o sábado.
+- **Etapa 6, "Antes de ir"** (`hermes/antes.py`) - lista do que resolver antes da viagem, com a data de cada item e uma caixa para marcar como resolvido: as reservas e ingressos dos lugares do roteiro (a partir de quando reservar: o dia da visita menos a antecedência pesquisada) e os itens do país (`antes_de_ir` em `config/paises.json`: passaporte, passagem, hospedagem, seguro, internet, cartão de transporte).
+- **Alerta de preço da passagem** (`hermes/vigia.py`) - uma vez por dia, o HERMES consulta a passagem das datas de cada viagem futura, guarda o menor preço do dia (`preco_voo`) e cria um aviso quando ele fica pelo menos 5% abaixo do menor já visto. A mesma passada avisa quando a data de um item de "Antes de ir" chega. Os avisos aparecem na tela inicial e nas etapas 5 e 6, com "Ok" para dispensar; com `HERMES_DISCORD_WEBHOOK` no `.env`, vão também para o Discord. O interruptor "Avisar quando o preço cair" fica na etapa 5, ligado por padrão.
+- **Roteiro para o celular** (`hermes/exportar.py`) - no fim do roteiro, "Levar no celular": a página do roteiro (HTML sem scripts, para salvar ou imprimir em PDF), o calendário (.ics, um compromisso por dia) e o mapa (.kml, um ponto por lugar, em pastas por dia, para o Google My Maps). A tela mostra o endereço do HERMES na rede local para baixar pelo celular.
+
+### Alterado
+
+- Esquema 14: `viagem.alerta_preco` e as tabelas `viagem_base`, `pratico`, `antes_feito`, `preco_voo` e `aviso`.
+
 ## [0.17.0] - 2026-11-07
 
 ### Adicionado

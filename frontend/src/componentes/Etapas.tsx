@@ -1,4 +1,4 @@
-export type Etapa = 'descobrir' | 'revisar' | 'quando' | 'roteiro' | 'orcamento'
+export type Etapa = 'descobrir' | 'revisar' | 'quando' | 'roteiro' | 'orcamento' | 'antes'
 
 // Etapas da viagem, na ordem, como num checkout. As que ainda não existem
 // aparecem apagadas, com "em breve", para o usuário saber o que vem depois.
@@ -8,6 +8,7 @@ export const ETAPAS: { codigo: Etapa; nome: string; pronta: boolean }[] = [
   { codigo: 'quando', nome: 'Quando ir', pronta: true },
   { codigo: 'roteiro', nome: 'Roteiro', pronta: true },
   { codigo: 'orcamento', nome: 'Hospedagem e custo', pronta: true },
+  { codigo: 'antes', nome: 'Antes de ir', pronta: true },
 ]
 
 export function proximaEtapa(atual: Etapa): (typeof ETAPAS)[number] | null {

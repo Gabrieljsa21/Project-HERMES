@@ -13,6 +13,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Clima histórico | Open-Meteo Historical Weather API | - | 2 |
 | Eventos | Recorrentes: sugeridos pelo LLM e confirmados no Wikidata, com mês sugerido pelo LLM (**em uso desde a 0.7.0**); datas oficiais: páginas oficiais (ICS, RSS, extração com LLM) | Ticketmaster Discovery, Wikipedia/Wikivoyage | 1 e 2 |
 | Rotas | OSRM | OpenStreetMap | 3 |
+| Horários, dias de fechamento e reservas | Pesquisa na web pelo LLM (`browser_search` do `gpt-oss-120b`), com a URL da fonte por lugar (**em uso desde a 0.18.0**) | `opening_hours` do OpenStreetMap (a fazer) | 3 |
 | Hospedagem | Trivago MCP (preço real por datas, inclui anúncios do Airbnb) | Faixas do Wikivoyage, links de busca | 4 |
 | Passagens aéreas | Kiwi MCP | Skiplagged MCP (calendário de preços) | 4 |
 | Preço de hotel por mês (época mais barata) | Trivago MCP (`destination-price-trends`) | - | 2 |

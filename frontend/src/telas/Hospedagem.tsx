@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Hospedagem as Dados, type Hotel, type Viagem, type Voo } from '../api'
+import Avisos from '../componentes/Avisos'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
 const ROTULOS: Record<string, string> = {
   passagem: 'Passagem (ida e volta)',
   hospedagem: 'Hospedagem',
+  entre_bases: 'Entre as cidades, ida e volta (estimativa)',
   comida: 'Comida (estimativa)',
   transporte: 'Transporte local (estimativa)',
   ingressos: 'Ingressos do roteiro (estimativa)',
@@ -63,17 +65,32 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
     }
   }
 
-  async function escolher(tipo: 'hotel' | 'voo', item: Hotel | Voo | null) {
+  async function escolher(tipo: 'hotel' | 'voo', item: Hotel | Voo | null, base = 0) {
     try {
-      await api.escolher(viagem.id, tipo, item)
+      await api.escolher(viagem.id, tipo, item, base)
       carregar()
     } catch (e) {
       setErro((e as Error).message)
     }
   }
 
-  const hotelEscolhido = dados?.escolhidos.hotel
+  async function alternarAlerta() {
+    if (!dados) return
+    const ativo = !dados.precos.alerta
+    setDados({ ...dados, precos: { ...dados.precos, alerta: ativo } })   // resposta na hora
+    try {
+      await api.alertaPreco(viagem.id, ativo)
+    } catch (e) {
+      setErro((e as Error).message)
+      carregar()
+    }
+  }
+
+  const hotelEscolhido = dados?.bases.some((b) => b.escolhido)
   const vooEscolhido = dados?.escolhidos.voo
+  const historico = dados?.precos.historico ?? []
+  const menor = historico.length ? historico.reduce((a, b) => (b.preco < a.preco ? b : a)) : null
+  const hoje = historico.length ? historico[historico.length - 1] : null
 
   return (
     <div className="tela-etapa">
@@ -83,6 +100,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
         <span className="espaco-barra" />
       </header>
       <Etapas atual="orcamento" aoIr={aoIrEtapa} />
+      <Avisos viagem={viagem.id} />
       {erro && <div className="aviso erro" onClick={() => setErro(null)}>{erro}</div>}
 
       <section className="resumo-quando form-datas">
@@ -105,8 +123,10 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
         )}
         {dados?.fim && (
           <p className="estado">
-            {dados.dias} dias, {dados.noites} noites: {dataCurta(dados.inicio)} a {dataCurta(dados.fim)}. Hotel{' '}
-            {dados.ponto?.descricao}.
+            {dados.dias} dias, {dados.noites} noites: {dataCurta(dados.inicio)} a {dataCurta(dados.fim)}.
+            {dados.bases.length > 1
+              ? ` ${dados.bases.map((b) => `${b.nome}: ${b.noites} ${b.noites === 1 ? 'noite' : 'noites'}`).join(' · ')}.`
+              : ` Hotel ${dados.ponto?.descricao ?? ''}.`}
           </p>
         )}
       </section>
@@ -132,6 +152,26 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
       {dados && dados.voos.length > 0 && (
         <section className="bloco-cotacao">
           <h3>Passagens</h3>
+          <div className="alerta-preco">
+            <label className="interruptor-noite">
+              <input type="checkbox" checked={dados.precos.alerta} onChange={alternarAlerta} />
+              <span>
+                <strong>Avisar quando o preço cair</strong>
+                <span className="estado">
+                  O HERMES confere a passagem destas datas uma vez por dia e avisa quando ela ficar pelo menos 5% abaixo
+                  do menor preço já visto.
+                </span>
+              </span>
+            </label>
+            {hoje && menor && (
+              <p className="estado">
+                Menor preço hoje: <strong>{reais(hoje.preco)}</strong>
+                {historico.length > 1
+                  ? ` · menor em ${historico.length} dias de acompanhamento: ${reais(menor.preco)} (${dataCurta(menor.dia)})`
+                  : ' · primeiro dia de acompanhamento'}
+              </p>
+            )}
+          </div>
           <ul>
             {dados.voos.map((v) => {
               const escolhido = vooEscolhido?.link === v.link
@@ -161,12 +201,16 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
         </section>
       )}
 
-      {dados && dados.hoteis.length > 0 && (
-        <section className="bloco-cotacao">
-          <h3>Hotéis</h3>
+      {dados && dados.bases.filter((b) => b.hoteis.length > 0).map((base) => (
+        <section key={base.indice} className="bloco-cotacao">
+          <h3>
+            {dados.bases.length > 1
+              ? `Hotéis em ${base.nome} · ${dataCurta(base.chegada)} a ${dataCurta(base.saida)} (${base.noites} ${base.noites === 1 ? 'noite' : 'noites'})`
+              : 'Hotéis'}
+          </h3>
           <ul>
-            {dados.hoteis.map((h) => {
-              const escolhido = hotelEscolhido?.id === h.id
+            {base.hoteis.map((h) => {
+              const escolhido = base.escolhido?.id === h.id
               return (
                 <li key={h.id} className={escolhido ? 'cotacao com-foto escolhida' : 'cotacao com-foto'}>
                   {h.imagem ? <img src={h.imagem} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
@@ -184,7 +228,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
                   <div className="acoes-cotacao">
                     <a href={h.link} target="_blank" rel="noreferrer">Ver oferta</a>
                     <button className={escolhido ? 'pequeno' : 'secundario pequeno'}
-                      onClick={() => escolher('hotel', escolhido ? null : h)}>
+                      onClick={() => escolher('hotel', escolhido ? null : h, base.indice)}>
                       {escolhido ? 'Escolhido ✓' : 'Escolher'}
                     </button>
                   </div>
@@ -193,7 +237,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
             })}
           </ul>
         </section>
-      )}
+      ))}
 
       {dados && Object.values(dados.erros).map((texto) => <p key={texto} className="alerta-evento">{texto}</p>)}
       {dados && (

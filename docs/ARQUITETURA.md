@@ -41,7 +41,7 @@ O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HO
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 13). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 14). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -101,6 +101,20 @@ Para cada evento curtido ou imperdível e cada janela dele (edição com datas o
 ## Roteiro (`hermes/roteiro.py`)
 
 Fase 3, determinística. `montar` junta os curtidos com coordenada (eventos só se a edição, ou o mês da IA, cair em `viagem.mes`; sem mês, o primeiro recomendado de `quando.avaliar`, sem clima), com duração por tipo (`DURACAO_H`), distância da base e importância (imperdível 100, evento 10, mais log dos sitelinks). Ordem: itens travados em `roteiro_ajuste` (dia > 0; dia 0 tira do roteiro); bate-voltas (> `LIMITE_BATE_VOLTA_KM`, agrupados até `RAIO_GRUPO_KM`, ida e volta a `VELOCIDADE_TREM_KMH`) nos dias do meio, até `FRACAO_BATE_VOLTA` dos dias; dias de cidade por vizinho mais perto a partir do mais importante, até `HORAS_DIA` (`HORAS_DIA_CURTO` na chegada e na partida), deslocamento a `VELOCIDADE_CIDADE_KMH`. Cada dia leva um link de rota do Google Maps com as coordenadas. Com `viagem.noturno`, os itens de `eh_noturno` (tema `vida_noturna`, `TIPOS_NOITE`, `PALAVRAS_NOITE` como palavra no nome, `lugares_noturnos` do país) saem do dia e vão para `noite` (até `HORAS_NOITE`, a partir do último item do dia); a partida não tem noite. O dia começa pelo item mais importante que cabe na capacidade dele.
+
+**Datas, bases e dias da semana (0.18.0).** Cada dia tem data: `viagem.inicio` ou `inicio_sugerido` (véspera do primeiro evento datado do mês, ou dia 10). `recomendacao.regiao_da_viagem` devolve `bases` (a cidade base e as de `viagem_base`, com dias); `base_mais_perto` diz qual base atende um ponto. O roteiro dá a cada dia uma base, na ordem, e roda a distribuição por base; o primeiro dia de uma base seguinte tem a capacidade reduzida pelo deslocamento (`VELOCIDADE_ENTRE_BASES_KMH`, `HORAS_EMBARQUE`). Evento com `evento_edicao` datada entra no dia do período (fim de semana primeiro, depois o menos cheio); fora das datas, sai, e a até `FOLGA_AVISO_DIAS` vira aviso. `dias_ok` de cada item tira os dias da semana em que o lugar fecha e, se ele só funciona em alguns (`pratico.melhor` ou `melhores_dias` do país), deixa só esses.
+
+## Horários e reservas (`hermes/pratico.py`)
+
+O LLM pesquisa na web, em lotes de `LOTE` lugares curtidos, e devolve por lugar: `fecha` e `melhor` (dias da semana, 0 = segunda), `horario`, `reserva`, `antecedencia_dias`, `como` e a URL. `validar` descarta formato ruim. Fica em `pratico`, por lugar, por `VALIDADE_DIAS`. Tipos de lugar aberto (`TIPOS_SEM_PESQUISA`) não são pesquisados. Roda em segundo plano (`Importacoes.conferir_praticos`), disparado pelas telas do roteiro e de "Antes de ir".
+
+## Antes de ir (`hermes/antes.py`) e vigia (`hermes/vigia.py`)
+
+`antes.montar` junta os itens do roteiro com `reserva` (data: visita menos antecedência) e os itens gerais do país (`antes_de_ir`, data: chegada menos `dias_antes`), com a situação (`feito`, `agora`, `depois`). A vigia é uma thread do servidor (`main.py`), uma passada por dia: para cada viagem futura, `conferir_preco` (Kiwi, `preco_voo`, aviso com queda de `QUEDA_MINIMA`) e `conferir_prazos`. Avisos em `aviso`, únicos por (viagem, tipo, chave); `HERMES_DISCORD_WEBHOOK` manda também para o Discord.
+
+## Exportar (`hermes/exportar.py`)
+
+`ics` (um VEVENT de dia inteiro por dia, linhas dobradas em 75 octetos), `kml` (uma pasta por dia) e `html` (página sem scripts, com "Antes de ir"), a partir do dicionário do roteiro.
 
 ## Hospedagem e custo (`hermes/cotacoes.py`)
 
@@ -214,16 +228,22 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `PUT /api/viagens/{id}/noturno` | Liga ou desliga o bloco da noite (`{"noturno": bool}`); ligar marca o interesse "vida noturna" |
 | `GET /api/viagens/{id}/roteiro` | Fase 3: dias, itens, não coube, removidos, avisos |
 | `PUT /api/viagens/{id}/roteiro/{chave}` | `{"dia": n}` trava no dia, `0` tira, nulo volta ao automático |
-| `PUT /api/viagens/{id}/datas` | Data de chegada e cidade de saída |
+| `PUT /api/viagens/{id}/datas` | Data de chegada (define também o mês e o ano) e cidade de saída |
+| `POST`/`GET /api/viagens/{id}/praticos` | Começa e acompanha a pesquisa de dias de fechamento, horários e reservas |
+| `GET /api/viagens/{id}/antes`, `PUT /api/viagens/{id}/antes/{chave}` | Lista "Antes de ir"; marca um item (`{"feito": bool}`) |
+| `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml` ou `html` |
+| `PUT /api/viagens/{id}/alerta` | Liga ou desliga o alerta de preço (`{"ativo": bool}`) |
+| `GET /api/avisos`, `POST /api/avisos/{id}/lido` | Avisos não lidos (`viagem` opcional); dispensa um aviso |
+| `GET /api/endereco` | Endereço do HERMES na rede local |
 | `GET /api/viagens/{id}/hospedagem` | Fase 4: hotéis, passagens, custos locais e orçamento em faixa |
-| `PUT /api/viagens/{id}/escolha` | `{"tipo": "hotel"|"voo", "item": {...}|null}` |
+| `PUT /api/viagens/{id}/escolha` | `{"tipo": "hotel"|"voo", "item": {...}|null, "base": 0}` (`base`: de qual base é o hotel) |
 | `GET /api/viagens/{id}/quando` | Fase 2: os 12 meses avaliados, os 3 recomendados, os conflitos e as fontes |
 | `GET /api/viagens/{id}/tipos` | Perguntas de tipo da região (`templo_santuario` junta os dois) com resposta e ranking |
 | `POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}` | Responde ou apaga a resposta de uma pergunta por tipo |
 | `GET /api/paises/{codigo}/cidades` | Cidades do país, das mais populosas para as menos |
 | `POST /api/viagens`, `GET /api/viagens` | Cria (com `dias`, `cidade_base`, `raio_km` opcionais) e lista viagens |
 | `GET /api/viagens/{id}` | Viagem com contagem por reação, nome da cidade base e lugares na região |
-| `PATCH /api/viagens/{id}` | Troca dias, cidade base e raio |
+| `PATCH /api/viagens/{id}` | Troca dias, cidade base, raio e, com `bases`, as outras bases (`[{"cidade", "raio_km", "dias"}]`) |
 | `DELETE /api/viagens/{id}` | Apaga a viagem com `reacao`, `reacao_historico` e `reacao_tipo` dela; o perfil e os interesses ficam |
 | `GET /api/viagens/{id}/deck` | Próximos cards (`quantidade`, `categoria`, `busca`, `excluir`) |
 | `GET /api/viagens/{id}/cards` | Cards com a reação atual (`reacao`, `categoria`, `busca`) |
