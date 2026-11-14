@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-14
+
+### Alterado
+
+- **Destinos vigiados pelo custo total, com o ônibus até o aeroporto** - pedido do usuário ("mas ai teria de considerar o custo p ir ate confins e guarulhos, vou de ônibus, seria de onibus"). A vigia passa a buscar cada origem separada e soma à passagem a ida e volta de Cidade até o aeroporto, de `config/origens.json` (estimativas: app até o aeroporto de Cidade R$ 100; ônibus até Confins R$ 320, cerca de 5h30 por trecho; ônibus até Guarulhos R$ 620, cerca de 15h; fontes no próprio arquivo). Vale o menor total, que também é o que conta para o recorde e para o aviso; o aviso mostra a conta ("passagem R$ 739 + ônibus Cidade-BH e ônibus até Confins R$ 320"). Com os preços reais de hoje: Japão sai por Guarulhos (R$ 7.739 + R$ 620), São Paulo por Confins (R$ 341 + R$ 320) e Curitiba por Confins (R$ 739 + R$ 320 = R$ 1.059), que antes aparecia por Guarulhos (R$ 451 de passagem, R$ 1.071 com o ônibus). Esquema 17: `preco_alvo` ganha `terra` e `total`. A tela inicial mostra o total, o aeroporto de saída e a conta no hover.
+
 ## [0.21.0] - 2026-11-14
 
 ### Adicionado

@@ -322,9 +322,11 @@ INSERT OR IGNORE INTO alvo_preco (id, nome, destino, origens, noites_min, noites
 CREATE TABLE IF NOT EXISTS preco_alvo (
     alvo_id INTEGER NOT NULL REFERENCES alvo_preco(id),
     dia TEXT NOT NULL,
-    preco INTEGER NOT NULL,
+    preco INTEGER NOT NULL,               -- passagem
+    terra INTEGER NOT NULL DEFAULT 0,     -- ida e volta de casa até o aeroporto (config/origens.json)
+    total INTEGER,                        -- passagem + terra: é o que conta para o recorde
     link TEXT,
-    origem TEXT,                          -- aeroporto de saída do voo mais barato
+    origem TEXT,                          -- aeroporto de saída da opção de menor total
     ida TEXT,
     volta TEXT,
     PRIMARY KEY (alvo_id, dia)

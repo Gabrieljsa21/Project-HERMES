@@ -1,0 +1,33 @@
+{
+  "_fonte": "Estimativas de 2026-11-14, ida e volta por pessoa, a partir de Cidade (o usuário vai de ônibus: ônibus ou app). Ônibus: Buser, Buson, Omio e Rome2rio (preço médio Cidade-BH de R$ 80 a R$ 160 e Cidade-São Paulo perto de R$ 260 por trecho). Confira antes de comprar.",
+  "PLU": {
+    "nome": "Cidade",
+    "ida_volta": 100,
+    "horas": 0.5,
+    "como": "app ou táxi até o aeroporto, em Serra do Cipó"
+  },
+  "CNF": {
+    "nome": "Confins",
+    "ida_volta": 320,
+    "horas": 5.5,
+    "como": "ônibus Cidade-BH e ônibus até Confins"
+  },
+  "PLU": {
+    "nome": "Pampulha",
+    "ida_volta": 260,
+    "horas": 5,
+    "como": "ônibus Cidade-BH e ônibus ou app até a Pampulha"
+  },
+  "GRU": {
+    "nome": "Guarulhos",
+    "ida_volta": 620,
+    "horas": 15,
+    "como": "ônibus Cidade-São Paulo e ônibus até Guarulhos"
+  },
+  "CGH": {
+    "nome": "Congonhas",
+    "ida_volta": 580,
+    "horas": 14,
+    "como": "ônibus Cidade-São Paulo e metrô ou app até Congonhas"
+  }
+}

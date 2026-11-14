@@ -176,8 +176,9 @@ export type AntesDeIr = {
 
 export type Aviso = { id: number; viagem_id: number | null; viagem: string; tipo: string; texto: string; link: string | null }
 
-type PrecoDestino = { dia: string; preco: number; link: string | null; origem: string | null; ida: string | null;
-  volta: string | null }
+// `total` = passagem (`preco`) + ida e volta de casa até o aeroporto (`terra`).
+type PrecoDestino = { dia: string; preco: number; terra: number; total: number; link: string | null;
+  origem: string | null; origem_nome: string | null; ida: string | null; volta: string | null }
 
 // Destino vigiado sem data: a passagem mais barata de 1 a 6 meses à frente.
 export type Destino = {
@@ -190,6 +191,7 @@ export type Destino = {
   dias_de: number
   dias_ate: number
   ativo: boolean
+  origens_nomes: string[]
   ultimo: PrecoDestino | null
   recorde: PrecoDestino | null
   dias_acompanhados: number

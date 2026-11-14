@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, type Destino } from '../api'
 
-const AEROPORTOS: Record<string, string> = {
-  PLU: 'Cidade', CNF: 'Confins', PLU: 'Pampulha', GRU: 'Guarulhos', CGH: 'Congonhas', VCP: 'Viracopos',
-}
-
-const INFO = 'Uma vez por dia o HERMES busca a passagem mais barata para cada destino, saindo dos aeroportos ' +
-  'listados, com ida de 1 a 6 meses à frente. Quando ela fica abaixo do menor preço já registrado, avisa aqui e no Discord.'
+const INFO = 'Uma vez por dia o HERMES busca a viagem mais barata para cada destino, com ida de 1 a 6 meses à ' +
+  'frente. O preço é o total: passagem mais o ônibus ou app de Cidade até o aeroporto, ida e volta (estimativa). ' +
+  'Quando o total fica abaixo do menor já registrado, avisa aqui e no Discord.'
 
 function reais(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -16,7 +13,7 @@ function data(iso: string | null): string {
   return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '?'
 }
 
-// Passagens vigiadas sem data marcada (Japão, SP, Curitiba): o menor preço de hoje e o recorde.
+// Viagens vigiadas sem data marcada (Japão, SP, Curitiba): o menor custo total de hoje e o recorde.
 export default function Destinos() {
   const [lista, setLista] = useState<Destino[] | null>(null)
 
@@ -34,32 +31,35 @@ export default function Destinos() {
     <section className="bloco">
       <h2>Passagens <span className="ajuda-titulo" title={INFO}>ⓘ</span></h2>
       <ul className="lista destinos">
-        {lista.map((d) => (
-          <li key={d.id} className={d.ativo ? 'linha-destino' : 'linha-destino desligado'}>
-            <label className="interruptor-noite">
-              <input type="checkbox" checked={d.ativo} onChange={() => alternar(d)} aria-label={`Vigiar ${d.nome}`} />
-              <span>
-                <strong>{d.nome}</strong>
-                <span className="estado">
-                  {d.origens.split(',').map((o) => AEROPORTOS[o] ?? o).join(', ')} · {d.noites_min} a {d.noites_max} noites
+        {lista.map((d) => {
+          const hoje = d.ultimo
+          return (
+            <li key={d.id} className={d.ativo ? 'linha-destino' : 'linha-destino desligado'}>
+              <label className="interruptor-noite">
+                <input type="checkbox" checked={d.ativo} onChange={() => alternar(d)} aria-label={`Vigiar ${d.nome}`} />
+                <span>
+                  <strong>{d.nome}</strong>
+                  <span className="estado">{d.origens_nomes.join(', ')} · {d.noites_min} a {d.noites_max} noites</span>
                 </span>
+              </label>
+              <span className="precos-destino">
+                {hoje ? (
+                  <>
+                    {hoje.link ? <a href={hoje.link} target="_blank" rel="noreferrer">{reais(hoje.total)}</a>
+                      : <strong>{reais(hoje.total)}</strong>}
+                    <span className="estado"
+                      title={hoje.terra ? `Passagem ${reais(hoje.preco)} + trajeto até o aeroporto ${reais(hoje.terra)}` : undefined}>
+                      {hoje.origem_nome} · {data(hoje.ida)} a {data(hoje.volta)}
+                    </span>
+                    {d.recorde && d.recorde.total < hoje.total && (
+                      <span className="estado">menor já visto {reais(d.recorde.total)}</span>
+                    )}
+                  </>
+                ) : <span className="estado">Primeira busca hoje</span>}
               </span>
-            </label>
-            <span className="precos-destino">
-              {d.ultimo ? (
-                <>
-                  {d.ultimo.link ? <a href={d.ultimo.link} target="_blank" rel="noreferrer">{reais(d.ultimo.preco)}</a>
-                    : <strong>{reais(d.ultimo.preco)}</strong>}
-                  <span className="estado">
-                    {data(d.ultimo.ida)} a {data(d.ultimo.volta)}
-                    {d.recorde && d.recorde.preco < d.ultimo.preco ? ` · menor já visto ${reais(d.recorde.preco)}`
-                      : d.dias_acompanhados > 1 ? ' · menor já visto' : ''}
-                  </span>
-                </>
-              ) : <span className="estado">Primeira busca hoje</span>}
-            </span>
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
