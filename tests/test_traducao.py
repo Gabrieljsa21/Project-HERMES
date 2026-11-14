@@ -147,3 +147,17 @@ def test_guia_do_wikivoyage_vira_resumo_e_original_longo_e_cortado(catalogo, mon
     assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 1, "falhas": 0}
     assert pedidos == [traducao.INSTRUCOES_GUIA]
     assert _card(catalogo, "exemplo:4")["descricao"].startswith("O Monte Fuji")
+
+
+def test_pasta_da_gaia_nova_e_antiga(tmp_path, monkeypatch):
+    from hermes import llm
+
+    monkeypatch.delenv("PROJETO_GAIA_DIR", raising=False)
+    monkeypatch.setattr(llm, "RAIZ", tmp_path / "Project-HERMES")
+    antiga = tmp_path / "Project G.A.I.A" / "assistant"
+    antiga.mkdir(parents=True)
+    assert llm.pasta_gaia() == antiga                       # só a antiga existe
+    (tmp_path / "Project-GAIA").mkdir()
+    assert llm.pasta_gaia() == tmp_path / "Project-GAIA"     # a nova vence
+    monkeypatch.setenv("PROJETO_GAIA_DIR", str(tmp_path / "outra"))
+    assert llm.pasta_gaia() == tmp_path / "outra"

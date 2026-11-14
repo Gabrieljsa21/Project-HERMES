@@ -15,8 +15,9 @@ tradução do catálogo esgotou o limite diário de tokens do gpt-oss-120b em
 todas as contas, inclusive a principal, e a Gala depende dela.
 
 As variáveis vêm do ambiente, do `.env` do HERMES e, se faltarem, do `.env`
-da GAIA (`PROJETO_GAIA_DIR`, padrão: `Project G.A.I.A/assistant` ao lado do
-HERMES). Nenhuma chave é gravada em log.
+da GAIA (`PROJETO_GAIA_DIR`, padrão: `Project-GAIA` ao lado do HERMES; a
+pasta antiga `Project G.A.I.A/assistant` só vale se a nova não existir).
+Nenhuma chave é gravada em log.
 """
 
 import json
@@ -54,10 +55,19 @@ def _ler_env(caminho: Path) -> dict[str, str]:
     return valores
 
 
+def pasta_gaia() -> Path:
+    """`PROJETO_GAIA_DIR`, ou `Project-GAIA` ao lado do HERMES (onde a GAIA fica desde
+    2026-11-14), ou a pasta antiga (`Project G.A.I.A/assistant`), se só ela existir."""
+    if os.environ.get("PROJETO_GAIA_DIR"):
+        return Path(os.environ["PROJETO_GAIA_DIR"])
+    nova, antiga = RAIZ.parent / "Project-GAIA", RAIZ.parent / "Project G.A.I.A" / "assistant"
+    return antiga if not nova.is_dir() and antiga.is_dir() else nova
+
+
 def _ambiente() -> dict[str, str]:
-    pasta_gaia = Path(os.environ.get("PROJETO_GAIA_DIR", RAIZ.parent / "Project G.A.I.A" / "assistant"))
+    pasta_gaia_atual = pasta_gaia()
     # Prioridade: ambiente do processo > .env do HERMES > .env da GAIA.
-    return {**_ler_env(pasta_gaia / ".env"), **_ler_env(RAIZ / ".env"), **os.environ}
+    return {**_ler_env(pasta_gaia_atual / ".env"), **_ler_env(RAIZ / ".env"), **os.environ}
 
 
 def chaves() -> list[str]:

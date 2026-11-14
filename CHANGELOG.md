@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-11-14
+
+### Corrigido
+
+- **Chaves do Groq depois da mudança de pasta da GAIA** - a GAIA saiu de `Project G.A.I.A/assistant` para `Project-GAIA` (2026-11-14), e o HERMES procurava o `.env` dela só no caminho antigo: no próximo reinício ficaria sem as contas extras do Groq (tradução, pesquisa por tema, datas dos eventos, horários). Agora o padrão é `Project-GAIA` ao lado do HERMES, com a pasta antiga como reserva se só ela existir (`llm.pasta_gaia`); `PROJETO_GAIA_DIR` continua mandando.
+
 ## [0.20.0] - 2026-11-14
 
 ### Alterado
