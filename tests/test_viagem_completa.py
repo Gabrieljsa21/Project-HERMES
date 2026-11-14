@@ -182,27 +182,41 @@ def test_vigia_avisa_prazo_uma_vez_e_queda_de_preco(catalogo):
         return {"currency": "BRL", "itineraries": [{"price": precos[0], "bookingUrl": "https://kiwi/1",
                                                     "outbound": {}, "inbound": {}}]}
 
-    enviados = []
     paises = {"JP": CONFIG}
-    primeiro = vigia.rodar(catalogo, paises, date(2027, 4, 20), kiwi, enviados.extend)
+
+    def dia(numero, preco):
+        catalogo.execute("DELETE FROM cotacao")
+        precos[0] = preco
+        return vigia.rodar(catalogo, paises, date(2027, 4, numero), kiwi)
+
+    primeiro = vigia.rodar(catalogo, paises, date(2027, 4, 20), kiwi)
     assert len(primeiro) == 1 and "Comprar a passagem, até 20/04" in primeiro[0]     # prazo; preço sem histórico
-    catalogo.execute("DELETE FROM cotacao")
-    precos[0] = 9800                                                                    # queda de 2%: não avisa
-    assert vigia.rodar(catalogo, paises, date(2027, 4, 21), kiwi, enviados.extend) == []
-    catalogo.execute("DELETE FROM cotacao")
-    precos[0] = 9000
-    queda = vigia.rodar(catalogo, paises, date(2027, 4, 22), kiwi, enviados.extend)
-    assert len(queda) == 1 and "caiu para R$ 9.000" in queda[0] and "R$ 9.800" in queda[0]
-    assert [p["preco"] for p in cotacoes.historico_precos(catalogo, 1)] == [10000, 9800, 9000]
-    assert len(enviados) == 2 and len(vigia.avisos(catalogo)) == 2
+    queda = dia(21, 9800)                                                               # menor já visto: avisa
+    assert len(queda) == 1 and "menor preço já visto, R$ 9.800" in queda[0] and "antes: R$ 10.000" in queda[0]
+    assert dia(22, 9900) == [] and dia(23, 9800) == []                                  # subiu, ou empatou: não
+    assert "R$ 9.000" in dia(24, 9000)[0]
+    assert [p["preco"] for p in cotacoes.historico_precos(catalogo, 1)] == [10000, 9800, 9900, 9800, 9000]
+    assert len(vigia.avisos(catalogo)) == 3
+    # Para o Discord, só os de preço, até a GAIA marcar como enviados.
+    pendentes = vigia.pendentes_discord(catalogo)
+    assert ["já visto, R$ 9.800" in pendentes[0]["texto"], "já visto, R$ 9.000" in pendentes[1]["texto"]] == [True, True]
+    vigia.marcar_enviado_discord(catalogo, pendentes[0]["id"])
+    assert len(vigia.pendentes_discord(catalogo)) == 1
     vigia.marcar_lido(catalogo, vigia.avisos(catalogo, 1)[0]["id"])
-    assert len(vigia.avisos(catalogo)) == 1
+    assert len(vigia.avisos(catalogo)) == 2
     # Alerta desligado: o preço não é mais conferido; viagem que já começou sai da vigia.
     catalogo.execute("UPDATE viagem SET alerta_preco = 0 WHERE id = 1")
-    catalogo.execute("DELETE FROM cotacao")
-    precos[0] = 5000
-    assert vigia.rodar(catalogo, paises, date(2027, 4, 23), kiwi, enviados.extend) == []
-    assert vigia.rodar(catalogo, paises, date(2027, 7, 20), kiwi, enviados.extend) == []
+    assert dia(25, 5000) == []
+    assert vigia.rodar(catalogo, paises, date(2027, 7, 20), kiwi) == []
+
+
+def test_rota_da_vigia_roda_uma_vez_por_dia(tmp_path, monkeypatch):
+    rodadas = []
+    monkeypatch.setattr(vigia, "rodar", lambda conexao, paises: rodadas.append(1) or [])
+    monkeypatch.setitem(vigia._ultima_rodada, "dia", None)
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    assert cliente.post("/api/vigia").json() == [] and cliente.post("/api/vigia").json() == []
+    assert len(rodadas) == 1
 
 
 def test_hotel_por_base_e_transporte_entre_bases(catalogo, monkeypatch):

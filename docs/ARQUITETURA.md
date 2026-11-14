@@ -110,7 +110,7 @@ O LLM pesquisa na web, em lotes de `LOTE` lugares curtidos, e devolve por lugar:
 
 ## Antes de ir (`hermes/antes.py`) e vigia (`hermes/vigia.py`)
 
-`antes.montar` junta os itens do roteiro com `reserva` (data: visita menos antecedência) e os itens gerais do país (`antes_de_ir`, data: chegada menos `dias_antes`), com a situação (`feito`, `agora`, `depois`). A vigia é uma thread do servidor (`main.py`), uma passada por dia: para cada viagem futura, `conferir_preco` (Kiwi, `preco_voo`, aviso com queda de `QUEDA_MINIMA`) e `conferir_prazos`. Avisos em `aviso`, únicos por (viagem, tipo, chave); `HERMES_DISCORD_WEBHOOK` manda também para o Discord.
+`antes.montar` junta os itens do roteiro com `reserva` (data: visita menos antecedência) e os itens gerais do país (`antes_de_ir`, data: chegada menos `dias_antes`), com a situação (`feito`, `agora`, `depois`). A vigia é uma thread do servidor (`main.py`), uma passada por dia: para cada viagem futura, `conferir_preco` (Kiwi, `preco_voo`, aviso quando o menor do dia fica abaixo de todos os dias anteriores da mesma consulta) e `conferir_prazos`. Avisos em `aviso`, únicos por (viagem, tipo, chave). `rodar_se_preciso` guarda o dia da última passada sob uma trava, e a thread e a rota `POST /api/vigia` passam por ela. A GAIA chama essa rota uma vez por dia (o que também sobe o HERMES), manda para o Discord os avisos de preço com `discord_em` nulo (`pendentes_discord`) e marca cada um em `POST /api/avisos/{id}/discord`.
 
 ## Exportar (`hermes/exportar.py`)
 
@@ -234,6 +234,7 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml` ou `html` |
 | `PUT /api/viagens/{id}/alerta` | Liga ou desliga o alerta de preço (`{"ativo": bool}`) |
 | `GET /api/avisos`, `POST /api/avisos/{id}/lido` | Avisos não lidos (`viagem` opcional); dispensa um aviso |
+| `POST /api/vigia`, `POST /api/avisos/{id}/discord` | Roda a vigia do dia, se ainda não rodou, e devolve os avisos de preço ainda não enviados ao Discord; marca um como enviado (usadas pela GAIA) |
 | `GET /api/endereco` | Endereço do HERMES na rede local |
 | `GET /api/viagens/{id}/hospedagem` | Fase 4: hotéis, passagens, custos locais e orçamento em faixa |
 | `PUT /api/viagens/{id}/escolha` | `{"tipo": "hotel"|"voo", "item": {...}|null, "base": 0}` (`base`: de qual base é o hotel) |

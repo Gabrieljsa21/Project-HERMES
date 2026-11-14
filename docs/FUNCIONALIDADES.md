@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.19.0 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.20.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou pelo `iniciar_hermes.bat`. Abrir de novo traz a janela que já está aberta. Fechar a janela não desliga o HERMES, que continua conferindo o preço da passagem e os prazos. No celular, na mesma rede, use o IP do PC na porta 8790. Links para outros sites (Kiwi, Trivago, Google Maps) abrem no navegador.
 
@@ -82,7 +82,7 @@ Etapa 5. Pede a **data de chegada** (com uma sugestão: a véspera do primeiro e
 
 - **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, transporte entre as cidades quando há mais de uma base, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia.
 - **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada. A ida e a volta são pela primeira base.
-- **Avisar quando o preço cair:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço fica pelo menos 5% abaixo do menor anterior.
+- **Avisar quando o preço cair:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço do dia é o menor já registrado para essas datas (abaixo de todos os dias anteriores). Esse aviso também chega pelo Discord, pela GAIA, uma vez por dia.
 - **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher". Com mais de uma base, há uma lista por base, com as datas e as noites de cada uma.
 
 O HERMES não reserva nada: o link leva ao site da oferta. As consultas ficam guardadas por 12 horas; preço muda até a reserva.
@@ -97,7 +97,7 @@ Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em tr
 
 ### Avisos
 
-A tela inicial e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. "Ok" dispensa o aviso. Com `HERMES_DISCORD_WEBHOOK` no `.env` do HERMES, cada aviso novo vai também para o Discord.
+A tela inicial e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. "Ok" dispensa o aviso. Os de passagem também vão para o Discord, pela GAIA ("✈️ Passagens (HERMES)" no agendador diário dela).
 
 ### Perfil de viagem
 

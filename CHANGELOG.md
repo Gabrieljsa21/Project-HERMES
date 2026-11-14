@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-14
+
+### Alterado
+
+- **Passagem no menor preço já visto, também no Discord** - pedido do usuário ("Essas info de passagem com preço baixo q hermes manda, é interessante mandar no discord tbm, mas so qnd o preço é o menor ja registrado pelo nosso app a partir da data atual"). O aviso de passagem sai quando o menor preço do dia fica abaixo de todos os dias anteriores registrados pelo HERMES para as mesmas datas (antes: 5% abaixo do menor). A GAIA chama `POST /api/vigia` uma vez por dia (roda a passada do dia, se ainda não rodou, e devolve os avisos de preço ainda não enviados), manda cada um para o Discord e marca com `POST /api/avisos/{id}/discord` (coluna `aviso.discord_em`, esquema 15). Os prazos de "Antes de ir" continuam só na tela. O webhook próprio (`HERMES_DISCORD_WEBHOOK`) saiu: o Discord passa só pela GAIA.
+
 ## [0.19.0] - 2026-11-14
 
 ### Adicionado

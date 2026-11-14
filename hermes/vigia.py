@@ -2,15 +2,18 @@
 da lista "Antes de ir", e deixa avisos para o usuário.
 
 - **Preço** (`viagem.alerta_preco`): consulta a Kiwi para as datas da viagem, guarda o menor
-  preço do dia em `preco_voo` e avisa quando ele fica pelo menos `QUEDA_MINIMA` abaixo do
-  menor preço já visto para as mesmas datas.
+  preço do dia em `preco_voo` e avisa quando ele é o menor já registrado pelo HERMES para as
+  mesmas datas (abaixo de todos os dias anteriores). O primeiro dia é só o ponto de partida.
 - **Prazos**: avisa uma vez quando a data de um item de "Antes de ir" chega.
 
-Os avisos ficam em `aviso` (a tela inicial e as etapas mostram os não lidos). Com
-`HERMES_DISCORD_WEBHOOK` no ambiente ou no `.env`, cada aviso novo também vai para o Discord.
+Os avisos ficam em `aviso` (a tela inicial e as etapas mostram os não lidos). Os de preço
+também vão para o Discord pela GAIA: ela chama `POST /api/vigia` uma vez por dia (o que sobe
+o HERMES e roda a passada, se ainda não rodou), pega os avisos de preço ainda não enviados
+(`pendentes_discord`) e marca cada um como enviado (`aviso.discord_em`).
 
-Roda numa thread do servidor (`iniciar`), que acorda de hora em hora e só trabalha quando o
-dia mudou. Viagem que já começou não é mais vigiada.
+Roda também numa thread do servidor (`iniciar`), que acorda de hora em hora e só trabalha
+quando o dia mudou. As duas entradas usam a mesma trava, então a passada do dia não roda duas
+vezes ao mesmo tempo. Viagem que já começou não é mais vigiada.
 """
 
 import sqlite3
@@ -18,13 +21,13 @@ import threading
 import time
 from datetime import date, datetime
 
-import httpx
+from hermes import antes, banco, cotacoes
 
-from hermes import antes, banco, cotacoes, llm
-
-QUEDA_MINIMA = 0.05
 INTERVALO_S = 3600
 ESPERA_INICIAL_S = 90
+
+_trava_rodada = threading.Lock()
+_ultima_rodada: dict[str, date | None] = {"dia": None}
 
 
 def avisar(conexao: sqlite3.Connection, viagem_id: int, tipo: str, chave: str, texto: str,
@@ -53,6 +56,21 @@ def marcar_lido(conexao: sqlite3.Connection, aviso_id: int) -> None:
         conexao.commit()
 
 
+def pendentes_discord(conexao: sqlite3.Connection) -> list[dict]:
+    """Avisos de preço que ainda não foram para o Discord, do mais antigo ao mais novo."""
+    with banco.trava:
+        return [dict(l) for l in conexao.execute(
+            "SELECT a.id, a.viagem_id, v.nome AS viagem, a.texto, a.link, a.criado_em FROM aviso a "
+            "JOIN viagem v ON v.id = a.viagem_id WHERE a.tipo = 'preco' AND a.discord_em IS NULL ORDER BY a.id")]
+
+
+def marcar_enviado_discord(conexao: sqlite3.Connection, aviso_id: int) -> None:
+    with banco.trava:
+        conexao.execute("UPDATE aviso SET discord_em = ? WHERE id = ?",
+                        (datetime.now().isoformat(timespec="seconds"), aviso_id))
+        conexao.commit()
+
+
 def _reais(valor: int) -> str:
     return f"R$ {valor:,.0f}".replace(",", ".")
 
@@ -66,7 +84,8 @@ def _viagens_futuras(conexao: sqlite3.Connection, hoje: date) -> list[dict]:
 
 def conferir_preco(conexao: sqlite3.Connection, viagem: dict, config_pais: dict, hoje: date,
                    buscar=cotacoes.chamar_mcp) -> str | None:
-    """Consulta a passagem da viagem, guarda o preço do dia e devolve o texto do aviso se caiu."""
+    """Consulta a passagem da viagem, guarda o preço do dia e devolve o texto do aviso se ele é o
+    menor já registrado para as mesmas datas."""
     consulta = cotacoes.consulta_do_voo(conexao, viagem["id"], config_pais)
     if consulta is None:
         return None
@@ -77,11 +96,12 @@ def conferir_preco(conexao: sqlite3.Connection, viagem: dict, config_pais: dict,
     cotacoes.registrar_preco(conexao, viagem["id"], consulta, lista, hoje)
     atual = min(v["preco"] for v in lista)
     # Sem histórico das mesmas datas (ou a consulta mudou), hoje é só o ponto de partida.
-    mesmos = [p["preco"] for p in cotacoes.historico_precos(conexao, viagem["id"]) if p["dia"] < hoje.isoformat()]
-    if not mesmos or atual > min(mesmos) * (1 - QUEDA_MINIMA):
+    anteriores = [p["preco"] for p in cotacoes.historico_precos(conexao, viagem["id"]) if p["dia"] < hoje.isoformat()]
+    if not anteriores or atual >= min(anteriores):
         return None
-    texto = (f"{viagem['nome']}: a passagem de {consulta['origem']} para {consulta['destino']} caiu para "
-             f"{_reais(atual)} (o menor preço visto antes era {_reais(min(mesmos))}).")
+    ida, volta = consulta["ida"].strftime("%d/%m"), consulta["volta"].strftime("%d/%m")
+    texto = (f"{viagem['nome']}: passagem de {consulta['origem']} para {consulta['destino']} ({ida} a {volta}) "
+             f"no menor preço já visto, {_reais(atual)} (antes: {_reais(min(anteriores))}).")
     link = min(lista, key=lambda v: v["preco"]).get("link")
     return texto if avisar(conexao, viagem["id"], "preco", f"{hoje.isoformat()}:{atual}", texto, link) else None
 
@@ -102,18 +122,8 @@ def conferir_prazos(conexao: sqlite3.Connection, viagem: dict, config_pais: dict
     return novos
 
 
-def _enviar_discord(textos: list[str]) -> None:
-    endereco = llm._ambiente().get("HERMES_DISCORD_WEBHOOK")  # noqa: SLF001  (mesma leitura de .env do LLM)
-    if not endereco or not textos:
-        return
-    try:
-        httpx.post(endereco, json={"content": "\n".join(f"✈️ {t}" for t in textos)[:1900]}, timeout=20)
-    except httpx.HTTPError:
-        pass  # sem Discord, o aviso continua na tela do HERMES
-
-
-def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None, buscar=cotacoes.chamar_mcp,
-          enviar=_enviar_discord) -> list[str]:
+def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
+          buscar=cotacoes.chamar_mcp) -> list[str]:
     """Uma passada por todas as viagens futuras. Devolve os textos dos avisos novos."""
     hoje = hoje or date.today()
     novos = []
@@ -130,25 +140,30 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None, b
             novos += conferir_prazos(conexao, viagem, config_pais, hoje)
         except Exception:  # noqa: BLE001
             pass
-    enviar(novos)
     return novos
+
+
+def rodar_se_preciso(conexao: sqlite3.Connection, paises: dict) -> bool:
+    """A passada de hoje, se ainda não rodou. Devolve True se rodou agora."""
+    with _trava_rodada:
+        if _ultima_rodada["dia"] == date.today():
+            return False
+        rodar(conexao, paises)
+        _ultima_rodada["dia"] = date.today()
+        return True
 
 
 def iniciar(conexao: sqlite3.Connection, paises: dict) -> threading.Thread:
     """Thread do servidor: uma passada por dia."""
     def laco():
         time.sleep(ESPERA_INICIAL_S)
-        ultimo = None
         while True:
-            if ultimo != date.today():
-                try:
-                    rodar(conexao, paises)
-                    ultimo = date.today()
-                except Exception:  # noqa: BLE001  (a vigia nunca derruba o servidor)
-                    pass
+            try:
+                rodar_se_preciso(conexao, paises)
+            except Exception:  # noqa: BLE001  (a vigia nunca derruba o servidor)
+                pass
             time.sleep(INTERVALO_S)
 
     thread = threading.Thread(target=laco, daemon=True, name="vigia")
     thread.start()
     return thread
-

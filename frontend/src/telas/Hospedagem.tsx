@@ -158,8 +158,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
               <span>
                 <strong>Avisar quando o preço cair</strong>
                 <span className="estado">
-                  O HERMES confere a passagem destas datas uma vez por dia e avisa quando ela ficar pelo menos 5% abaixo
-                  do menor preço já visto.
+                  Uma vez por dia. Avisa aqui e no Discord quando a passagem chega ao menor preço já visto.
                 </span>
               </span>
             </label>

@@ -307,6 +307,7 @@ CREATE TABLE IF NOT EXISTS aviso (
     link TEXT,
     criado_em TEXT NOT NULL,
     lido INTEGER NOT NULL DEFAULT 0,
+    discord_em TEXT,                      -- quando a GAIA mandou para o Discord (só avisos de preço)
     UNIQUE (viagem_id, tipo, chave)
 );
 

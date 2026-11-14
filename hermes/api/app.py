@@ -169,6 +169,18 @@ def criar_app(
         """Avisos não lidos (passagem que caiu, prazo de reserva que chegou)."""
         return vigia.avisos(conexao, viagem)
 
+    @app.post("/api/vigia")
+    def rodar_vigia():
+        """Roda a passada de hoje da vigia, se ainda não rodou (a GAIA chama uma vez por dia), e
+        devolve os avisos de preço que ainda não foram para o Discord."""
+        vigia.rodar_se_preciso(conexao, paises)
+        return vigia.pendentes_discord(conexao)
+
+    @app.post("/api/avisos/{aviso_id}/discord")
+    def aviso_no_discord(aviso_id: int):
+        vigia.marcar_enviado_discord(conexao, aviso_id)
+        return {"ok": True}
+
     @app.post("/api/avisos/{aviso_id}/lido")
     def aviso_lido(aviso_id: int):
         vigia.marcar_lido(conexao, aviso_id)
