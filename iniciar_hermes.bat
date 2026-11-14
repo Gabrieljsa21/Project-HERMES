@@ -1,5 +1,5 @@
 @echo off
-rem Compila o frontend (se ainda não houver dist) e sobe o HERMES na porta 8790.
+rem Compila o frontend (se ainda não houver dist) e abre a janela do HERMES (que sobe o servidor na porta 8790).
 cd /d "%~dp0"
 if not exist "frontend\dist\index.html" (
     pushd frontend
@@ -7,4 +7,4 @@ if not exist "frontend\dist\index.html" (
     call npm run build
     popd
 )
-uv run hermes
+uv run hermes-janela

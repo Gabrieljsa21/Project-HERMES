@@ -37,7 +37,7 @@ hermes/api (FastAPI, porta 8790)
 
 Os módulos de fases futuras só são criados quando a fase começa.
 
-O mesmo frontend roda no navegador do PC, no celular pela rede local (`HERMES_HOST=0.0.0.0`) e dentro da GAIA (0.20.0+), num `QWebEngineView` aberto pelo botão "✈️ Viagens" (`ui/qt_modais/viagens.py`). A GAIA sobe o HERMES com `pythonw -m hermes.main` quando a janela abre; `hermes/main.py` manda toda a saída para `logs/hermes.log`, além do console quando há um (aberto pela GAIA, o processo tem um console escondido). Se a GAIA precisar conversar com a página, a ponte é o `QWebChannel`, sem criar uma segunda interface.
+O mesmo frontend roda na janela própria do HERMES (0.19.0+) e no celular pela rede local (`HERMES_HOST=0.0.0.0`). A janela (`hermes/janela.py`, `python -m hermes.janela`) segue o padrão de janelas do ecossistema: WebView2 via `pywebview` (`gui="edgechromium"`, `storage_path` em `data/janela`, fundo `#0d0d0f`, tela "Abrindo o HERMES..." até `/api/saude` responder, `AppUserModelID` `Nordware.Hermes`). É um processo à parte do servidor: se `hermes.main` não estiver de pé, a janela o sobe sem console (`CREATE_NO_WINDOW`), e fechar a janela não o para, porque a vigia diária roda nele. Uma janela só, achada pelo título (`FindWindowW`). `ALLOW_DOWNLOADS` deixa baixar as exportações; `OPEN_EXTERNAL_LINKS_IN_BROWSER` manda os links com `target="_blank"` (Kiwi, Trivago, mapas, fontes) para o navegador. O ícone sai de `assets/icone_hermes.png` quando o emblema existir. O botão "✈️ Viagens" da GAIA só abre esta janela; ele não monta mais um `QWebEngineView`. `hermes/main.py` manda toda a saída para `logs/hermes.log`.
 
 ## Banco (SQLite)
 

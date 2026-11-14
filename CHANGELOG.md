@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-14
+
+### Adicionado
+
+- **Janela própria do HERMES** (`python -m hermes.janela`, `uv run hermes-janela`), pelo padrão de janelas do ecossistema (2026-11-14: página de satélite abre em janela própria do Windows, nunca no navegador nem dentro da GAIA). WebView2 via `pywebview`, igual ao CLIO e à ARTEMIS: tela "Abrindo o HERMES..." até a API responder, fundo `#0d0d0f`, dados da janela em `data/janela`, `AppUserModelID` próprio e uma janela só (abrir de novo traz a aberta para a frente). Se o servidor não estiver de pé, a janela o sobe sem console. Fechar a janela não para o servidor, porque a vigia diária de preço e prazos continua trabalhando. Links para outros sites (Kiwi, Trivago, Google Maps, fontes) abrem no navegador. A GAIA passa a abrir esta janela em "✈️ Viagens", no lugar do `QWebEngineView` dela. O `iniciar_hermes.bat` também abre a janela.
+
+### Alterado
+
+- A página do roteiro em "Levar no celular" passa a ser baixada, como o calendário e o mapa, em vez de abrir numa aba.
+
 ## [0.18.0] - 2026-11-09
 
 Pedido do usuário, depois de seis sugestões de melhoria: "todos os 6 sao validos, aplique todos".

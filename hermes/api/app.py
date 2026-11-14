@@ -504,7 +504,7 @@ def criar_app(
             corpo, tipo = exportar.kml(dados, nome), "application/vnd.google-earth.kml+xml; charset=utf-8"
         elif formato == "html":
             lista = antes.montar(conexao, viagem_id, config_pais, dados_roteiro=dados)
-            return Response(exportar.html(dados, lista, nome), media_type="text/html; charset=utf-8")
+            corpo, tipo = exportar.html(dados, lista, nome), "text/html; charset=utf-8"
         else:
             raise HTTPException(404, f"Formato desconhecido: {formato}")
         return Response(corpo, media_type=tipo,

@@ -2,9 +2,9 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.18.0 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.19.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
-Abre em `http://localhost:8790`, no celular pelo IP do PC na mesma rede, ou pela GAIA (Painel → "✈️ Viagens").
+Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou pelo `iniciar_hermes.bat`. Abrir de novo traz a janela que já está aberta. Fechar a janela não desliga o HERMES, que continua conferindo o preço da passagem e os prazos. No celular, na mesma rede, use o IP do PC na porta 8790. Links para outros sites (Kiwi, Trivago, Google Maps) abrem no navegador.
 
 ### Início
 
@@ -66,7 +66,7 @@ Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curti
 - **Evento no dia certo:** evento com data oficial entra no dia em que acontece (📌); se dura vários dias, de preferência no fim de semana. Evento que passa a até 10 dias das datas da viagem vira aviso ("mude a chegada para pegar").
 - **Várias bases:** os dias se dividem entre as bases, na ordem. Cada lugar entra só nos dias da base que o atende, e o primeiro dia de cada base seguinte é o do deslocamento ("Tóquio → Osaka"), com menos horas. Evento que cai num dia em que a viagem está em outra base vira aviso.
 - **Horários e dias de fechamento:** o HERMES pesquisa na web, com a fonte, os dias em que cada lugar curtido fecha, o horário e se precisa de reserva (o andamento aparece no topo). Nenhum lugar cai no dia da semana em que fecha; o que só funciona em alguns dias (os encontros de carros do Daikoku, de sexta e sábado) só entra neles; e o que fecha antes das 21h não vai para o bloco da noite. Cada item mostra "abre 10:00 às 18:00 · fecha às terças · reserva antecipada".
-- **Levar no celular:** no fim da tela, a página do roteiro (para salvar ou imprimir em PDF), o calendário (.ics, para o Google Agenda) e o mapa (.kml, para o Google My Maps), que funcionam sem o HERMES ligado. A tela mostra o endereço do HERMES na rede local para baixar pelo celular no mesmo Wi-Fi.
+- **Levar no celular:** no fim da tela, baixa a página do roteiro (para guardar ou imprimir em PDF), o calendário (.ics, para o Google Agenda) e o mapa (.kml, para o Google My Maps), que funcionam sem o HERMES ligado. A tela mostra o endereço do HERMES na rede local para baixar pelo celular no mesmo Wi-Fi.
 
 - **Duração:** cada lugar tem uma duração pelo tipo (parque temático, o dia inteiro; montanha e parque nacional, 7h; evento, 6h; museu e castelo, 2h30; bairro, 2h; templo, santuário, jardim e torre, 1h30; loja, café e fliperama, 1h). O dia tem 9 horas; o da chegada e o da partida, 4. O deslocamento entre um lugar e o próximo entra na conta.
 - **Bate-volta:** lugar a mais de 50 km da cidade base vira um dia de bate-volta, junto com os vizinhos dele, com a ida e a volta de trem descontadas. No máximo um terço dos dias vira bate-volta, pelos mais importantes.

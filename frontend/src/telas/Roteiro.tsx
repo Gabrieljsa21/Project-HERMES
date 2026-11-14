@@ -240,14 +240,12 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
             <span className="categoria">Levar no celular</span>
             <p className="estado">O roteiro em arquivos que funcionam sem o HERMES ligado, inclusive sem internet.</p>
             <div className="links-exportar">
-              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/html`} target="_blank" rel="noreferrer">
-                Página do roteiro
-              </a>
+              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/html`}>Página (.html)</a>
               <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/ics`}>Calendário (.ics)</a>
               <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/kml`}>Mapa (.kml)</a>
             </div>
             <p className="estado">
-              A página abre em qualquer navegador: salve-a ou imprima em PDF. O calendário entra no Google Agenda; o
+              Os três são baixados. A página abre em qualquer navegador e imprime em PDF. O calendário entra no Google Agenda; o
               mapa, no Google My Maps (os pontos aparecem no Google Maps do celular).
               {endereco ? ` No mesmo Wi-Fi, abra ${endereco} no celular e baixe por lá.` : ''}
             </p>

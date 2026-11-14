@@ -244,3 +244,19 @@ def test_exporta_calendario_mapa_e_pagina(catalogo):
     assert mapa.count("<Placemark>") == 2 and "Japão &amp; cia" in mapa and "139.700500,35.659500" in mapa
     pagina = exportar.html(dados, antes.montar(catalogo, 1, CONFIG, dados_roteiro=dados), "Japão <2027>")
     assert "Japão &lt;2027&gt;" in pagina and "Cruzamento de Shibuya" in pagina and "Antes de ir" in pagina
+
+
+def test_exportar_html_baixa_e_janela_sobe_o_servidor(tmp_path, monkeypatch):
+    from hermes import janela
+
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Uma"}).json()
+    resposta = cliente.get(f"/api/viagens/{viagem['id']}/exportar/html")
+    assert resposta.headers["content-disposition"].startswith("attachment") and resposta.text.startswith("<!doctype")
+    chamadas = []
+    monkeypatch.setattr(janela.subprocess, "Popen", lambda *a, **k: chamadas.append(a[0]))
+    monkeypatch.setattr(janela, "servidor_respondendo", lambda: True)
+    janela.subir_servidor()
+    monkeypatch.setattr(janela, "servidor_respondendo", lambda: False)
+    janela.subir_servidor()
+    assert len(chamadas) == 1 and chamadas[0][1:] == ["-m", "hermes.main"]

@@ -26,7 +26,7 @@ O HERMES não vende reservas nem garante preços. Todo valor estimado aparece co
 iniciar_hermes.bat
 ```
 
-O script compila o frontend na primeira vez e sobe o HERMES em `http://localhost:8790`. Pelo celular, na mesma rede, use o IP do PC na porta `8790`.
+O script compila o frontend na primeira vez e abre a janela do HERMES, que sobe o servidor em `http://localhost:8790`. Pelo celular, na mesma rede, use o IP do PC na porta `8790`.
 
 Desenvolvimento:
 
@@ -34,6 +34,7 @@ Desenvolvimento:
 uv sync --extra dev
 uv run pytest
 uv run hermes                 # backend na porta 8790
+uv run hermes-janela          # janela própria (sobe o backend se precisar)
 cd frontend; npm run dev      # frontend com recarga automática, repassa /api ao backend
 ```
 
