@@ -15,8 +15,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import (__version__, antes, banco, cotacoes, edicoes, exportar, llm, pratico, quando, recomendacao,
-                    roteiro, temas, vigia)
+from hermes import (__version__, antes, banco, cotacoes, destinos, edicoes, exportar, llm, pratico, quando,
+                    recomendacao, roteiro, temas, vigia)
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, PORTA, carregar_paises
 from hermes.importacao import Importacoes
@@ -168,6 +168,16 @@ def criar_app(
     def listar_avisos(viagem: int | None = None):
         """Avisos não lidos (passagem que caiu, prazo de reserva que chegou)."""
         return vigia.avisos(conexao, viagem)
+
+    @app.get("/api/destinos")
+    def listar_destinos():
+        """Destinos vigiados sem data (Japão, SP, Curitiba), com o menor preço do último dia e o recorde."""
+        return destinos.listar(conexao)
+
+    @app.put("/api/destinos/{alvo_id}")
+    def ativar_destino(alvo_id: int, corpo: Alerta):
+        destinos.ativar(conexao, alvo_id, corpo.ativo)
+        return {"ok": True, "ativo": corpo.ativo}
 
     @app.post("/api/vigia")
     def rodar_vigia():

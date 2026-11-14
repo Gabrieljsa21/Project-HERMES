@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Importacao, type Pais, type Regiao, type Viagem } from '../api'
 import Avisos from '../componentes/Avisos'
 import CamposRegiao from '../componentes/CamposRegiao'
+import Destinos from '../componentes/Destinos'
 
 type Props = {
   paises: Pais[]
@@ -135,6 +136,8 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
           </ul>
         </section>
       )}
+
+      <Destinos />
 
       <section className="bloco">
         <h2>Catálogo</h2>

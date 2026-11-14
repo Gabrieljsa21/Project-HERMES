@@ -189,6 +189,8 @@ def test_vigia_avisa_prazo_uma_vez_e_queda_de_preco(catalogo):
         precos[0] = preco
         return vigia.rodar(catalogo, paises, date(2027, 4, numero), kiwi)
 
+    catalogo.execute("UPDATE alvo_preco SET ativo = 0")      # só a viagem com data neste teste
+
     primeiro = vigia.rodar(catalogo, paises, date(2027, 4, 20), kiwi)
     assert len(primeiro) == 1 and "Comprar a passagem, até 20/04" in primeiro[0]     # prazo; preço sem histórico
     queda = dia(21, 9800)                                                               # menor já visto: avisa

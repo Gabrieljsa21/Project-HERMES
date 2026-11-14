@@ -112,6 +112,10 @@ O LLM pesquisa na web, em lotes de `LOTE` lugares curtidos, e devolve por lugar:
 
 `antes.montar` junta os itens do roteiro com `reserva` (data: visita menos antecedência) e os itens gerais do país (`antes_de_ir`, data: chegada menos `dias_antes`), com a situação (`feito`, `agora`, `depois`). A vigia é uma thread do servidor (`main.py`), uma passada por dia: para cada viagem futura, `conferir_preco` (Kiwi, `preco_voo`, aviso quando o menor do dia fica abaixo de todos os dias anteriores da mesma consulta) e `conferir_prazos`. Avisos em `aviso`, únicos por (viagem, tipo, chave). `rodar_se_preciso` guarda o dia da última passada sob uma trava, e a thread e a rota `POST /api/vigia` passam por ela. A GAIA chama essa rota uma vez por dia (o que também sobe o HERMES), manda para o Discord os avisos de preço com `discord_em` nulo (`pendentes_discord`) e marca cada um em `POST /api/avisos/{id}/discord`.
 
+## Destinos vigiados (`hermes/destinos.py`)
+
+`alvo_preco` guarda cada destino sem data (origens IATA separadas por vírgula, destino, faixa de noites, janela `dias_de` a `dias_ate`); os três padrão nascem no esquema com `INSERT OR IGNORE`. `buscar_menor` faz uma chamada `search-flight` por destino com a janela inteira (`departureDate`..`departureDateTo`, `returnDate`..`returnDateTo`, `nights_in_dst_from/to`), em cache por 12 horas como as outras cotações. `conferir` guarda o menor do dia em `preco_alvo` e devolve o aviso só quando ele fica abaixo de todos os dias anteriores. `vigia.rodar` chama `destinos.rodar` no fim da passada, e o aviso entra em `aviso` com `alvo_id` e `viagem_id` nulo (esquema 16 refez a tabela para isso; `avisar` confere repetição com `IS`, porque o `UNIQUE` não pega nulos).
+
 ## Exportar (`hermes/exportar.py`)
 
 `ics` (um VEVENT de dia inteiro por dia, linhas dobradas em 75 octetos), `kml` (uma pasta por dia) e `html` (página sem scripts, com "Antes de ir"), a partir do dicionário do roteiro.
@@ -234,6 +238,7 @@ PTAX do Banco Central como referência, Frankfurter como alternativa. O orçamen
 | `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml` ou `html` |
 | `PUT /api/viagens/{id}/alerta` | Liga ou desliga o alerta de preço (`{"ativo": bool}`) |
 | `GET /api/avisos`, `POST /api/avisos/{id}/lido` | Avisos não lidos (`viagem` opcional); dispensa um aviso |
+| `GET /api/destinos`, `PUT /api/destinos/{id}` | Destinos vigiados sem data, com o preço do último dia e o recorde; liga ou desliga um (`{"ativo": bool}`) |
 | `POST /api/vigia`, `POST /api/avisos/{id}/discord` | Roda a vigia do dia, se ainda não rodou, e devolve os avisos de preço ainda não enviados ao Discord; marca um como enviado (usadas pela GAIA) |
 | `GET /api/endereco` | Endereço do HERMES na rede local |
 | `GET /api/viagens/{id}/hospedagem` | Fase 4: hotéis, passagens, custos locais e orçamento em faixa |

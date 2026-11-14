@@ -174,7 +174,26 @@ export type AntesDeIr = {
   praticos_pendentes: number
 }
 
-export type Aviso = { id: number; viagem_id: number; viagem: string; tipo: string; texto: string; link: string | null }
+export type Aviso = { id: number; viagem_id: number | null; viagem: string; tipo: string; texto: string; link: string | null }
+
+type PrecoDestino = { dia: string; preco: number; link: string | null; origem: string | null; ida: string | null;
+  volta: string | null }
+
+// Destino vigiado sem data: a passagem mais barata de 1 a 6 meses à frente.
+export type Destino = {
+  id: number
+  nome: string
+  destino: string
+  origens: string
+  noites_min: number
+  noites_max: number
+  dias_de: number
+  dias_ate: number
+  ativo: boolean
+  ultimo: PrecoDestino | null
+  recorde: PrecoDestino | null
+  dias_acompanhados: number
+}
 
 export type Hospedagem = {
   bases: BaseHospedagem[]
@@ -354,6 +373,8 @@ export const api = {
     pedir<{ ok: boolean }>(`/api/viagens/${id}/antes/${encodeURIComponent(chave)}`, 'PUT', { feito }),
   avisos: (viagem?: number) => pedir<Aviso[]>(`/api/avisos${consulta({ viagem })}`),
   avisoLido: (id: number) => pedir<{ ok: boolean }>(`/api/avisos/${id}/lido`, 'POST'),
+  destinos: () => pedir<Destino[]>('/api/destinos'),
+  ativarDestino: (id: number, ativo: boolean) => pedir<{ ok: boolean }>(`/api/destinos/${id}`, 'PUT', { ativo }),
   endereco: () => pedir<{ url: string | null }>('/api/endereco'),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
   roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),

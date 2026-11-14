@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 15
+VERSAO_ESQUEMA = 16
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
@@ -39,6 +39,16 @@ MIGRACOES = {
     14: ["ALTER TABLE viagem ADD COLUMN alerta_preco INTEGER NOT NULL DEFAULT 1"],
     # Avisos de preço também vão para o Discord, pela GAIA: guarda quando foram.
     15: ["ALTER TABLE aviso ADD COLUMN discord_em TEXT"],
+    # Avisos de destino vigiado não têm viagem: `aviso.viagem_id` passa a aceitar nulo (o SQLite
+    # não muda NOT NULL; a tabela é refeita) e ganha `alvo_id`. `alvo_preco` e `preco_alvo` vêm do esquema.
+    16: ["CREATE TABLE aviso_novo (id INTEGER PRIMARY KEY, viagem_id INTEGER REFERENCES viagem(id), "
+         "alvo_id INTEGER REFERENCES alvo_preco(id), tipo TEXT NOT NULL, chave TEXT NOT NULL, texto TEXT NOT NULL, "
+         "link TEXT, criado_em TEXT NOT NULL, lido INTEGER NOT NULL DEFAULT 0, discord_em TEXT, "
+         "UNIQUE (viagem_id, tipo, chave))",
+         "INSERT INTO aviso_novo (id, viagem_id, tipo, chave, texto, link, criado_em, lido, discord_em) "
+         "SELECT id, viagem_id, tipo, chave, texto, link, criado_em, lido, discord_em FROM aviso",
+         "DROP TABLE aviso",
+         "ALTER TABLE aviso_novo RENAME TO aviso"],
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo

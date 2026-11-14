@@ -21,7 +21,7 @@ import threading
 import time
 from datetime import date, datetime
 
-from hermes import antes, banco, cotacoes
+from hermes import antes, banco, cotacoes, destinos
 
 INTERVALO_S = 3600
 ESPERA_INICIAL_S = 90
@@ -30,24 +30,32 @@ _trava_rodada = threading.Lock()
 _ultima_rodada: dict[str, date | None] = {"dia": None}
 
 
-def avisar(conexao: sqlite3.Connection, viagem_id: int, tipo: str, chave: str, texto: str,
-           link: str | None = None) -> bool:
-    """Cria o aviso; False se já existia um igual (mesma viagem, tipo e chave)."""
+def avisar(conexao: sqlite3.Connection, viagem_id: int | None, tipo: str, chave: str, texto: str,
+           link: str | None = None, alvo_id: int | None = None) -> bool:
+    """Cria o aviso; False se já existia um igual (mesma viagem ou destino vigiado, tipo e chave)."""
     with banco.trava:
-        cursor = conexao.execute(
-            "INSERT OR IGNORE INTO aviso (viagem_id, tipo, chave, texto, link, criado_em) VALUES (?, ?, ?, ?, ?, ?)",
-            (viagem_id, tipo, chave, texto, link, datetime.now().isoformat(timespec="seconds")))
+        existe = conexao.execute(
+            "SELECT 1 FROM aviso WHERE viagem_id IS ? AND alvo_id IS ? AND tipo = ? AND chave = ?",
+            (viagem_id, alvo_id, tipo, chave)).fetchone()
+        if existe:
+            return False
+        conexao.execute(
+            "INSERT INTO aviso (viagem_id, alvo_id, tipo, chave, texto, link, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (viagem_id, alvo_id, tipo, chave, texto, link, datetime.now().isoformat(timespec="seconds")))
         conexao.commit()
-        return cursor.rowcount > 0
+        return True
+
+
+# Nome de quem gerou o aviso: a viagem ou o destino vigiado.
+_ORIGEM = ("SELECT a.id, a.viagem_id, a.alvo_id, COALESCE(v.nome, d.nome) AS viagem, a.tipo, a.texto, a.link, "
+           "a.criado_em FROM aviso a LEFT JOIN viagem v ON v.id = a.viagem_id LEFT JOIN alvo_preco d ON d.id = a.alvo_id ")
 
 
 def avisos(conexao: sqlite3.Connection, viagem_id: int | None = None) -> list[dict]:
-    """Avisos não lidos, do mais novo ao mais antigo."""
+    """Avisos não lidos, do mais novo ao mais antigo. Com `viagem_id`, só os daquela viagem."""
     with banco.trava:
         return [dict(l) for l in conexao.execute(
-            "SELECT a.id, a.viagem_id, v.nome AS viagem, a.tipo, a.texto, a.link, a.criado_em FROM aviso a "
-            "JOIN viagem v ON v.id = a.viagem_id WHERE a.lido = 0 AND (? IS NULL OR a.viagem_id = ?) "
-            "ORDER BY a.id DESC", (viagem_id, viagem_id))]
+            _ORIGEM + "WHERE a.lido = 0 AND (? IS NULL OR a.viagem_id = ?) ORDER BY a.id DESC", (viagem_id, viagem_id))]
 
 
 def marcar_lido(conexao: sqlite3.Connection, aviso_id: int) -> None:
@@ -60,8 +68,7 @@ def pendentes_discord(conexao: sqlite3.Connection) -> list[dict]:
     """Avisos de preço que ainda não foram para o Discord, do mais antigo ao mais novo."""
     with banco.trava:
         return [dict(l) for l in conexao.execute(
-            "SELECT a.id, a.viagem_id, v.nome AS viagem, a.texto, a.link, a.criado_em FROM aviso a "
-            "JOIN viagem v ON v.id = a.viagem_id WHERE a.tipo = 'preco' AND a.discord_em IS NULL ORDER BY a.id")]
+            _ORIGEM + "WHERE a.tipo = 'preco' AND a.discord_em IS NULL ORDER BY a.id")]
 
 
 def marcar_enviado_discord(conexao: sqlite3.Connection, aviso_id: int) -> None:
@@ -140,6 +147,9 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
             novos += conferir_prazos(conexao, viagem, config_pais, hoje)
         except Exception:  # noqa: BLE001
             pass
+    # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
+    novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link: avisar(
+        conexao, None, "preco", chave, texto, link, alvo_id=alvo_id), buscar)
     return novos
 
 

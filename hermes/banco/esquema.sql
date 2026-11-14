@@ -298,9 +298,42 @@ CREATE TABLE IF NOT EXISTS preco_voo (
 );
 
 -- Avisos para o usuário (passagem caiu, prazo de reserva chegou). Um por (viagem, tipo, chave).
+-- Destinos vigiados sem data marcada (Japão, São Paulo, Curitiba): a passagem mais barata
+-- saindo de uma das origens, com partida entre `dias_de` e `dias_ate` dias a partir de hoje.
+CREATE TABLE IF NOT EXISTS alvo_preco (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL,
+    destino TEXT NOT NULL,                -- IATA ou nome que a Kiwi entende (TYO, SAO, CWB)
+    origens TEXT NOT NULL,                -- IATA separados por vírgula (PLU,CNF,GRU)
+    noites_min INTEGER NOT NULL,
+    noites_max INTEGER NOT NULL,
+    dias_de INTEGER NOT NULL DEFAULT 30,
+    dias_ate INTEGER NOT NULL DEFAULT 180,
+    ativo INTEGER NOT NULL DEFAULT 1
+);
+
+-- Pedido do usuário (2026-11-14): Japão, SP e Curitiba, saindo de Cidade, BH ou SP, de 1 a 6 meses.
+INSERT OR IGNORE INTO alvo_preco (id, nome, destino, origens, noites_min, noites_max) VALUES
+    (1, 'Japão', 'TYO', 'PLU,CNF,GRU', 6, 12),
+    (2, 'São Paulo', 'SAO', 'PLU,CNF', 2, 5),
+    (3, 'Curitiba', 'CWB', 'PLU,CNF,GRU', 2, 5);
+
+-- Menor preço do dia de cada destino vigiado (o recorde é o menor de todos os dias).
+CREATE TABLE IF NOT EXISTS preco_alvo (
+    alvo_id INTEGER NOT NULL REFERENCES alvo_preco(id),
+    dia TEXT NOT NULL,
+    preco INTEGER NOT NULL,
+    link TEXT,
+    origem TEXT,                          -- aeroporto de saída do voo mais barato
+    ida TEXT,
+    volta TEXT,
+    PRIMARY KEY (alvo_id, dia)
+);
+
 CREATE TABLE IF NOT EXISTS aviso (
     id INTEGER PRIMARY KEY,
-    viagem_id INTEGER NOT NULL REFERENCES viagem(id),
+    viagem_id INTEGER REFERENCES viagem(id),     -- nulo nos avisos de destino vigiado
+    alvo_id INTEGER REFERENCES alvo_preco(id),   -- destino vigiado, se o aviso for de um
     tipo TEXT NOT NULL,                   -- 'preco' ou 'prazo'
     chave TEXT NOT NULL,
     texto TEXT NOT NULL,

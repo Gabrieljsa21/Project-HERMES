@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-14
+
+### Adicionado
+
+- **Passagens vigiadas sem data** (`hermes/destinos.py`, tabelas `alvo_preco` e `preco_alvo`, esquema 16) - pedido do usuário ("eu moro em Cidade, e tem um aeroporto perto ak tbm [...] Pode considerar aeroporto de SP, BH e de la. E pode checar preço das viagens p japao, sp e curitiba, e me informar sempre q tiver um menor preço menor q o menor preço registrado" e "vai acompanhando de 1 a 6 meses p frente"). Três destinos nascem prontos: Japão (TYO, saindo de Cidade, Confins ou Guarulhos, 6 a 12 noites), São Paulo (SAO, de Cidade ou Confins, 2 a 5 noites) e Curitiba (CWB, de Cidade, Confins ou Guarulhos, 2 a 5 noites). Uma vez por dia, a vigia faz uma busca só por destino na Kiwi, com todas as origens e a janela inteira de partida (30 a 180 dias à frente, `departureDateTo` e `nights_in_dst_from/to`), guarda o menor preço do dia e avisa quando ele fica abaixo de todos os dias anteriores. O aviso diz de onde sai, as datas, se é direto e o preço anterior, e vai para o Discord pela GAIA como o das viagens com data. A tela inicial ganhou a seção "Passagens", com o menor preço do dia (link para a Kiwi), as datas, o menor já visto e um interruptor por destino. Primeira busca real: Japão R$ 7.739 (Guarulhos, 19/01 a 29/01), São Paulo R$ 341 (Confins, 14/01 a 16/01), Curitiba R$ 451 (Guarulhos, 18/02 a 23/02).
+
+### Alterado
+
+- `aviso.viagem_id` passa a aceitar nulo, e `aviso` ganha `alvo_id` (a migração refaz a tabela, mantendo os avisos). As rotas `GET /api/avisos` e `POST /api/vigia` trazem também os avisos de destino vigiado, com o nome do destino no lugar da viagem.
+
 ## [0.20.1] - 2026-11-14
 
 ### Corrigido

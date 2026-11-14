@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.20.1 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.21.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou pelo `iniciar_hermes.bat`. Abrir de novo traz a janela que já está aberta. Fechar a janela não desliga o HERMES, que continua conferindo o preço da passagem e os prazos. No celular, na mesma rede, use o IP do PC na porta 8790. Links para outros sites (Kiwi, Trivago, Google Maps) abrem no navegador.
 
@@ -95,9 +95,17 @@ Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em tr
 - **Itens do país:** passaporte e regras de entrada, passagem, hospedagem, seguro, internet no celular e cartão de transporte (Japão); passagem, hospedagem e a taxa de Noronha (Brasil), cada um com o prazo.
 - A caixa de cada item marca como resolvido.
 
+### Passagens vigiadas (tela inicial)
+
+A seção "Passagens" acompanha a passagem mais barata para destinos sem data marcada: Japão (saindo de Cidade, Confins ou Guarulhos, 6 a 12 noites), São Paulo (de Cidade ou Confins, 2 a 5 noites) e Curitiba (de Cidade, Confins ou Guarulhos, 2 a 5 noites), com ida de 1 a 6 meses à frente.
+
+- Uma vez por dia, o HERMES busca na Kiwi o voo de ida e volta mais barato de cada destino, juntando as origens e todas as datas da janela.
+- Cada linha mostra o preço do dia (link para a Kiwi), as datas de ida e volta e o menor já visto, quando ele é de outro dia. O interruptor liga e desliga o destino.
+- Quando o preço do dia fica abaixo do menor já registrado para aquele destino, sai um aviso, também no Discord. O primeiro dia só registra o ponto de partida; empatar ou subir não avisa.
+
 ### Avisos
 
-A tela inicial e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. "Ok" dispensa o aviso. Os de passagem também vão para o Discord, pela GAIA ("✈️ Passagens (HERMES)" no agendador diário dela).
+A tela inicial e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. "Ok" dispensa o aviso. Os de passagem (das viagens com data e dos destinos vigiados) também vão para o Discord, pela GAIA ("✈️ Passagens (HERMES)" no agendador diário dela).
 
 ### Perfil de viagem
 
