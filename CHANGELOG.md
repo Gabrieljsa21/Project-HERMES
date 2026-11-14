@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-11-14
+
+### Alterado
+
+- **Saída de Cidade sem custo de trajeto** - pedido do usuário ("saindo de Cidade pode por 0, eu fica perto"): `config/origens.json` passa a ter R$ 0 para o aeroporto de Cidade. Os nomes das origens dizem a cidade ("BH (Confins)", "SP (Guarulhos)"). A Pampulha, o outro aeroporto de BH, não entrou nas origens: a Kiwi não achou nenhum voo saindo de lá para São Paulo, Curitiba ou Tóquio (2026-11-14), porque quase todos os voos comerciais de BH saem de Confins.
+
 ## [0.22.0] - 2026-11-14
 
 ### Alterado

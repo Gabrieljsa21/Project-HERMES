@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.22.0 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.22.1 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou pelo `iniciar_hermes.bat`. Abrir de novo traz a janela que já está aberta. Fechar a janela não desliga o HERMES, que continua conferindo o preço da passagem e os prazos. No celular, na mesma rede, use o IP do PC na porta 8790. Links para outros sites (Kiwi, Trivago, Google Maps) abrem no navegador.
 
@@ -100,7 +100,7 @@ Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em tr
 A seção "Passagens" acompanha a passagem mais barata para destinos sem data marcada: Japão (saindo de Cidade, Confins ou Guarulhos, 6 a 12 noites), São Paulo (de Cidade ou Confins, 2 a 5 noites) e Curitiba (de Cidade, Confins ou Guarulhos, 2 a 5 noites), com ida de 1 a 6 meses à frente.
 
 - Uma vez por dia, o HERMES busca na Kiwi o voo de ida e volta mais barato de cada destino saindo de cada aeroporto, com todas as datas da janela.
-- **Custo total:** à passagem soma a ida e volta de Cidade até o aeroporto (`config/origens.json`, estimativa: app até o aeroporto de Cidade R$ 100, ônibus até Confins R$ 320, ônibus até Guarulhos R$ 620). Vale o aeroporto de menor total: uma passagem mais barata por Guarulhos perde para Confins se o ônibus até São Paulo come a diferença.
+- **Custo total:** à passagem soma a ida e volta de Cidade até o aeroporto (`config/origens.json`, estimativa: aeroporto de Cidade R$ 0, perto de casa; ônibus até BH (Confins) R$ 320; ônibus até SP (Guarulhos) R$ 620). Vale o aeroporto de menor total: uma passagem mais barata por Guarulhos perde para Confins se o ônibus até São Paulo come a diferença.
 - Cada linha mostra o total do dia (link para a Kiwi), o aeroporto de saída, as datas e o menor já visto, quando ele é de outro dia; passar o mouse mostra a conta (passagem + trajeto). O interruptor liga e desliga o destino.
 - Quando o total do dia fica abaixo do menor já registrado para aquele destino, sai um aviso com a conta, também no Discord. O primeiro dia só registra o ponto de partida; empatar ou subir não avisa.
 

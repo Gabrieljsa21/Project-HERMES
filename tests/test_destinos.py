@@ -38,7 +38,9 @@ def _dia(conexao, numero, precos, monkeypatch):
 
 def test_origens_do_config_tem_os_tres_aeroportos():
     origens = destinos.carregar_origens()
-    assert {"PLU", "CNF", "GRU"} <= set(origens) and all(origens[c]["ida_volta"] > 0 for c in ("PLU", "CNF", "GRU"))
+    assert {"PLU", "CNF", "GRU"} <= set(origens)
+    assert origens["PLU"]["ida_volta"] == 0                             # o usuário fica perto do aeroporto
+    assert origens["CNF"]["ida_volta"] > 0 and origens["GRU"]["ida_volta"] > origens["CNF"]["ida_volta"]
 
 
 def test_busca_cada_origem_e_escolhe_pelo_total(conexao):
