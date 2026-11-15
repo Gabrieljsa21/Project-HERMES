@@ -54,28 +54,41 @@ class _SaidaParaLog:
 
     Trava de reentrada: se o próprio log falhar e o `logging` escrever o erro
     no stderr, essa escrita é descartada em vez de virar outra linha de log
-    (sem a trava, a CLIO 0.18 entrou num laço infinito)."""
+    (sem a trava, a CLIO 0.18 entrou num laço infinito).
+
+    O `print("a", "b")` chega em pedaços ("a", " ", "b", "\\n"): cada thread
+    acumula até a quebra de linha e grava a linha inteira (ideia da GAIA)."""
 
     _dentro = threading.local()
 
     def __init__(self, nome: str, nivel: int):
         self.log = logging.getLogger(nome)
         self.nivel = nivel
+        self._pendente = threading.local()
 
-    def write(self, texto: str) -> int:
+    def _gravar(self, linhas: list[str]) -> None:
         if getattr(self._dentro, "ativo", False):
-            return len(texto)
+            return
         self._dentro.ativo = True
         try:
-            for linha in texto.rstrip().splitlines():
+            for linha in linhas:
                 if linha.strip():
                     self.log.log(self.nivel, linha.rstrip())
         finally:
             self._dentro.ativo = False
+
+    def write(self, texto: str) -> int:
+        if getattr(self._dentro, "ativo", False):
+            return len(texto)
+        *completas, resto = (getattr(self._pendente, "texto", "") + texto).split("\n")
+        self._pendente.texto = resto
+        self._gravar(completas)
         return len(texto)
 
     def flush(self) -> None:
-        pass
+        resto = getattr(self._pendente, "texto", "")
+        self._pendente.texto = ""
+        self._gravar([resto])
 
     def isatty(self) -> bool:
         return False

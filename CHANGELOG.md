@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-11-14
+
+### Corrigido
+
+- Um `print` com vários valores chegava ao log em pedaços e virava várias linhas; agora sai numa linha só. Cópia da versão atual do modelo `registro.py` da CLIO (0.20.1), com o teste.
+
 ## [0.23.0] - 2026-11-14
 
 ### Alterado

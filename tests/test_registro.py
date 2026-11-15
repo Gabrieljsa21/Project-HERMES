@@ -49,3 +49,22 @@ def test_falha_do_log_nao_vira_laco(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "stderr", saida)
     saida.write("primeira linha\n")
     assert chamadas == [1]
+
+
+def test_print_em_pedacos_vira_uma_linha():
+    saida = registro._SaidaParaLog("teste.pedacos", logging.INFO)
+    linhas = []
+
+    class Coleta(logging.Handler):
+        def emit(self, registro_):
+            linhas.append(registro_.getMessage())
+
+    log = logging.getLogger("teste.pedacos")
+    log.setLevel(logging.INFO)
+    log.addHandler(Coleta())
+    log.propagate = False
+    print("a", "b", file=saida)
+    saida.write("sem quebra")
+    assert linhas == ["a b"]
+    saida.flush()
+    assert linhas == ["a b", "sem quebra"]
