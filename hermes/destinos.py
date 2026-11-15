@@ -23,12 +23,15 @@ desliga cada um.
 """
 
 import json
+import logging
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
 
 from hermes import banco, cotacoes
 from hermes.config import RAIZ
+
+log = logging.getLogger(__name__)
 
 CAMINHO_ORIGENS = RAIZ / "config" / "origens.json"
 
@@ -110,6 +113,7 @@ def buscar_menor(conexao: sqlite3.Connection, alvo: dict, hoje: date, buscar=cot
         try:
             achado = _buscar_origem(conexao, alvo, codigo, hoje, buscar)
         except Exception:  # noqa: BLE001
+            log.warning("Kiwi falhou para %s -> %s", codigo, alvo["destino"], exc_info=True)
             continue
         if achado is None:
             continue
@@ -165,6 +169,7 @@ def rodar(conexao: sqlite3.Connection, hoje: date, avisar, buscar=cotacoes.chama
         try:
             aviso = conferir(conexao, alvo, hoje, buscar, origens)
         except Exception:  # noqa: BLE001  (Kiwi fora do ar num destino não para os outros)
+            log.warning("Destino %s não conferido", alvo["nome"], exc_info=True)
             continue
         if aviso and avisar(alvo["id"], aviso["chave"], aviso["texto"], aviso["link"]):
             novos.append(aviso["texto"])

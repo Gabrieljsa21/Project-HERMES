@@ -16,6 +16,8 @@ pela própria janela.
 """
 
 import ctypes
+import html
+import logging
 import os
 import subprocess
 import sys
@@ -23,7 +25,10 @@ import time
 import urllib.request
 from pathlib import Path
 
+from hermes import registro
 from hermes.config import PASTA_DADOS, PORTA, RAIZ
+
+log = logging.getLogger(__name__)
 
 TITULO = "HERMES"
 ID_APP_WINDOWS = "Nordware.Hermes"   # agrupa a janela na barra de tarefas com o ícone dela
@@ -101,6 +106,7 @@ def main() -> None:
         return
     import webview
 
+    pasta_logs = registro.configurar("HERMES")
     os.chdir(RAIZ)
     PASTA_DADOS.mkdir(parents=True, exist_ok=True)
     subir_servidor()
@@ -122,8 +128,9 @@ def main() -> None:
         if servidor_respondendo():
             janela.load_url(URL)
         else:
+            log.error("Servidor não respondeu em %s s", ESPERA_MAXIMA_S)
             janela.load_html(_CARREGANDO.replace(
-                "Abrindo o HERMES...", "O HERMES não respondeu. Veja logs/hermes.log e abra de novo."))
+                "Abrindo o HERMES...", f"O HERMES não respondeu. Veja o log em {html.escape(str(pasta_logs))}"))
 
     webview.start(_quando_abrir, gui="edgechromium", private_mode=False, storage_path=str(PASTA_DADOS / "janela"))
 

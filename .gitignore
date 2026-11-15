@@ -19,7 +19,6 @@ frontend/dist/
 data/
 
 # Logs
-logs/
 
 # Editores / SO
 .vscode/

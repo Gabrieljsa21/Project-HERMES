@@ -38,6 +38,10 @@ uv run hermes-janela          # janela própria (sobe o backend se precisar)
 cd frontend; npm run dev      # frontend com recarga automática, repassa /api ao backend
 ```
 
+## Log
+
+`%LOCALAPPDATA%\Ecossistema\HERMES\Logs\AAAA-MM-DD.log`, um arquivo por dia, guardado por 30 dias. Servidor, vigia diária e janela gravam no mesmo arquivo.
+
 Variáveis opcionais (no ambiente ou num `.env` na raiz):
 
 - `HERMES_PORTA` (padrão `8790`), `HERMES_HOST` (padrão `0.0.0.0`) e `HERMES_DADOS` (pasta do banco, padrão `data/`).

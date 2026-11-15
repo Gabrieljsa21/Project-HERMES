@@ -1,56 +1,26 @@
-"""Ponto de entrada: `uv run hermes` ou `pythonw -m hermes.main` (pela GAIA)."""
+"""Ponto de entrada: `uv run hermes` ou `pythonw -m hermes.main` (pela GAIA).
 
-import sys
+Log em `%LOCALAPPDATA%\\Ecossistema\\HERMES\\Logs` (ver `registro.py`).
+"""
+
+import logging
 
 import uvicorn
 
-from hermes import vigia
+from hermes import registro, vigia
 from hermes.api import criar_app
-from hermes.config import HOST, PORTA, RAIZ
-
-
-class _Duplicador:
-    """Escreve no console (se houver) e no arquivo de log ao mesmo tempo."""
-
-    def __init__(self, *destinos):
-        self.destinos = [d for d in destinos if d is not None]
-
-    def write(self, texto: str) -> int:
-        for destino in self.destinos:
-            try:
-                destino.write(texto)
-            except (OSError, ValueError):
-                pass  # console que não existe mais não derruba o servidor
-        return len(texto)
-
-    def flush(self) -> None:
-        for destino in self.destinos:
-            try:
-                destino.flush()
-            except (OSError, ValueError):
-                pass
-
-    def isatty(self) -> bool:
-        return False
-
-
-def _garantir_saida() -> None:
-    """Toda a saída também vai para `logs/hermes.log`. Aberto pela GAIA com
-    `pythonw`, o processo não tem console visível: `sys.stdout`/`sys.stderr`
-    podem ser None (o uvicorn quebra ao configurar o log) ou apontar para um
-    console escondido, e sem o arquivo um erro do servidor sumiria."""
-    pasta = RAIZ / "logs"
-    pasta.mkdir(exist_ok=True)
-    arquivo = open(pasta / "hermes.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
-    sys.stdout = _Duplicador(sys.stdout, arquivo)
-    sys.stderr = _Duplicador(sys.stderr, arquivo)
+from hermes.config import HOST, PORTA
 
 
 def main() -> None:
-    _garantir_saida()
+    # Antes de tudo: com `pythonw` não há console, e o log pega print, stderr e exceções.
+    registro.configurar("HERMES")
+    logging.getLogger("uvicorn.access").setLevel(logging.WARNING)  # uma linha por requisição enche o log
     app = criar_app()
     vigia.iniciar(app.state.conexao, app.state.paises)
-    uvicorn.run(app, host=HOST, port=PORTA)
+    logging.getLogger(__name__).info("HERMES em http://%s:%s", HOST, PORTA)
+    # `log_config=None`: o uvicorn usa o log do HERMES, no mesmo arquivo e formato.
+    uvicorn.run(app, host=HOST, port=PORTA, log_config=None)
 
 
 if __name__ == "__main__":

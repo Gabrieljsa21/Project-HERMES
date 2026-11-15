@@ -16,12 +16,15 @@ quando o dia mudou. As duas entradas usam a mesma trava, então a passada do dia
 vezes ao mesmo tempo. Viagem que já começou não é mais vigiada.
 """
 
+import logging
 import sqlite3
 import threading
 import time
 from datetime import date, datetime
 
 from hermes import antes, banco, cotacoes, destinos
+
+log = logging.getLogger(__name__)
 
 INTERVALO_S = 3600
 ESPERA_INICIAL_S = 90
@@ -142,11 +145,11 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
                 if texto:
                     novos.append(texto)
             except Exception:  # noqa: BLE001  (Kiwi fora do ar: tenta de novo amanhã)
-                pass
+                log.warning("Preço da viagem %s não conferido", viagem["id"], exc_info=True)
         try:
             novos += conferir_prazos(conexao, viagem, config_pais, hoje)
         except Exception:  # noqa: BLE001
-            pass
+            log.warning("Prazos da viagem %s não conferidos", viagem["id"], exc_info=True)
     # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
     novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link: avisar(
         conexao, None, "preco", chave, texto, link, alvo_id=alvo_id), buscar)
@@ -171,7 +174,7 @@ def iniciar(conexao: sqlite3.Connection, paises: dict) -> threading.Thread:
             try:
                 rodar_se_preciso(conexao, paises)
             except Exception:  # noqa: BLE001  (a vigia nunca derruba o servidor)
-                pass
+                log.exception("Falha na vigia diária")
             time.sleep(INTERVALO_S)
 
     thread = threading.Thread(target=laco, daemon=True, name="vigia")

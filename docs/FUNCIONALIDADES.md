@@ -2,7 +2,7 @@
 
 Estado atual do que o HERMES faz. Para o que ainda vai ser feito, ver [TODO.md](TODO.md).
 
-## Versão 0.22.1 (Fases 1 a 4: da descoberta ao custo da viagem)
+## Versão 0.23.0 (Fases 1 a 4: da descoberta ao custo da viagem)
 
 Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou pelo `iniciar_hermes.bat`. Abrir de novo traz a janela que já está aberta. Fechar a janela não desliga o HERMES, que continua conferindo o preço da passagem e os prazos. No celular, na mesma rede, use o IP do PC na porta 8790. Links para outros sites (Kiwi, Trivago, Google Maps) abrem no navegador.
 

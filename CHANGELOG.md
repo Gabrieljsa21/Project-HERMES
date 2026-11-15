@@ -4,6 +4,15 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-14
+
+### Alterado
+
+- **Log no padrão do ecossistema** - o log sai do repositório (`logs/hermes.log`) e passa a ficar em `%LOCALAPPDATA%\Ecossistema\HERMES\Logs\AAAA-MM-DD.log`, um arquivo por dia, 30 dias guardados, com limpeza ao iniciar. Linha no formato `AAAA-MM-DD hh:mm:ss,mmm NÍVEL módulo: mensagem`. O novo `hermes/registro.py` é a cópia do modelo da CLIO: o servidor (`hermes.main`) e a janela (`hermes.janela`) chamam `registro.configurar("HERMES")`, e `print`, stderr e exceções não tratadas (inclusive de threads) vão para o log. Substitui o duplicador de saída do `main.py`. O uvicorn usa o mesmo log (`log_config=None`), sem uma linha por requisição.
+- A vigia e os destinos registram as falhas que antes eram engolidas em silêncio (Kiwi fora do ar numa origem, viagem não conferida) e uma linha por passada diária com o número de avisos novos.
+- Quando o servidor não responde, a janela mostra onde fica o log.
+- `logs/` saiu do `.gitignore`: a pasta não existe mais no repositório.
+
 ## [0.22.1] - 2026-11-14
 
 ### Alterado
