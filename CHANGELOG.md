@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-11-27
+
+### Adicionado
+
+- **Trem até BH nas passagens** - o trajeto de Cidade até Confins e a Pampulha passa a considerar o trem Vitória-Minas, além do ônibus. Como ele sai uma vez por dia em cada sentido (passa em Cidade às 15h16 e chega a BH às 20h45; sai de BH às 7h), só vale para voo de ida de madrugada e voo de volta que chega à noite ou de madrugada; o trecho que combina com o trem usa o preço dele, e o outro segue de ônibus. A busca agora compara todos os voos que a Kiwi devolve pelo custo total, não só o mais barato, porque um voo de madrugada um pouco mais caro pode sair mais barato com o trem. O aviso diz qual trajeto entrou na conta ("trem Vitória-Minas até BH e ônibus até Confins na ida, ônibus na outra").
+
 ## [0.23.1] - 2026-11-14
 
 ### Corrigido

@@ -37,7 +37,8 @@ CAMINHO_ORIGENS = RAIZ / "config" / "origens.json"
 
 
 def carregar_origens(caminho: Path = CAMINHO_ORIGENS) -> dict:
-    """IATA -> {nome, ida_volta (R$), horas (por trecho), como}. Origem sem dado custa 0."""
+    """IATA -> {nome, ida_volta (R$), horas (por trecho), como, trem?}. Origem sem dado custa 0.
+    `trem` (BH): {por_trecho, como, ida_voo_entre, volta_chega_entre}, ver `_trajeto`."""
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -79,8 +80,9 @@ def ativar(conexao: sqlite3.Connection, alvo_id: int, ativo: bool) -> None:
         conexao.commit()
 
 
-def _buscar_origem(conexao: sqlite3.Connection, alvo: dict, origem: str, hoje: date, buscar) -> dict | None:
-    """O voo de ida e volta mais barato saindo de `origem` na janela, ou None."""
+def _buscar_origem(conexao: sqlite3.Connection, alvo: dict, origem: str, hoje: date, buscar) -> list[dict]:
+    """Os voos de ida e volta saindo de `origem` na janela (o trajeto até o aeroporto, que
+    depende do horário de cada um, decide qual sai mais barato no total)."""
     inicio, fim = hoje + timedelta(days=alvo["dias_de"]), hoje + timedelta(days=alvo["dias_ate"])
     argumentos = {
         "flyFrom": origem, "flyTo": alvo["destino"], "departureDate": inicio.strftime("%d/%m/%Y"),
@@ -92,15 +94,40 @@ def _buscar_origem(conexao: sqlite3.Connection, alvo: dict, origem: str, hoje: d
     }
     chave = "kiwi-janela:" + json.dumps(argumentos, sort_keys=True)
     resposta, _ = cotacoes._com_cache(conexao, chave, lambda: buscar(cotacoes.URL_KIWI, "search-flight", argumentos))  # noqa: SLF001
-    opcoes = [i for i in resposta.get("itineraries") or [] if cotacoes.valor(i.get("price"))]
-    if not opcoes:
-        return None
-    melhor = min(opcoes, key=lambda i: cotacoes.valor(i["price"]))
-    ida, volta = melhor.get("outbound") or {}, melhor.get("inbound") or {}
-    rota = ida.get("route") or []
-    return {"preco": round(cotacoes.valor(melhor["price"])), "link": melhor.get("bookingUrl"),
-            "origem": rota[0] if rota else origem, "rota": rota,
-            "ida": (ida.get("departureTime") or "")[:10] or None, "volta": (volta.get("departureTime") or "")[:10] or None}
+    opcoes = []
+    for item in resposta.get("itineraries") or []:
+        if not cotacoes.valor(item.get("price")):
+            continue
+        ida, volta = item.get("outbound") or {}, item.get("inbound") or {}
+        rota = ida.get("route") or []
+        opcoes.append({"preco": round(cotacoes.valor(item["price"])), "link": item.get("bookingUrl"),
+                       "origem": rota[0] if rota else origem, "rota": rota,
+                       "ida": (ida.get("departureTime") or "")[:10] or None,
+                       "volta": (volta.get("departureTime") or "")[:10] or None,
+                       "ida_sai": ida.get("departureTime"), "volta_chega": volta.get("arrivalTime")})
+    return opcoes
+
+
+def _no_intervalo(momento: str | None, intervalo: list[str] | None) -> bool:
+    """Se a hora de `momento` (ISO) cai em [inicio, fim], com o intervalo podendo virar a meia-noite."""
+    if not momento or not intervalo or len(momento) < 16:
+        return False
+    hora, (inicio, fim) = momento[11:16], intervalo
+    return inicio <= hora <= fim if inicio <= fim else hora >= inicio or hora <= fim
+
+
+def _trajeto(opcao: dict, dados: dict) -> tuple[int, str | None]:
+    """Custo e descrição de ir e voltar de casa até o aeroporto para este voo. O trem (um por dia
+    em cada sentido) substitui o ônibus no trecho em que o horário do voo combina com ele."""
+    trem = dados.get("trem") or {}
+    onibus = int(dados.get("ida_volta", 0))
+    na_ida = _no_intervalo(opcao.get("ida_sai"), trem.get("ida_voo_entre"))
+    na_volta = _no_intervalo(opcao.get("volta_chega"), trem.get("volta_chega_entre"))
+    if not (na_ida or na_volta):
+        return onibus, dados.get("como")
+    custo = (trem["por_trecho"] if na_ida else onibus / 2) + (trem["por_trecho"] if na_volta else onibus / 2)
+    como = trem["como"] if na_ida and na_volta else f"{trem['como']} na {'ida' if na_ida else 'volta'}, ônibus na outra"
+    return round(custo), como
 
 
 def buscar_menor(conexao: sqlite3.Connection, alvo: dict, hoje: date, buscar=cotacoes.chamar_mcp,
@@ -111,18 +138,16 @@ def buscar_menor(conexao: sqlite3.Connection, alvo: dict, hoje: date, buscar=cot
     candidatos = []
     for codigo in [o.strip() for o in alvo["origens"].split(",") if o.strip()]:
         try:
-            achado = _buscar_origem(conexao, alvo, codigo, hoje, buscar)
+            opcoes = _buscar_origem(conexao, alvo, codigo, hoje, buscar)
         except Exception:  # noqa: BLE001
             log.warning("Kiwi falhou para %s -> %s", codigo, alvo["destino"], exc_info=True)
             continue
-        if achado is None:
-            continue
-        trajeto = origens.get(achado["origem"]) or origens.get(codigo) or {}
-        achado["terra"] = int(trajeto.get("ida_volta", 0))
-        achado["terra_como"] = trajeto.get("como")
-        achado["origem_nome"] = trajeto.get("nome", achado["origem"])
-        achado["total"] = achado["preco"] + achado["terra"]
-        candidatos.append(achado)
+        for achado in opcoes:
+            dados = origens.get(achado["origem"]) or origens.get(codigo) or {}
+            achado["terra"], achado["terra_como"] = _trajeto(achado, dados)
+            achado["origem_nome"] = dados.get("nome", achado["origem"])
+            achado["total"] = achado["preco"] + achado["terra"]
+            candidatos.append(achado)
     return min(candidatos, key=lambda c: c["total"]) if candidatos else None
 
 

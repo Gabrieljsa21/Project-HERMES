@@ -101,6 +101,7 @@ A seção "Passagens" acompanha a passagem mais barata para destinos sem data ma
 
 - Uma vez por dia, o HERMES busca na Kiwi o voo de ida e volta mais barato de cada destino saindo de cada aeroporto, com todas as datas da janela.
 - **Custo total:** à passagem soma a ida e volta de Cidade até o aeroporto (`config/origens.json`, estimativa: aeroporto de Cidade R$ 0, perto de casa; ônibus até BH (Confins) R$ 320; ônibus até SP (Guarulhos) R$ 620). Vale o aeroporto de menor total: uma passagem mais barata por Guarulhos perde para Confins se o ônibus até São Paulo come a diferença.
+- **Trem até BH:** para Confins e a Pampulha, o trecho em que o horário do voo combina com o trem Vitória-Minas (ida de madrugada, volta chegando à noite ou de madrugada) usa o preço do trem em vez do ônibus. Entre os voos de cada aeroporto, vale o de menor total, com o trajeto certo para o horário de cada um.
 - Cada linha mostra o total do dia (link para a Kiwi), o aeroporto de saída, as datas e o menor já visto, quando ele é de outro dia; passar o mouse mostra a conta (passagem + trajeto). O interruptor liga e desliga o destino.
 - Quando o total do dia fica abaixo do menor já registrado para aquele destino, sai um aviso com a conta, também no Discord. O primeiro dia só registra o ponto de partida; empatar ou subir não avisa.
 

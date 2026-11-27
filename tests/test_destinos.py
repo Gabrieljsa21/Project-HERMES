@@ -121,3 +121,44 @@ def test_migracao_17_preenche_o_total(tmp_path):
     conexao = banco.conectar(caminho)
     linha = conexao.execute("SELECT preco, terra, total FROM preco_alvo").fetchone()
     assert tuple(linha) == (341, 0, 341)
+
+
+def test_trem_ate_bh_so_quando_o_horario_do_voo_combina():
+    dados = {"nome": "BH (Confins)", "ida_volta": 320, "como": "ônibus até Confins",
+             "trem": {"por_trecho": 85, "como": "trem até BH", "ida_voo_entre": ["23:45", "06:00"],
+                      "volta_chega_entre": ["22:00", "05:00"]}}
+    trajeto = destinos._trajeto  # noqa: SLF001
+    # Voo de dia: o trem (que chega a BH às 20h45 e sai às 7h) não serve, fica o ônibus.
+    assert trajeto({"ida_sai": "2027-01-14T10:00", "volta_chega": "2027-01-20T15:00"}, dados) == (320, "ônibus até Confins")
+    # Voo de madrugada nos dois sentidos: trem nos dois.
+    assert trajeto({"ida_sai": "2027-01-15T02:30", "volta_chega": "2027-01-20T23:10"}, dados) == (170, "trem até BH")
+    # Só a ida combina: trem na ida, ônibus na volta.
+    assert trajeto({"ida_sai": "2027-01-14T23:50", "volta_chega": "2027-01-20T12:00"}, dados) == (
+        245, "trem até BH na ida, ônibus na outra")
+    # Origem sem trem e voo sem horário: o ônibus de sempre.
+    assert trajeto({}, dados) == (320, "ônibus até Confins")
+    assert trajeto({"ida_sai": "2027-01-15T02:30"}, {"ida_volta": 0}) == (0, None)
+
+
+def test_escolhe_o_voo_mais_barato_no_total_com_o_trem(conexao):
+    def buscar(url, ferramenta, argumentos):
+        return {"currency": "BRL", "itineraries": [
+            {"price": 500, "outbound": {"route": ["CNF", "CGH"], "departureTime": "2027-01-14T10:00"},
+             "inbound": {"route": ["CGH", "CNF"], "departureTime": "2027-01-16T12:00", "arrivalTime": "2027-01-16T13:30"}},
+            {"price": 560, "outbound": {"route": ["CNF", "CGH"], "departureTime": "2027-01-15T01:00"},
+             "inbound": {"route": ["CGH", "CNF"], "departureTime": "2027-01-16T21:30", "arrivalTime": "2027-01-16T23:00"}}]}
+    origens = {"CNF": {"nome": "BH (Confins)", "ida_volta": 320, "como": "ônibus",
+                       "trem": {"por_trecho": 85, "como": "trem", "ida_voo_entre": ["23:45", "06:00"],
+                                "volta_chega_entre": ["22:00", "05:00"]}}}
+    alvo = {"origens": "CNF", "destino": "SAO", "dias_de": 30, "dias_ate": 60, "noites_min": 2, "noites_max": 5}
+    achado = destinos.buscar_menor(conexao, alvo, date(2026, 11, 27), buscar, origens)
+    # A passagem de madrugada é R$ 60 mais cara, mas o trem economiza R$ 150: 560 + 170 < 500 + 320.
+    assert (achado["preco"], achado["terra"], achado["total"], achado["terra_como"]) == (560, 170, 730, "trem")
+
+
+def test_config_tem_o_trem_nas_origens_de_bh():
+    origens = destinos.carregar_origens()
+    for codigo in ("CNF", "PLU"):
+        trem = origens[codigo]["trem"]
+        assert 0 < trem["por_trecho"] * 2 < origens[codigo]["ida_volta"]
+        assert len(trem["ida_voo_entre"]) == 2 and len(trem["volta_chega_entre"]) == 2
