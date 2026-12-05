@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Destino } from '../api'
 
 const INFO = 'Uma vez por dia o HERMES busca a viagem mais barata para cada destino, com ida de 1 a 6 meses à ' +
-  'frente. O preço é o total: passagem mais o ônibus ou app de Cidade até o aeroporto, ida e volta (estimativa). ' +
+  'frente. O preço é o total: passagem mais o ônibus ou app de casa até o aeroporto, ida e volta (estimativa). ' +
   'Quando o total fica abaixo do menor já registrado, avisa aqui e no Discord.'
 
 function reais(valor: number): string {

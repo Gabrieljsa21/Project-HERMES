@@ -1,0 +1,15 @@
+{
+  "_fonte": "Exemplo. Copie para data/origens.json (fora do git) e troque pelos aeroportos e custos de quem usa: código IATA -> nome, ida e volta de casa até o aeroporto em R$, horas por trecho e como chegar. Opcional: \"trem\" com por_trecho, como, ida_voo_entre e volta_chega_entre (ver hermes/destinos.py).",
+  "CNF": {
+    "nome": "BH (Confins)",
+    "ida_volta": 320,
+    "horas": 5.5,
+    "como": "ônibus até BH e ônibus até Confins"
+  },
+  "GRU": {
+    "nome": "SP (Guarulhos)",
+    "ida_volta": 620,
+    "horas": 15,
+    "como": "ônibus até São Paulo e ônibus até Guarulhos"
+  }
+}

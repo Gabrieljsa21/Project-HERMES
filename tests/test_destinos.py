@@ -7,7 +7,7 @@ from datetime import date
 from hermes import banco, destinos, vigia
 
 ORIGENS = {
-    "PLU": {"nome": "Cidade", "ida_volta": 100, "como": "app até o aeroporto"},
+    "PLU": {"nome": "Pampulha", "ida_volta": 100, "como": "app até o aeroporto"},
     "CNF": {"nome": "Confins", "ida_volta": 320, "como": "ônibus até Confins"},
     "GRU": {"nome": "Guarulhos", "ida_volta": 620, "como": "ônibus até Guarulhos"},
 }
@@ -36,21 +36,24 @@ def _dia(conexao, numero, precos, monkeypatch):
     return vigia.rodar(conexao, {}, date(2026, 12, numero), _kiwi(precos))
 
 
-def test_origens_do_config_tem_os_tres_aeroportos():
+def test_origens_do_exemplo_quando_nao_ha_as_do_usuario(tmp_path, monkeypatch):
+    monkeypatch.setattr(destinos, "CAMINHO_ORIGENS", tmp_path / "origens.json")
     origens = destinos.carregar_origens()
-    assert {"PLU", "CNF", "GRU"} <= set(origens)
-    assert origens["PLU"]["ida_volta"] == 0                             # o usuário fica perto do aeroporto
+    assert {"CNF", "GRU"} <= set(origens) and "_fonte" not in origens
     assert origens["CNF"]["ida_volta"] > 0 and origens["GRU"]["ida_volta"] > origens["CNF"]["ida_volta"]
+    # Com o arquivo do usuário em data/, vale ele.
+    (tmp_path / "origens.json").write_text('{"PLU": {"nome": "Pampulha", "ida_volta": 0}}', encoding="utf-8")
+    assert destinos.carregar_origens() == {"PLU": {"nome": "Pampulha", "ida_volta": 0}}
 
 
 def test_busca_cada_origem_e_escolhe_pelo_total(conexao):
     lista = destinos.listar(conexao)
     assert [(d["nome"], d["destino"], d["origens"]) for d in lista] == [
-        ("Japão", "TYO", "PLU,CNF,GRU"), ("São Paulo", "SAO", "PLU,CNF"), ("Curitiba", "CWB", "PLU,CNF,GRU")]
+        ("Japão", "TYO", "CNF,GRU"), ("São Paulo", "SAO", "CNF"), ("Curitiba", "CWB", "CNF,GRU")]
     chamadas = []
-    curitiba = lista[2]
+    curitiba = {**lista[2], "origens": "PLU,CNF,GRU"}
     # Guarulhos tem a passagem mais barata (451), mas o ônibus até SP (620) a deixa em 1.071;
-    # Confins (739 + 320 = 1.059) sai mais barato no total; Cidade (1.640 + 100) perde.
+    # Confins (739 + 320 = 1.059) sai mais barato no total; Pampulha (1.640 + 100) perde.
     achado = destinos.buscar_menor(conexao, curitiba, date(2026, 11, 14),
                                    _kiwi({("PLU", "CWB"): 1640, ("CNF", "CWB"): 739, ("GRU", "CWB"): 451}, chamadas),
                                    ORIGENS)
@@ -63,13 +66,14 @@ def test_busca_cada_origem_e_escolhe_pelo_total(conexao):
 
 def test_avisa_so_abaixo_do_menor_total_ja_registrado(conexao, monkeypatch):
     conexao.execute("UPDATE alvo_preco SET ativo = 0 WHERE id != 2")      # só São Paulo
+    conexao.execute("UPDATE alvo_preco SET origens = 'PLU,CNF' WHERE id = 2")
     precos = {("PLU", "SAO"): 900, ("CNF", "SAO"): 341}
     assert _dia(conexao, 1, precos, monkeypatch) == []                  # 661 no total: ponto de partida
     assert _dia(conexao, 2, precos, monkeypatch) == []                  # igual: nada
     novos = _dia(conexao, 3, {**precos, ("CNF", "SAO"): 300}, monkeypatch)
     assert len(novos) == 1 and novos[0].startswith("São Paulo: saindo de Confins, ida 14/01 e volta 16/01, direto.")
     assert "Menor custo já visto: R$ 620 (passagem R$ 300 + ônibus até Confins R$ 320). Antes: R$ 661." in novos[0]
-    # A passagem de Cidade cai, mas o total (550 + 100 = 650) não bate o recorde de 620: nada.
+    # A passagem de Pampulha cai, mas o total (550 + 100 = 650) não bate o recorde de 620: nada.
     assert _dia(conexao, 4, {("PLU", "SAO"): 550, ("CNF", "SAO"): 400}, monkeypatch) == []
     sp = destinos.listar(conexao)[1]
     assert (sp["ultimo"]["origem"], sp["ultimo"]["total"]) == ("PLU", 650) and sp["recorde"]["total"] == 620

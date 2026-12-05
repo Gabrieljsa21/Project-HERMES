@@ -4,11 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-05
+
+### Alterado
+
+- **Origens das passagens fora do git** - o custo de casa até cada aeroporto (`origens.json`) sai do repositório e passa a ficar em `data/origens.json`, junto do banco, para o repositório poder ser aberto sem dizer onde o usuário mora. Sem esse arquivo, vale `config/origens.exemplo.json` (Confins e Guarulhos, valores de exemplo). Os destinos que nascem num banco novo saem de Confins e Guarulhos; num banco que já existe, as origens de cada destino continuam as mesmas.
+- Textos da tela, comentários, testes e entradas antigas deste arquivo deixam de citar a cidade do usuário.
+
 ## [0.24.0] - 2026-11-27
 
 ### Adicionado
 
-- **Trem até BH nas passagens** - o trajeto de Cidade até Confins e a Pampulha passa a considerar o trem Vitória-Minas, além do ônibus. Como ele sai uma vez por dia em cada sentido (passa em Cidade às 15h16 e chega a BH às 20h45; sai de BH às 7h), só vale para voo de ida de madrugada e voo de volta que chega à noite ou de madrugada; o trecho que combina com o trem usa o preço dele, e o outro segue de ônibus. A busca agora compara todos os voos que a Kiwi devolve pelo custo total, não só o mais barato, porque um voo de madrugada um pouco mais caro pode sair mais barato com o trem. O aviso diz qual trajeto entrou na conta ("trem Vitória-Minas até BH e ônibus até Confins na ida, ônibus na outra").
+- **Trem até BH nas passagens** - o trajeto de casa até Confins e a Pampulha passa a considerar o trem, além do ônibus. Como ele sai uma vez por dia em cada sentido, só vale para voo de ida de madrugada e voo de volta que chega à noite ou de madrugada; o trecho que combina com o trem usa o preço dele, e o outro segue de ônibus. A busca agora compara todos os voos que a Kiwi devolve pelo custo total, não só o mais barato, porque um voo de madrugada um pouco mais caro pode sair mais barato com o trem. O aviso diz qual trajeto entrou na conta ("trem até BH e ônibus até Confins na ida, ônibus na outra").
 
 ## [0.23.1] - 2026-11-14
 
@@ -29,19 +36,19 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ### Alterado
 
-- **Saída de Cidade sem custo de trajeto** - pedido do usuário ("saindo de Cidade pode por 0, eu fica perto"): `config/origens.json` passa a ter R$ 0 para o aeroporto de Cidade. Os nomes das origens dizem a cidade ("BH (Confins)", "SP (Guarulhos)"). A Pampulha, o outro aeroporto de BH, não entrou nas origens: a Kiwi não achou nenhum voo saindo de lá para São Paulo, Curitiba ou Tóquio (2026-11-14), porque quase todos os voos comerciais de BH saem de Confins.
+- **Aeroporto perto de casa sem custo de trajeto** - pedido do usuário: o aeroporto da cidade dele passa a ter R$ 0 no arquivo de origens. Os nomes das origens dizem a cidade ("BH (Confins)", "SP (Guarulhos)"). A Pampulha, o outro aeroporto de BH, não entrou nas origens: a Kiwi não achou nenhum voo saindo de lá para São Paulo, Curitiba ou Tóquio (2026-11-14), porque quase todos os voos comerciais de BH saem de Confins.
 
 ## [0.22.0] - 2026-11-14
 
 ### Alterado
 
-- **Destinos vigiados pelo custo total, com o ônibus até o aeroporto** - pedido do usuário ("mas ai teria de considerar o custo p ir ate confins e guarulhos, vou de ônibus, seria de onibus"). A vigia passa a buscar cada origem separada e soma à passagem a ida e volta de Cidade até o aeroporto, de `config/origens.json` (estimativas: app até o aeroporto de Cidade R$ 100; ônibus até Confins R$ 320, cerca de 5h30 por trecho; ônibus até Guarulhos R$ 620, cerca de 15h; fontes no próprio arquivo). Vale o menor total, que também é o que conta para o recorde e para o aviso; o aviso mostra a conta ("passagem R$ 739 + ônibus Cidade-BH e ônibus até Confins R$ 320"). Com os preços reais de hoje: Japão sai por Guarulhos (R$ 7.739 + R$ 620), São Paulo por Confins (R$ 341 + R$ 320) e Curitiba por Confins (R$ 739 + R$ 320 = R$ 1.059), que antes aparecia por Guarulhos (R$ 451 de passagem, R$ 1.071 com o ônibus). Esquema 17: `preco_alvo` ganha `terra` e `total`. A tela inicial mostra o total, o aeroporto de saída e a conta no hover.
+- **Destinos vigiados pelo custo total, com o ônibus até o aeroporto** - pedido do usuário (ir de ônibus até Confins e Guarulhos). A vigia passa a buscar cada origem separada e soma à passagem a ida e volta de casa até o aeroporto, do arquivo de origens (estimativas: ônibus até Confins R$ 320, cerca de 5h30 por trecho; ônibus até Guarulhos R$ 620, cerca de 15h; fontes no próprio arquivo). Vale o menor total, que também é o que conta para o recorde e para o aviso; o aviso mostra a conta ("passagem R$ 739 + ônibus até BH e ônibus até Confins R$ 320"). Com os preços reais de hoje: Japão sai por Guarulhos (R$ 7.739 + R$ 620), São Paulo por Confins (R$ 341 + R$ 320) e Curitiba por Confins (R$ 739 + R$ 320 = R$ 1.059), que antes aparecia por Guarulhos (R$ 451 de passagem, R$ 1.071 com o ônibus). Esquema 17: `preco_alvo` ganha `terra` e `total`. A tela inicial mostra o total, o aeroporto de saída e a conta no hover.
 
 ## [0.21.0] - 2026-11-14
 
 ### Adicionado
 
-- **Passagens vigiadas sem data** (`hermes/destinos.py`, tabelas `alvo_preco` e `preco_alvo`, esquema 16) - pedido do usuário ("eu moro em Cidade, e tem um aeroporto perto ak tbm [...] Pode considerar aeroporto de SP, BH e de la. E pode checar preço das viagens p japao, sp e curitiba, e me informar sempre q tiver um menor preço menor q o menor preço registrado" e "vai acompanhando de 1 a 6 meses p frente"). Três destinos nascem prontos: Japão (TYO, saindo de Cidade, Confins ou Guarulhos, 6 a 12 noites), São Paulo (SAO, de Cidade ou Confins, 2 a 5 noites) e Curitiba (CWB, de Cidade, Confins ou Guarulhos, 2 a 5 noites). Uma vez por dia, a vigia faz uma busca só por destino na Kiwi, com todas as origens e a janela inteira de partida (30 a 180 dias à frente, `departureDateTo` e `nights_in_dst_from/to`), guarda o menor preço do dia e avisa quando ele fica abaixo de todos os dias anteriores. O aviso diz de onde sai, as datas, se é direto e o preço anterior, e vai para o Discord pela GAIA como o das viagens com data. A tela inicial ganhou a seção "Passagens", com o menor preço do dia (link para a Kiwi), as datas, o menor já visto e um interruptor por destino. Primeira busca real: Japão R$ 7.739 (Guarulhos, 19/01 a 29/01), São Paulo R$ 341 (Confins, 14/01 a 16/01), Curitiba R$ 451 (Guarulhos, 18/02 a 23/02).
+- **Passagens vigiadas sem data** (`hermes/destinos.py`, tabelas `alvo_preco` e `preco_alvo`, esquema 16) - pedido do usuário ("pode checar preço das viagens p japao, sp e curitiba, e me informar sempre q tiver um menor preço menor q o menor preço registrado" e "vai acompanhando de 1 a 6 meses p frente"), saindo dos aeroportos de BH, de SP e do mais perto de casa. Três destinos nascem prontos: Japão (TYO, 6 a 12 noites), São Paulo (SAO, 2 a 5 noites) e Curitiba (CWB, 2 a 5 noites). Uma vez por dia, a vigia faz uma busca só por destino na Kiwi, com todas as origens e a janela inteira de partida (30 a 180 dias à frente, `departureDateTo` e `nights_in_dst_from/to`), guarda o menor preço do dia e avisa quando ele fica abaixo de todos os dias anteriores. O aviso diz de onde sai, as datas, se é direto e o preço anterior, e vai para o Discord pela GAIA como o das viagens com data. A tela inicial ganhou a seção "Passagens", com o menor preço do dia (link para a Kiwi), as datas, o menor já visto e um interruptor por destino. Primeira busca real: Japão R$ 7.739 (Guarulhos, 19/01 a 29/01), São Paulo R$ 341 (Confins, 14/01 a 16/01), Curitiba R$ 451 (Guarulhos, 18/02 a 23/02).
 
 ### Alterado
 

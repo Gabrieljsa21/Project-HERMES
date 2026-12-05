@@ -13,6 +13,10 @@ RAIZ = Path(__file__).resolve().parent.parent
 PASTA_DADOS = Path(os.environ.get("HERMES_DADOS", RAIZ / "data"))
 CAMINHO_BANCO = PASTA_DADOS / "hermes.db"
 CAMINHO_PAISES = RAIZ / "config" / "paises.json"
+# Custo de casa até cada aeroporto: o do usuário fica em data/ (fora do git);
+# sem ele, vale o exemplo do repositório.
+CAMINHO_ORIGENS = PASTA_DADOS / "origens.json"
+CAMINHO_ORIGENS_EXEMPLO = RAIZ / "config" / "origens.exemplo.json"
 PASTA_FRONTEND = RAIZ / "frontend" / "dist"
 
 HOST = os.environ.get("HERMES_HOST", "0.0.0.0")

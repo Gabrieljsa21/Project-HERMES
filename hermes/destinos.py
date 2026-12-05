@@ -1,17 +1,16 @@
 """Destinos vigiados: a viagem mais barata para um destino, sem data marcada.
 
 Pedido do usuário (2026-11-14): "pode checar preço das viagens p japao, sp e curitiba, e me
-informar sempre q tiver um menor preço menor q o menor preço registrado", saindo de Cidade
-(o aeroporto mais perto de casa), de BH ou de SP, "de 1 a 6 meses p
-frente". E depois: "teria de considerar o custo p ir ate confins e guarulhos, vou de ônibus, seria
-de onibus".
+informar sempre q tiver um menor preço menor q o menor preço registrado", saindo dos
+aeroportos que ele escolher, "de 1 a 6 meses p frente", somando o custo de ir de casa até
+cada aeroporto.
 
 Cada destino (`alvo_preco`) tem as origens (códigos IATA separados por vírgula), o destino
 (código ou nome que a Kiwi entende), a faixa de noites e a janela de partida em dias a partir
 de hoje. Uma vez por dia, a vigia faz uma busca na Kiwi por origem, com a janela inteira
 (`departureDate` a `departureDateTo`, `nights_in_dst_from/to`), e soma ao preço da passagem o
-custo de ir e voltar de casa até aquele aeroporto (`config/origens.json`: ônibus até Confins e
-Guarulhos, app até o aeroporto de Cidade). Vale o menor **total**: uma passagem R$ 300 mais
+custo de ir e voltar de casa até aquele aeroporto (`data/origens.json`, fora do git; sem ele,
+`config/origens.exemplo.json`). Vale o menor **total**: uma passagem R$ 300 mais
 barata saindo de Guarulhos perde para Confins se o ônibus até São Paulo custa R$ 620.
 
 O total do dia fica em `preco_alvo`, e o aviso sai quando ele fica abaixo de todos os dias
@@ -29,16 +28,15 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from hermes import banco, cotacoes
-from hermes.config import RAIZ
+from hermes.config import CAMINHO_ORIGENS, CAMINHO_ORIGENS_EXEMPLO
 
 log = logging.getLogger(__name__)
 
-CAMINHO_ORIGENS = RAIZ / "config" / "origens.json"
-
-
-def carregar_origens(caminho: Path = CAMINHO_ORIGENS) -> dict:
+def carregar_origens(caminho: Path | None = None) -> dict:
     """IATA -> {nome, ida_volta (R$), horas (por trecho), como, trem?}. Origem sem dado custa 0.
     `trem` (BH): {por_trecho, como, ida_voo_entre, volta_chega_entre}, ver `_trajeto`."""
+    if caminho is None:
+        caminho = CAMINHO_ORIGENS if CAMINHO_ORIGENS.exists() else CAMINHO_ORIGENS_EXEMPLO
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, ValueError):

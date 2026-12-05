@@ -304,7 +304,7 @@ CREATE TABLE IF NOT EXISTS alvo_preco (
     id INTEGER PRIMARY KEY,
     nome TEXT NOT NULL,
     destino TEXT NOT NULL,                -- IATA ou nome que a Kiwi entende (TYO, SAO, CWB)
-    origens TEXT NOT NULL,                -- IATA separados por vírgula (PLU,CNF,GRU)
+    origens TEXT NOT NULL,                -- IATA separados por vírgula (CNF,GRU)
     noites_min INTEGER NOT NULL,
     noites_max INTEGER NOT NULL,
     dias_de INTEGER NOT NULL DEFAULT 30,
@@ -312,18 +312,19 @@ CREATE TABLE IF NOT EXISTS alvo_preco (
     ativo INTEGER NOT NULL DEFAULT 1
 );
 
--- Pedido do usuário (2026-11-14): Japão, SP e Curitiba, saindo de Cidade, BH ou SP, de 1 a 6 meses.
+-- Pedido do usuário (2026-11-14): Japão, SP e Curitiba, de 1 a 6 meses. As origens de cada um
+-- se trocam no banco; estas são só o ponto de partida de um banco novo.
 INSERT OR IGNORE INTO alvo_preco (id, nome, destino, origens, noites_min, noites_max) VALUES
-    (1, 'Japão', 'TYO', 'PLU,CNF,GRU', 6, 12),
-    (2, 'São Paulo', 'SAO', 'PLU,CNF', 2, 5),
-    (3, 'Curitiba', 'CWB', 'PLU,CNF,GRU', 2, 5);
+    (1, 'Japão', 'TYO', 'CNF,GRU', 6, 12),
+    (2, 'São Paulo', 'SAO', 'CNF', 2, 5),
+    (3, 'Curitiba', 'CWB', 'CNF,GRU', 2, 5);
 
 -- Menor preço do dia de cada destino vigiado (o recorde é o menor de todos os dias).
 CREATE TABLE IF NOT EXISTS preco_alvo (
     alvo_id INTEGER NOT NULL REFERENCES alvo_preco(id),
     dia TEXT NOT NULL,
     preco INTEGER NOT NULL,               -- passagem
-    terra INTEGER NOT NULL DEFAULT 0,     -- ida e volta de casa até o aeroporto (config/origens.json)
+    terra INTEGER NOT NULL DEFAULT 0,     -- ida e volta de casa até o aeroporto (data/origens.json)
     total INTEGER,                        -- passagem + terra: é o que conta para o recorde
     link TEXT,
     origem TEXT,                          -- aeroporto de saída da opção de menor total
