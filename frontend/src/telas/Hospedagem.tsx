@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Hospedagem as Dados, type Hotel, type Viagem, type Voo } from '../api'
+import { api, type BaseHospedagem, type Hospedagem as Dados, type Hotel, type Viagem, type Voo } from '../api'
 import Avisos from '../componentes/Avisos'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
 
@@ -84,6 +84,35 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
       setErro((e as Error).message)
       carregar()
     }
+  }
+
+  // Um hotel da lista; com `aviso`, o escolhido que saiu dela (datas mudaram), mostrado no topo do bloco.
+  const itemHotel = (h: Hotel, base: BaseHospedagem, aviso?: string) => {
+    const escolhido = base.escolhido?.id === h.id
+    return (
+      <li key={aviso ? `escolhido-${h.id}` : h.id} className={escolhido ? 'cotacao com-foto escolhida' : 'cotacao com-foto'}>
+        {h.imagem ? <img src={h.imagem} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
+        <div className="info-opcao">
+          <strong>{h.nome}</strong>
+          <span className="fama">{'★'.repeat(h.estrelas ?? 0)}
+            <span className="estado"> {h.nota ? `nota ${String(h.nota).replace('.', ',')} (${h.avaliacoes} avaliações)` : ''}</span>
+          </span>
+          <span className="estado">{h.local}</span>
+          <span>
+            <strong>{reais(h.por_noite)}</strong> por noite · {reais(h.total)} no total · {h.anunciante}
+            {h.cancelamento_gratis ? ' · cancelamento grátis' : ''}{h.cafe ? ' · café incluso' : ''}
+          </span>
+          {aviso && <span className="alerta-evento">{aviso}</span>}
+        </div>
+        <div className="acoes-cotacao">
+          <a href={h.link} target="_blank" rel="noreferrer">Ver oferta</a>
+          <button className={escolhido ? 'pequeno' : 'secundario pequeno'}
+            onClick={() => escolher('hotel', escolhido ? null : h, base.indice)}>
+            {escolhido ? 'Escolhido ✓' : 'Escolher'}
+          </button>
+        </div>
+      </li>
+    )
   }
 
   const hotelEscolhido = dados?.bases.some((b) => b.escolhido)
@@ -208,32 +237,8 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
               : 'Hotéis'}
           </h3>
           <ul>
-            {base.hoteis.map((h) => {
-              const escolhido = base.escolhido?.id === h.id
-              return (
-                <li key={h.id} className={escolhido ? 'cotacao com-foto escolhida' : 'cotacao com-foto'}>
-                  {h.imagem ? <img src={h.imagem} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
-                  <div className="info-opcao">
-                    <strong>{h.nome}</strong>
-                    <span className="fama">{'★'.repeat(h.estrelas ?? 0)}
-                      <span className="estado"> {h.nota ? `nota ${String(h.nota).replace('.', ',')} (${h.avaliacoes} avaliações)` : ''}</span>
-                    </span>
-                    <span className="estado">{h.local}</span>
-                    <span>
-                      <strong>{reais(h.por_noite)}</strong> por noite · {reais(h.total)} no total · {h.anunciante}
-                      {h.cancelamento_gratis ? ' · cancelamento grátis' : ''}{h.cafe ? ' · café incluso' : ''}
-                    </span>
-                  </div>
-                  <div className="acoes-cotacao">
-                    <a href={h.link} target="_blank" rel="noreferrer">Ver oferta</a>
-                    <button className={escolhido ? 'pequeno' : 'secundario pequeno'}
-                      onClick={() => escolher('hotel', escolhido ? null : h, base.indice)}>
-                      {escolhido ? 'Escolhido ✓' : 'Escolher'}
-                    </button>
-                  </div>
-                </li>
-              )
-            })}
+            {base.aviso_escolhido && base.escolhido && itemHotel(base.escolhido, base, base.aviso_escolhido)}
+            {base.hoteis.map((h) => itemHotel(h, base))}
           </ul>
         </section>
       ))}

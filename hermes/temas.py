@@ -31,7 +31,7 @@ import time
 from datetime import datetime
 
 from hermes import banco, eventos, llm
-from hermes.catalogo import gravar_lugares
+from hermes.catalogo import fechado_no_osm, gravar_lugares, ocultar
 from hermes.provedores.base import Fonte, LugarImportado, Progresso
 from hermes.provedores.http import obter_json
 from hermes.provedores.lugares.wikidata import classificar, detalhar, subclasses_de_interesse
@@ -199,8 +199,10 @@ def localizar_no_osm(candidatos: list[dict], pais: str, tema: str) -> list[Lugar
                 continue
             consulta = f"{texto}, {candidato['cidade']}" if candidato.get("cidade") else texto
             resultado = obter_json(URL_NOMINATIM, {"q": consulta, "format": "jsonv2", "limit": 1,
-                                                   "countrycodes": pais.lower()}, timeout=30)
+                                                   "countrycodes": pais.lower(), "extratags": 1}, timeout=30)
             time.sleep(PAUSA_NOMINATIM)
+            if resultado and fechado_no_osm(resultado[0].get("extratags") or {}):
+                break
             if resultado:
                 achado = resultado[0]
                 break
@@ -292,7 +294,7 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
         achado = classificar(classes, subclasses)
         categoria, tipo = (achado[1], achado[2]) if achado else (categoria_padrao(tema), None)
         escolhidos[codigo] = (sitelinks, categoria, tipo)
-    lugares = detalhar(escolhidos, progresso) if escolhidos else []
+    lugares = detalhar(escolhidos, progresso, config_pais.get("classe_regiao")) if escolhidos else []
     if sem_wikidata:
         progresso(f"Procurando {len(sem_wikidata)} lugares no OpenStreetMap ({rotulo})")
         lugares += localizar_no_osm(sem_wikidata, pais, tema)
@@ -340,5 +342,7 @@ def pesquisar_pendentes(conexao: sqlite3.Connection, pais: str, config_pais: dic
         except llm.LimiteDiario:
             progresso("Pesquisa pausada: limite diário do Groq; o resto fica para depois")
             break
+    if resultado:
+        ocultar(conexao, pais, progresso)
     traduzir_catalogo(conexao, pais, progresso)
     return {"temas": resultado}

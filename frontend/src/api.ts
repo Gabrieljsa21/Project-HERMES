@@ -151,6 +151,7 @@ export type BaseHospedagem = {
   noites: number
   hoteis: Hotel[]
   escolhido: Hotel | null
+  aviso_escolhido: string | null   // o escolhido saiu da lista (datas mudaram ou o Trivago deixou de mostrar)
   ponto: { latitude: number; longitude: number; descricao: string }
 }
 

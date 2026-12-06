@@ -4,6 +4,21 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-06
+
+### Adicionado
+
+- **Cidade e prefeitura pelo Wikidata** - a cidade de cada atração passa a sair da cadeia "localizado em" (`P131`) do Wikidata, e só cai na cidade importada mais próxima quando a cadeia não passa por nenhuma. Na importação do Japão, 55 atrações mudam de cidade (o Parque Kasai Rinkai e o Museu Metropolitano de Tóquio estavam em Urayasu, a Yumemai Bridge em Amagasaki). Atração longe das cidades importadas (parque nacional, montanha) ganha a prefeitura direto da cadeia. Esquema 18: `atracao.regiao`.
+- **Lugar fechado e complexo fora dos cards** - na importação e depois da pesquisa por tema, o HERMES confere no Wikidata a data de fechamento (`P3999`) e as partes (`P527`) de cada atração, e as tags do OpenStreetMap (`disused:`, `was:`, `end_date`). Sai dos cards quem fechou (J-World Tokyo, Expoland, Yokohama Dreamland) e o complexo cujas partes do mesmo tipo já aparecem (Tokyo Disney Resort, ao lado da Disneyland e da DisneySea). Lugar tombado (`P1435`) não conta como fechado: a mina de Iwami Ginzan fechou em 1923 e é patrimônio mundial. Nada é apagado: a atração fica no banco com `atracao.oculto`. O J-World saiu da lista manual `ignorar`.
+- **Prazos na Caixa de Avisos da GAIA** - `POST /api/vigia` passa a devolver também os avisos de prazo da lista "Antes de ir", com o `tipo` de cada aviso, para a GAIA (0.154.0) dar o título certo.
+
+### Corrigido
+
+- **Hotel escolhido que saiu da lista** - quando as datas mudam, o hotel escolhido usa o preço das datas novas se ainda estiver entre as opções; se não estiver, aparece no topo do bloco com o aviso "Preço de 01/03 a 05/03; as datas mudaram." O hotel guardado passa a levar as datas.
+- O log deixa de ter uma linha por chamada à Kiwi e ao Trivago (`httpx2`, cliente do pacote `mcp`).
+- O teste do trem nas origens dependia do `data/origens.json` local, que fica fora do git, e falhava numa worktree nova.
+- Lint do frontend sem avisos (`Etapas.tsx` exportava constantes junto do componente).
+
 ## [0.25.0] - 2026-12-05
 
 ### Alterado

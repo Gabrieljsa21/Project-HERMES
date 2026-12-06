@@ -62,6 +62,10 @@ class LugarImportado:
     longitude: float | None = None
     popularidade: float = 0.0
     meses: tuple[int, ...] = ()   # evento: meses em que costuma acontecer (1 a 12)
+    # Divisões administrativas que contêm o lugar (cadeia P131 do Wikidata, "wikidata:Q...").
+    administrativos: frozenset[str] = frozenset()
+    regiao_chave: str | None = None   # primeiro nível administrativo (prefeitura, estado)
+    regiao_nome: str | None = None
 
 
 class ProvedorCidades(Protocol):

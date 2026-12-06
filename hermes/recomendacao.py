@@ -192,7 +192,7 @@ SELECT a.chave, a.nome, a.descricao, a.categoria, a.tipo, a.latitude, a.longitud
        tr.modelo AS traducao_modelo
 FROM atracao a
 LEFT JOIN cidade c ON c.chave = a.cidade
-LEFT JOIN regiao r ON r.chave = c.regiao
+LEFT JOIN regiao r ON r.chave = COALESCE(a.regiao, c.regiao)
 LEFT JOIN fonte f ON f.id = a.fonte_id
 LEFT JOIN proveniencia_campo pc ON pc.entidade = 'atracao' AND pc.chave = a.chave AND pc.campo = 'descricao'
 LEFT JOIN fonte fd ON fd.id = pc.fonte_id
@@ -200,7 +200,7 @@ LEFT JOIN imagem i ON i.id = (SELECT MIN(id) FROM imagem WHERE entidade = 'atrac
 LEFT JOIN fonte fi ON fi.id = i.fonte_id
 LEFT JOIN traducao tr ON tr.entidade = 'atracao' AND tr.chave = a.chave AND tr.campo = 'descricao' AND tr.idioma = 'pt'
 LEFT JOIN reacao re ON re.viagem_id = :viagem AND re.entidade = 'atracao' AND re.chave = a.chave
-WHERE a.pais = :pais
+WHERE a.pais = :pais AND a.oculto IS NULL
 """
 
 

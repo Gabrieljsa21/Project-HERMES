@@ -199,11 +199,12 @@ def test_vigia_avisa_prazo_uma_vez_e_queda_de_preco(catalogo):
     assert "R$ 9.000" in dia(24, 9000)[0]
     assert [p["preco"] for p in cotacoes.historico_precos(catalogo, 1)] == [10000, 9800, 9900, 9800, 9000]
     assert len(vigia.avisos(catalogo)) == 3
-    # Para o Discord, só os de preço, até a GAIA marcar como enviados.
+    # Para a Caixa de Avisos da GAIA vão todos, com o tipo, até ela marcar como enviados.
     pendentes = vigia.pendentes_discord(catalogo)
-    assert ["já visto, R$ 9.800" in pendentes[0]["texto"], "já visto, R$ 9.000" in pendentes[1]["texto"]] == [True, True]
+    assert [p["tipo"] for p in pendentes] == ["prazo", "preco", "preco"]
+    assert "já visto, R$ 9.800" in pendentes[1]["texto"] and "já visto, R$ 9.000" in pendentes[2]["texto"]
     vigia.marcar_enviado_discord(catalogo, pendentes[0]["id"])
-    assert len(vigia.pendentes_discord(catalogo)) == 1
+    assert len(vigia.pendentes_discord(catalogo)) == 2
     vigia.marcar_lido(catalogo, vigia.avisos(catalogo, 1)[0]["id"])
     assert len(vigia.avisos(catalogo)) == 2
     # Alerta desligado: o preço não é mais conferido; viagem que já começou sai da vigia.

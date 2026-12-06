@@ -110,6 +110,36 @@ SELECT ?item ?itemLabel (SAMPLE(?coord) AS ?coordenada) (SAMPLE(?img) AS ?imagem
 
 LOTE_DETALHES = 150
 
+# Cadeia "localizado em" (P131) de cada lugar e, nela, a região do país (prefeitura, estado).
+CONSULTA_ADMINISTRATIVOS = """
+SELECT ?item (GROUP_CONCAT(DISTINCT ?adm) AS ?adms) (SAMPLE(?reg) AS ?regiao)
+       (SAMPLE(COALESCE(?nome_pt, ?nome_en)) AS ?regiao_nome) WHERE {{
+  VALUES ?item {{ {itens} }}
+  ?item wdt:P131+ ?adm.
+  OPTIONAL {{
+    ?adm wdt:P31 wd:{classe}. BIND(?adm AS ?reg)
+    OPTIONAL {{ ?adm rdfs:label ?nome_pt FILTER(lang(?nome_pt) = "pt") }}
+    OPTIONAL {{ ?adm rdfs:label ?nome_en FILTER(lang(?nome_en) = "en") }}
+  }}
+}} GROUP BY ?item
+"""
+
+
+def administrativos(codigos: list[str], classe_regiao: str | None) -> dict[str, dict]:
+    """Por QID: divisões que contêm o lugar ("wikidata:Q...") e a região, se houver."""
+    achados: dict[str, dict] = {}
+    for inicio in range(0, len(codigos), LOTE_DETALHES):
+        itens = " ".join(f"wd:{c}" for c in codigos[inicio:inicio + LOTE_DETALHES])
+        # Sem classe de região no país, a consulta usa uma classe que nada tem.
+        for linha in sparql(CONSULTA_ADMINISTRATIVOS.format(itens=itens, classe=classe_regiao or "Q0")):
+            regiao = linha.get("regiao")
+            achados[qid(linha["item"])] = {
+                "administrativos": frozenset(f"wikidata:{qid(a)}" for a in linha.get("adms", "").split()),
+                "regiao_chave": f"wikidata:{qid(regiao)}" if regiao else None,
+                "regiao_nome": linha.get("regiao_nome"),
+            }
+    return achados
+
 
 def _url_wikipedia(idioma: str, titulo: str) -> str:
     return f"https://{idioma}.wikipedia.org/wiki/{titulo.replace(' ', '_')}"
@@ -182,13 +212,14 @@ class ProvedorWikidata:
                       for lista in por_classe.values()
                       for sitelinks, codigo, categoria, tipo in sorted(lista, reverse=True)[:limite]}
 
-        return detalhar(escolhidos, progresso)
+        return detalhar(escolhidos, progresso, config_pais.get("classe_regiao"))
 
 
-def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Progresso) -> list[LugarImportado]:
+def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Progresso,
+             classe_regiao: str | None = None) -> list[LugarImportado]:
     """Monta os lugares a partir dos QIDs escolhidos (sitelinks, categoria, tipo):
-    nome, coordenada, resumo (Wikipedia ou Wikidata) e foto com autoria (Commons).
-    Usada pela importação do país e pela pesquisa por tema."""
+    nome, coordenada, divisões administrativas, resumo (Wikipedia ou Wikidata)
+    e foto com autoria (Commons). Usada pela importação do país e pela pesquisa por tema."""
     linhas: dict[str, dict] = {}
     codigos = sorted(escolhidos)
     for inicio in range(0, len(codigos), LOTE_DETALHES):
@@ -223,6 +254,9 @@ def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Pr
                 guias.setdefault(idioma, {})[titulo] = texto
                 sem_guia.pop(codigo, None)
 
+    progresso("Wikidata: cidade e região de cada lugar")
+    divisoes = administrativos(sorted(linhas), classe_regiao)
+
     progresso("Commons: autoria e licença das fotos")
     arquivos = {codigo: arquivo_commons(l["imagem"]) for codigo, l in linhas.items() if "imagem" in l}
     metadados = metadados_commons(list(arquivos.values()))
@@ -254,5 +288,6 @@ def detalhar(escolhidos: dict[str, tuple[float, str, str | None]], progresso: Pr
             latitude=coordenada[0] if coordenada else None,
             longitude=coordenada[1] if coordenada else None,
             popularidade=sitelinks,
+            **divisoes.get(codigo, {}),
         ))
     return lugares

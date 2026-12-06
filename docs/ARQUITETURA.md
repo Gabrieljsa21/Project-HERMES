@@ -41,7 +41,7 @@ O mesmo frontend roda na janela própria do HERMES (0.19.0+) e no celular pela r
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 14). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 18). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -166,7 +166,9 @@ Consultar classe por classe com `wdt:P31/wdt:P279*` estourava o tempo do serviç
 
 A classificação acontece em Python (`classificar`): vale a primeira classe da lista `CLASSES` que cobre algum tipo do lugar; lugares de classes `EXCLUIDAS` (cidade, município, bolsa de valores) nunca viram card. Depois vêm os resumos da Wikipedia na ordem de `IDIOMAS_RESUMO` (português, inglês, espanhol, italiano, francês, alemão; cada língua só busca os lugares ainda sem texto, em lotes de 20) e, sem nenhum artigo, a descrição curta do Wikidata em português ou inglês (`escolher_descricao`) e autor e licença das fotos no Commons (lotes de 50). As APIs da Wikimedia exigem User-Agent com contato (`hermes/provedores/http.py`, que também respeita `Retry-After` nos 429).
 
-A cidade de cada atração é a cidade importada mais próxima, até 80 km (`catalogo.cidade_mais_proxima`).
+A cidade de cada atração sai da cadeia "localizado em" do Wikidata (`P131+`, consulta à parte em `administrativos`, em lotes de 150, para não multiplicar as linhas da consulta de detalhes): vale a cidade importada que aparece na cadeia (a mais próxima, quando a cadeia passa por mais de uma, como Tóquio e Hachioji). Sem nenhuma, vale a mais próxima até 80 km (`catalogo.cidade_do_lugar`). A mesma consulta dá a região (a divisão da cadeia que é `classe_regiao` do país), gravada em `atracao.regiao` (esquema 18); os cards usam ela antes da região da cidade, e assim atração sem cidade também mostra a prefeitura. Lugar do OpenStreetMap não tem cadeia e fica na mais próxima.
+
+Fechados e complexos (`catalogo.ocultar`, no fim da importação e depois da pesquisa por tema): uma consulta por lote de 200 QIDs traz `P3999` (data de fechamento), `P1435` (tombado) e `P527` (partes). Lugar do OpenStreetMap passa pelo `/lookup` do Nominatim (50 ids por chamada) para pegar a tag `wikidata` e as tags de fechado (`disused:`, `was:`, `abandoned:`, `demolished:`, `removed:`, `end_date`; `fechado_no_osm`, a mesma que a pesquisa por tema usa para descartar o achado). Vai para `atracao.oculto` 'fechado' quem fechou até hoje e não é tombado (a mina de Iwami Ginzan fechou em 1923 e é patrimônio mundial), e 'complexo' quem tem como parte outra atração visível do mesmo tipo. A atração continua no banco; `_CONSULTA_CARDS` filtra `oculto IS NULL`. A lista `ignorar` fica para o que o Wikidata não marca.
 
 ## LLM (`hermes/llm.py`) e tradução (`hermes/traducao.py`)
 

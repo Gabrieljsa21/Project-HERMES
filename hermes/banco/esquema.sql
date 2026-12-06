@@ -82,7 +82,9 @@ CREATE TABLE IF NOT EXISTS atracao (
     popularidade REAL NOT NULL DEFAULT 0,
     fonte_id INTEGER REFERENCES fonte(id),
     atualizado_em TEXT NOT NULL,
-    meses TEXT                            -- evento: meses em que costuma acontecer, "8,12"
+    meses TEXT,                           -- evento: meses em que costuma acontecer, "8,12"
+    regiao TEXT REFERENCES regiao(chave), -- pela cadeia P131; vale mesmo sem cidade
+    oculto TEXT                           -- 'fechado' ou 'complexo': fica fora dos cards
 );
 
 CREATE TABLE IF NOT EXISTS evento (

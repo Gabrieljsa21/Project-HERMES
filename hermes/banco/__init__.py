@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 17
+VERSAO_ESQUEMA = 18
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
@@ -53,6 +53,9 @@ MIGRACOES = {
     17: ["ALTER TABLE preco_alvo ADD COLUMN terra INTEGER NOT NULL DEFAULT 0",
          "ALTER TABLE preco_alvo ADD COLUMN total INTEGER",
          "UPDATE preco_alvo SET total = preco + terra WHERE total IS NULL"],
+    # Região pela cadeia P131 (atração sem cidade) e lugar fechado ou complexo fora dos cards.
+    18: ["ALTER TABLE atracao ADD COLUMN regiao TEXT REFERENCES regiao(chave)",
+         "ALTER TABLE atracao ADD COLUMN oculto TEXT"],
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo

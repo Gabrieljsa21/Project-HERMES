@@ -182,7 +182,7 @@ def criar_app(
     @app.post("/api/vigia")
     def rodar_vigia():
         """Roda a passada de hoje da vigia, se ainda não rodou (a GAIA chama uma vez por dia), e
-        devolve os avisos de preço que ainda não foram para o Discord."""
+        devolve os avisos (preço e prazo) que ainda não foram para a Caixa de Avisos da GAIA."""
         vigia.rodar_se_preciso(conexao, paises)
         return vigia.pendentes_discord(conexao)
 
