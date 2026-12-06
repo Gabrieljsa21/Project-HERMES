@@ -123,6 +123,7 @@ def hoteis(conexao: sqlite3.Connection, latitude: float, longitude: float, chega
             "anunciante": melhor.get("advertiser"), "total": round(total), "por_noite": round(total / noites),
             "moeda": melhor.get("currency", "BRL"), "link": melhor.get("deal_url"),
             "cancelamento_gratis": "freeCancellation" in atributos, "cafe": "breakfastIncluded" in atributos,
+            "chegada": chegada.isoformat(), "saida": saida.isoformat(),
         })
     # Bom primeiro: nota alta (com muitas avaliações) pesa mais que o preço, mas o preço desempata.
     resultado.sort(key=lambda h: (-(h["nota"] or 0) * min(h["avaliacoes"], 1000) / 1000, h["total"]))
@@ -290,6 +291,25 @@ def historico_precos(conexao: sqlite3.Connection, viagem_id: int) -> list[dict]:
     return [{"dia": l["dia"], "preco": l["preco"], "link": l["link"]} for l in linhas if l["consulta"] == atual]
 
 
+def _dia_mes(iso: str) -> str:
+    return f"{iso[8:10]}/{iso[5:7]}"
+
+
+def conferir_escolhido(bloco: dict) -> tuple[dict | None, str | None]:
+    """O hotel escolhido com o preço das datas de agora, quando ele ainda está entre as
+    opções; fora delas, o escolhido como foi guardado e um aviso curto."""
+    escolhido = bloco["escolhido"]
+    if not escolhido or not bloco["hoteis"]:
+        return escolhido, None
+    atual = next((h for h in bloco["hoteis"] if h["id"] == escolhido.get("id")), None)
+    if atual:
+        return atual, None
+    if escolhido.get("chegada") and (escolhido["chegada"], escolhido.get("saida")) != (bloco["chegada"], bloco["saida"]):
+        return escolhido, (f"Preço de {_dia_mes(escolhido['chegada'])} a {_dia_mes(escolhido['saida'])}; "
+                           "as datas mudaram.")
+    return escolhido, "Não aparece mais entre as opções."
+
+
 def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_roteiro: list[dict],
            tipos_no_roteiro: list[str | None], buscar=chamar_mcp) -> dict:
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
@@ -338,6 +358,7 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_
                                                                    saida["viajantes"], buscar)
         except Exception as erro:  # noqa: BLE001  (sem hotel, o resto do orçamento continua)
             saida["erros"]["hoteis"] = f"Trivago indisponível agora ({type(erro).__name__})."
+        bloco["escolhido"], bloco["aviso_escolhido"] = conferir_escolhido(bloco)
         saida["bases"].append(bloco)
     if saida["bases"]:
         saida["hoteis"], saida["ponto"] = saida["bases"][0]["hoteis"], saida["bases"][0]["ponto"]

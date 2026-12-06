@@ -6,10 +6,11 @@ da lista "Antes de ir", e deixa avisos para o usuário.
   mesmas datas (abaixo de todos os dias anteriores). O primeiro dia é só o ponto de partida.
 - **Prazos**: avisa uma vez quando a data de um item de "Antes de ir" chega.
 
-Os avisos ficam em `aviso` (a tela inicial e as etapas mostram os não lidos). Os de preço
-também vão para o Discord pela GAIA: ela chama `POST /api/vigia` uma vez por dia (o que sobe
-o HERMES e roda a passada, se ainda não rodou), pega os avisos de preço ainda não enviados
-(`pendentes_discord`) e marca cada um como enviado (`aviso.discord_em`).
+Os avisos ficam em `aviso` (a tela inicial e as etapas mostram os não lidos) e também vão
+para a Caixa de Avisos da GAIA: ela chama `POST /api/vigia` uma vez por dia (o que sobe o
+HERMES e roda a passada, se ainda não rodou), pega os avisos ainda não enviados
+(`pendentes_discord`, com o `tipo` para o título) e marca cada um como enviado
+(`aviso.discord_em`). A caixa decide se eles também saem em toast ou no Discord.
 
 Roda também numa thread do servidor (`iniciar`), que acorda de hora em hora e só trabalha
 quando o dia mudou. As duas entradas usam a mesma trava, então a passada do dia não roda duas
@@ -68,10 +69,10 @@ def marcar_lido(conexao: sqlite3.Connection, aviso_id: int) -> None:
 
 
 def pendentes_discord(conexao: sqlite3.Connection) -> list[dict]:
-    """Avisos de preço que ainda não foram para o Discord, do mais antigo ao mais novo."""
+    """Avisos (preço e prazo) que ainda não foram para a GAIA, do mais antigo ao mais novo."""
     with banco.trava:
         return [dict(l) for l in conexao.execute(
-            _ORIGEM + "WHERE a.tipo = 'preco' AND a.discord_em IS NULL ORDER BY a.id")]
+            _ORIGEM + "WHERE a.discord_em IS NULL ORDER BY a.id")]
 
 
 def marcar_enviado_discord(conexao: sqlite3.Connection, aviso_id: int) -> None:

@@ -125,7 +125,9 @@ def configurar(projeto: str, nivel: int = logging.INFO) -> Path:
     # parece ter um terminal (isatty verdadeiro), mas escrever nele dá
     # "Função incorreta". Falha de escrita do log também não vira traceback.
     logging.raiseExceptions = False
-    logging.getLogger("httpx").setLevel(logging.WARNING)   # uma linha por requisição enche o log
+    # Uma linha por requisição enche o log; o httpx2 é o cliente do pacote `mcp` (Kiwi, Trivago).
+    for ruidoso in ("httpx", "httpx2"):
+        logging.getLogger(ruidoso).setLevel(logging.WARNING)
     sys.stdout = _SaidaParaLog("print", logging.INFO)
     sys.stderr = _SaidaParaLog("stderr", logging.WARNING)
     sys.excepthook = lambda tipo, valor, rastro: logging.getLogger("erro").critical(

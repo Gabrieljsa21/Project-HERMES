@@ -67,3 +67,22 @@ def test_sem_data_pede_a_data(catalogo):
     catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = 150 WHERE id = 1")
     catalogo.commit()
     assert cotacoes.montar(catalogo, 1, {}, [], [], falso)["falta"] == "datas"
+
+
+def _bloco(escolhido, hoteis):
+    return {"chegada": "2027-04-01", "saida": "2027-04-05", "escolhido": escolhido, "hoteis": hoteis}
+
+
+def test_escolhido_na_lista_usa_o_preco_das_datas_de_agora():
+    agora = {"id": 7, "total": 3000, "chegada": "2027-04-01", "saida": "2027-04-05"}
+    antigo = {"id": 7, "total": 2400, "chegada": "2027-03-01", "saida": "2027-03-05"}
+    assert cotacoes.conferir_escolhido(_bloco(antigo, [agora])) == (agora, None)
+
+
+def test_escolhido_fora_da_lista_avisa():
+    outro = {"id": 1, "total": 900}
+    antigo = {"id": 7, "total": 2400, "chegada": "2027-03-01", "saida": "2027-03-05"}
+    assert cotacoes.conferir_escolhido(_bloco(antigo, [outro]))[1] == "Preço de 01/03 a 05/03; as datas mudaram."
+    sem_datas = {"id": 7, "total": 2400}
+    assert cotacoes.conferir_escolhido(_bloco(sem_datas, [outro])) == (sem_datas, "Não aparece mais entre as opções.")
+    assert cotacoes.conferir_escolhido(_bloco(None, [outro])) == (None, None)
