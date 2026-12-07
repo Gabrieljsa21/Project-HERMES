@@ -223,3 +223,14 @@ def test_bairro_fora_de_tema_nao_gasta_traducao(catalogo):
     catalogo.execute("INSERT INTO atracao_tema (chave, tema) VALUES ('exemplo:4', 'otaku')")
     catalogo.commit()
     assert [c for c, _, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]
+
+
+def test_resumo_perde_so_a_frase_de_area():
+    resumo = ("O Parque Estadual da Pedra Branca, na Zona Oeste do Rio de Janeiro, protege uma grande floresta urbana. "
+              "Abrange cerca de 12.400 hectares. Tem trilhas até o Pico da Pedra Branca.")
+    assert traducao.limpar_resumo(resumo) == (
+        "O Parque Estadual da Pedra Branca, na Zona Oeste do Rio de Janeiro, protege uma grande floresta urbana. "
+        "Tem trilhas até o Pico da Pedra Branca.")
+    # "1.350 km²" não corta a frase no ponto do número; o que sobra curto demais vira None.
+    assert traducao.limpar_resumo("O lago tem 1 350 km² de área.") is None
+    assert traducao.limpar_resumo(None) is None
