@@ -51,6 +51,9 @@ OPCOES_NA_PREVIA = 3          # lugares mostrados no card da pergunta
 RAIO_BAIRRO_KM = 1.0          # "fica em <bairro>": bairro mais perto, até esta distância
 TAMANHO_MAXIMO_ORIGINAL = 600  # texto sem tradução (guia longo) é cortado no card
 PESO_FAMA_NO_RANKING = 0.7    # o resto do ranking é proximidade da cidade base
+# Templo ou santuário de `omikuji_classico` (config do país) sobe no ranking: o
+# Senso-ji passa o Santuário Yasukuni, mais famoso na Wikipedia.
+BONUS_OMIKUJI = 0.2
 # Resposta a uma pergunta de tipo mexe no peso da categoria como a reação equivalente.
 REACAO_DA_RESPOSTA = {"sim": "curtir", "talvez": "talvez", "nao": "descartar"}
 # Lugar de um tema de interesse sobe no deck mesmo sem fama na Wikipedia
@@ -325,8 +328,11 @@ def listar_cards(conexao: sqlite3.Connection, viagem_id: int, categoria: str | N
         linhas = conexao.execute(_CONSULTA_CARDS + " ORDER BY a.popularidade DESC, a.nome",
                                  {"viagem": viagem_id, "pais": regiao["pais"]}).fetchall()
     # Erros conhecidos da pesquisa (lugar fechado, evento extinto) ficam fora de tudo.
-    ignorados = _config_pais(regiao["pais"]).get("ignorar", {})
-    cards = [_card(linha) for linha in linhas if linha["chave"] not in ignorados]
+    config_pais = _config_pais(regiao["pais"])
+    ignorados = config_pais.get("ignorar", {})
+    omikuji = set((config_pais.get("omikuji_classico") or {}).get("lugares", []))
+    cards = [{**_card(linha), "omikuji": linha["chave"] in omikuji}
+             for linha in linhas if linha["chave"] not in ignorados]
     _marcar_bairros(cards)
     for card in cards:
         # Com mais de uma base, vale a base que atende o lugar (`base`: a posição dela na viagem).
@@ -385,7 +391,7 @@ def individuais(cards: list[dict], temas_de_interesse: set[str]) -> set[str]:
 
 def ranking_tipo(cards: list[dict], pergunta: str, raio_km: int | None) -> list[dict]:
     """Lugares da pergunta (um tipo ou um grupo de tipos) na região, do melhor
-    para o pior: fama e proximidade da cidade base."""
+    para o pior: fama e proximidade da cidade base, mais o bônus do omikuji clássico."""
     tipos = tipos_da_pergunta(pergunta)
     do_tipo = [c for c in cards if c["tipo"] in tipos]
     if not do_tipo:
@@ -395,7 +401,8 @@ def ranking_tipo(cards: list[dict], pergunta: str, raio_km: int | None) -> list[
     def nota(c: dict) -> float:
         fama = math.log1p(c["popularidade"]) / maior
         perto = 1 - c["distancia_km"] / raio_km if raio_km and c["distancia_km"] is not None else 1.0
-        return PESO_FAMA_NO_RANKING * fama + (1 - PESO_FAMA_NO_RANKING) * perto
+        bonus = BONUS_OMIKUJI if c.get("omikuji") else 0.0
+        return PESO_FAMA_NO_RANKING * fama + (1 - PESO_FAMA_NO_RANKING) * perto + bonus
 
     # Fama de 1 a 5 estrelas dentro do tipo, do menos ao mais conhecido da região (artigos da
     # Wikipedia, em escala log). Não é avaliação de visitante; ajuda a comparar as opções.

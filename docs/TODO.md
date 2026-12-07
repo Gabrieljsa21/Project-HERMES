@@ -4,7 +4,6 @@ Roadmap por fases. A Fase 1 (Descoberta) saiu na 0.2.0; o que ficou dela está l
 
 ## Prioridade alta
 
-- **Preferir templos e santuários com omikuji clássico no ranking** - hoje o ranking de "templo ou santuário" é só fama e proximidade, e o Santuário Yasukuni vem antes do Senso-ji. Falta uma fonte para "tem omikuji com sorte e azar" (ou uma lista curada por país). Complexidade: média. Status: não iniciado.
 - **Ícone/emblema do HERMES** - seguir a identidade visual do ecossistema (paleta da GAIA), em dois arquivos: `assets/logo_hermes.png` (arte detalhada, cerca de 512 px) e `assets/icone_hermes.png` com `.ico` (versão simples, legível de 16 a 48 px). O botão da GAIA já procura o ícone e usa o emoji ✈️ enquanto ele não existir. O usuário vai gerar as artes. Complexidade: baixa. Status: aguardando o usuário.
 
 Critério do MVP ainda não confirmado:

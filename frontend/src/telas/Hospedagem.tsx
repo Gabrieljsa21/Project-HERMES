@@ -208,7 +208,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
                 <li key={chave} className={escolhido ? 'cotacao escolhida' : 'cotacao'}>
                   <div className="info-opcao">
                     <strong>{reais(v.preco)}</strong>
-                    {v.volta_por && <span className="selo-volta">Volta por {v.volta_por}</span>}
+                    {v.volta_por && <span className="selo-opcao">Volta por {v.volta_por}</span>}
                     <span className="estado">
                       {v.companhias.join(', ') || 'várias companhias'} · {Math.round(v.horas)} h no total
                     </span>

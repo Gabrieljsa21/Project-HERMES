@@ -37,7 +37,7 @@ export type TipoNaRegiao = {
   nome: string
   pergunta: string
   resposta: RespostaTipo | null
-  ranking: (Card & { escolhido: boolean; fama_estrelas: number })[]
+  ranking: (Card & { escolhido: boolean; fama_estrelas: number; omikuji?: boolean })[]
 }
 
 export type MesAvaliado = {

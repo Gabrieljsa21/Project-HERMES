@@ -186,6 +186,15 @@ CREATE TABLE IF NOT EXISTS traducao (
     PRIMARY KEY (entidade, chave, campo, idioma)
 );
 
+-- Texto que o LLM não conseguiu traduzir ou resumir: depois de `MAXIMO_FALHAS` para a
+-- mesma versão do original, sai da fila e o card mostra o original.
+CREATE TABLE IF NOT EXISTS traducao_falha (
+    chave TEXT NOT NULL,
+    hash_original TEXT NOT NULL,
+    tentativas INTEGER NOT NULL,
+    PRIMARY KEY (chave, hash_original)
+);
+
 -- Temas de interesse escolhidos pelo usuário (cultura otaku, games...). São do
 -- usuário, como o perfil de viagem.
 CREATE TABLE IF NOT EXISTS interesse_tema (

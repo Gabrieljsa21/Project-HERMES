@@ -241,3 +241,20 @@ def test_api_lista_temas_com_grupo(tmp_path):
     assert len(lista) == 18
     assert {t["grupo_nome"] for t in lista} == {"Cultura pop", "Comida e noite", "Cultura, arte e história",
                                                "Cidade e passeios", "Esporte e aventura"}
+
+
+def test_omikuji_classico_sobe_no_ranking():
+    # Yasukuni é mais famoso na Wikipedia; o Senso-ji tem o omikuji tradicional.
+    cards = [{"nome": "Yasukuni", "tipo": "santuario", "popularidade": 51, "distancia_km": 5, "reacao": None,
+              "omikuji": False},
+             {"nome": "Senso-ji", "tipo": "templo", "popularidade": 32, "distancia_km": 5, "reacao": None,
+              "omikuji": True}]
+    assert [c["nome"] for c in rec.ranking_tipo(cards, "templo_santuario", 150)] == ["Senso-ji", "Yasukuni"]
+    sem_bonus = [{**c, "omikuji": False} for c in cards]
+    assert [c["nome"] for c in rec.ranking_tipo(sem_bonus, "templo_santuario", 150)] == ["Yasukuni", "Senso-ji"]
+
+
+def test_card_marca_o_omikuji_pela_config(catalogo, monkeypatch):
+    monkeypatch.setattr(rec, "_config_pais", lambda pais: {"omikuji_classico": {"lugares": ["exemplo:1"]}})
+    cards = {c["chave"]: c for c in rec.listar_cards(catalogo, 1)}
+    assert cards["exemplo:1"]["omikuji"] and not cards["exemplo:5"]["omikuji"]

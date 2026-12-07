@@ -7,8 +7,10 @@ coordenadas, descrição e foto pela chave persistente e nunca toca em
 """
 
 import json
+import logging
 import math
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime
 
 from hermes import banco
@@ -184,11 +186,61 @@ def gravar_lugares(conexao: sqlite3.Connection, pais: str, provedor: str, lugare
     return gravadas
 
 
+@dataclass(frozen=True)
+class _Ponto:
+    """O que `cidade_do_lugar` precisa de um lugar já gravado."""
+    latitude: float | None
+    longitude: float | None
+    administrativos: frozenset[str]
+
+
+def atualizar_fora_da_importacao(conexao: sqlite3.Connection, pais: str, config_pais: dict,
+                                 importadas: set[str], cidades: list[CidadeImportada],
+                                 progresso: Progresso = lambda mensagem: None) -> int:
+    """Lugares do Wikidata que ficaram de importações antigas (saíram do corte por classe,
+    vieram de um tema) continuam no banco: ganham cidade e região pela cadeia P131, como os
+    importados agora. Nada é apagado. Devolve quantos mudaram."""
+    from hermes.provedores.lugares.wikidata import administrativos
+
+    with banco.trava:
+        linhas = [dict(l) for l in conexao.execute(
+            "SELECT chave, cidade, regiao, latitude, longitude FROM atracao "
+            "WHERE pais = ? AND chave LIKE 'wikidata:%' AND tipo IS NOT 'evento'", (pais,))]
+    antigas = [l for l in linhas if l["chave"] not in importadas]
+    if not antigas:
+        return 0
+    progresso(f"Wikidata: cidade de {len(antigas)} lugares de importações anteriores")
+    divisoes = administrativos([l["chave"].removeprefix("wikidata:") for l in antigas],
+                               config_pais.get("classe_regiao"))
+    mudancas = []
+    for l in antigas:
+        dados = divisoes.get(l["chave"].removeprefix("wikidata:"))
+        if not dados:
+            continue
+        cidade = cidade_do_lugar(_Ponto(l["latitude"], l["longitude"], dados["administrativos"]), cidades)
+        regiao = dados["regiao_chave"] or l["regiao"]
+        if (cidade, regiao) != (l["cidade"], l["regiao"]):
+            mudancas.append((cidade, regiao, dados.get("regiao_nome"), l["chave"]))
+    with banco.trava:
+        for cidade, regiao, nome_regiao, chave in mudancas:
+            if regiao:
+                conexao.execute("INSERT INTO regiao (chave, pais, nome) VALUES (?, ?, ?) ON CONFLICT(chave) DO NOTHING",
+                                (regiao, pais, nome_regiao or regiao))
+            conexao.execute("UPDATE atracao SET cidade = ?, regiao = ? WHERE chave = ?", (cidade, regiao, chave))
+        conexao.commit()
+    return len(mudancas)
+
+
 def importar_pais(conexao: sqlite3.Connection, pais: str, config_pais: dict,
                   progresso: Progresso = lambda mensagem: None) -> dict:
     cidades, lugares = buscar_pais(pais, config_pais, progresso)
     progresso("Gravando o catálogo")
     resultado = gravar_pais(conexao, pais, cidades, lugares)
+    try:
+        resultado["antigas_atualizadas"] = atualizar_fora_da_importacao(
+            conexao, pais, config_pais, {lugar.chave for _, lugar in lugares}, cidades, progresso)
+    except Exception:  # noqa: BLE001  (o catálogo novo já está gravado; isto é só arrumação)
+        logging.getLogger(__name__).warning("Cidade dos lugares antigos não atualizada", exc_info=True)
     resultado["ocultos"] = ocultar(conexao, pais, progresso)
     return {**resultado, **traduzir_catalogo(conexao, pais, progresso)}
 

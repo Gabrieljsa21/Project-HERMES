@@ -104,3 +104,21 @@ def test_rua_comercial_e_mercado_vencem_bairro():
     assert wikidata.classificar({"Q28142754", "Q96288605"}, subclasses)[2] == "mercado"     # Mercado Nishiki
     assert wikidata.classificar({"Q96288394"}, subclasses)[2] == "rua_comercial"            # Ameyoko
     assert wikidata.classificar({"Q123705"}, subclasses)[2] == "bairro"
+
+
+def test_lugar_que_saiu_do_corte_ganha_cidade_pela_cadeia(conexao, monkeypatch):
+    from hermes.provedores.lugares import wikidata
+
+    cat.gravar_pais(conexao, "JP", [QUIOTO, UJI], [("wikidata", _lugar("wikidata:Q9", lat=34.89, lon=135.80))])
+    conexao.execute("UPDATE atracao SET cidade = NULL, regiao = NULL WHERE chave = 'wikidata:Q9'")
+    conexao.commit()
+    monkeypatch.setattr(wikidata, "administrativos", lambda codigos, classe: {
+        "Q9": {"administrativos": frozenset({"wikidata:Q34600"}), "regiao_chave": "wikidata:Q120730",
+               "regiao_nome": "Quioto (prefeitura)"}})
+    # Importado agora: não mexe.
+    assert cat.atualizar_fora_da_importacao(conexao, "JP", {}, {"wikidata:Q9"}, [QUIOTO, UJI]) == 0
+    # Fora da importação: a cadeia diz Quioto, mesmo com Uji mais perto.
+    assert cat.atualizar_fora_da_importacao(conexao, "JP", {}, set(), [QUIOTO, UJI]) == 1
+    linha = conexao.execute("SELECT cidade, regiao FROM atracao WHERE chave = 'wikidata:Q9'").fetchone()
+    assert tuple(linha) == ("wikidata:Q34600", "wikidata:Q120730")
+    assert cat.atualizar_fora_da_importacao(conexao, "JP", {}, set(), [QUIOTO, UJI]) == 0
