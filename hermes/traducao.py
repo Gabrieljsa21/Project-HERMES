@@ -61,9 +61,9 @@ INSTRUCOES_ENCICLOPEDIA = INSTRUCOES_GUIA.replace("trechos do Wikivoyage", "trec
 # Sinais de texto escrito para enciclopédia, não para viajante.
 ENCICLOPEDICO = re.compile(
     r"popula[çc][ãa]o|population|habitantes|inhabitants|km²|km2\b|surface area|\bcenso\b|census|densidade demogr|"
-    r"subprefeitura|distrito administrativo|\bdecreto\b|hectare|\bacres?\b|square kilomet|square mile", re.IGNORECASE)
+    r"subprefeitura|distrito administrativo|\bdecreto\b|hectare|-acre\b|\bacres\b|square kilomet|square mile", re.IGNORECASE)
 # Resumo com isto ainda fala como enciclopédia: é descartado e pedido de novo.
-PROIBIDO_NO_RESUMO = re.compile(r"popula[çc][ãa]o|habitantes|km²|km2\b|hectare|\bacres?\b|square kilomet", re.IGNORECASE)
+PROIBIDO_NO_RESUMO = re.compile(r"popula[çc][ãa]o|habitantes|km²|km2\b|hectare|-acre\b|\bacres\b|square kilomet", re.IGNORECASE)
 MAXIMO_FALHAS = 3
 LOTE_GUIA = 1  # em lote, o modelo às vezes junta ou pula um texto e o lote inteiro se perde
 TAMANHO_RESUMO = (60, 900)
@@ -113,12 +113,20 @@ def resumir_guias(textos: list[str], modelo: str = MODELO, instrucoes: str = INS
     resposta implausível volta como None."""
     resposta = llm.chamar_json([
         {"role": "system", "content": instrucoes},
-        {"role": "user", "content": json.dumps({"textos": textos}, ensure_ascii=False)},
+        {"role": "user", "content": json.dumps({"textos": [sem_medidas(t) for t in textos]}, ensure_ascii=False)},
     ], modelo)
     resumos = resposta.get("resumos")
     if not isinstance(resumos, list) or len(resumos) != len(textos):
         return [None] * len(textos)
     return [limpar_resumo(r) for r in resumos]
+
+
+def sem_medidas(texto: str) -> str:
+    """O texto sem as frases de área ou população, para o modelo não ter o que repetir;
+    o texto inteiro se o que sobra for curto demais para um resumo."""
+    frases = [f for f in re.split(r"(?<=[.!?])\s+", texto.strip()) if not PROIBIDO_NO_RESUMO.search(f)]
+    limpo = " ".join(frases)
+    return limpo if len(limpo) >= TAMANHO_RESUMO[0] else texto
 
 
 def limpar_resumo(resumo) -> str | None:
