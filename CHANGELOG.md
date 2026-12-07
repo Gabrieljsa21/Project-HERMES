@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-06
+
+### Corrigido
+
+- **Mercado Nishiki e Ameyoko sumiam** - no Wikidata, rua comercial (shōtengai) é subclasse de bairro, e bairro vinha antes de mercado na lista de classes: os dois viravam bairro, que não é card. Mercado, ruela de comida e rua comercial passam a vir antes de bairro.
+
 ## [0.27.0] - 2026-12-06
 
 ### Adicionado
