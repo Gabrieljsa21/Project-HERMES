@@ -234,3 +234,16 @@ def test_resumo_perde_so_a_frase_de_area():
     # "1.350 km²" não corta a frase no ponto do número; o que sobra curto demais vira None.
     assert traducao.limpar_resumo("O lago tem 1 350 km² de área.") is None
     assert traducao.limpar_resumo(None) is None
+
+
+def test_km2_sem_o_simbolo_tambem_marca_enciclopedia():
+    texto = "Marfil Lake is a lake in Mato Grosso, Brazil. Its surface area is 97.5 km2."
+    assert traducao.enciclopedico(texto, "wikipedia-en")
+    assert not traducao.enciclopedico("Mount Fuji is the highest mountain in Japan.", "wikipedia-en")
+
+
+def test_detector_de_enciclopedia_reconhece_acentos_e_simbolos():
+    for texto in ("O parque tem população de 3 mil.", "Área de 12 km².", "Segundo o censo de 2010, é grande.",
+                  "Criado por decreto em 1990."):
+        assert traducao.enciclopedico(texto, "wikipedia-pt"), texto
+    assert not traducao.enciclopedico("O decretoX e o censorado não contam.", "wikipedia-pt")
