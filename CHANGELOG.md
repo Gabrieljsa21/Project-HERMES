@@ -4,6 +4,19 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-07
+
+### Adicionado
+
+- **Templos com omikuji clássico primeiro** - no ranking de "templo ou santuário", os lugares de `omikuji_classico` (lista curada no `config/paises.json`, com a fonte) ganham um bônus e o selo "Omikuji". O Senso-ji passa a vir antes do Santuário Yasukuni, mais famoso na Wikipedia. O Santuário Meiji fica de fora da lista: o omikuji dele traz poemas, sem sorte nem azar.
+- **Lugares de importações antigas atualizados** - lugar do Wikidata que saiu do corte por classe, ou veio de um tema, continua no banco e agora também ganha cidade e prefeitura pela cadeia P131 a cada importação. No Japão eram 8 (Castelo Hirado, Monte Zaō, Museu de Arte Chichu e outros). Nada é apagado.
+
+### Corrigido
+
+- **Resumo que ainda falava de área ou população** - resumo com km², hectares, habitantes ou população é descartado e pedido de novo na hora; os 19 guardados assim entram de novo na fila.
+- **Texto que sempre falhava gastava cota** - depois de 3 falhas para a mesma versão do original (esquema 19, `traducao_falha`), o texto sai da fila e o card mostra o original. Bairro fora de tema também sai da fila: ele não vira card.
+- O Quando ir mostrava "mínima média de -0 °C".
+
 ## [0.27.1] - 2026-12-06
 
 ### Corrigido

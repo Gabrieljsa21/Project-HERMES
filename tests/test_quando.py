@@ -173,3 +173,8 @@ def test_plano_com_datas_separa_edicoes_longe(catalogo):
     planos = quando.avaliar(catalogo, 1, {}, _normais)["planos"]
     assert [[e["nome"] for e in p["eventos"]] for p in planos] == [["Comiket"], ["Museu Ghibli"]]
     assert planos[0]["chegada"] == "2027-08-13"
+
+
+def test_frio_perto_de_zero_nao_mostra_menos_zero():
+    avisos = quando._avisos_de_clima([("Tóquio", {"tmax": 9.0, "tmin": -0.3, "chuva_mm": 50})], False)
+    assert [a["texto"] for a in avisos] == ["Frio: mínima média de 0 °C."]

@@ -185,3 +185,41 @@ def test_pasta_da_gaia_nova_e_antiga(tmp_path, monkeypatch):
     assert llm.pasta_gaia() == tmp_path / "Project-GAIA"     # a nova vence
     monkeypatch.setenv("PROJETO_GAIA_DIR", str(tmp_path / "outra"))
     assert llm.pasta_gaia() == tmp_path / "outra"
+
+
+def test_resumo_com_area_e_pedido_de_novo(catalogo, monkeypatch):
+    texto = "O Lago X tem área de 12 km² e população ribeirinha de 3 mil habitantes. Tem praias de água doce."
+    fonte = catalogo.execute(
+        "INSERT INTO fonte (provedor, tipo, confianca, verificado_em) VALUES ('wikipedia-pt', 'aberta', 'media', '2026-12-06')"
+    ).lastrowid
+    catalogo.execute("UPDATE atracao SET descricao = ? WHERE chave = 'exemplo:4'", (texto,))
+    catalogo.execute("INSERT OR REPLACE INTO proveniencia_campo VALUES ('atracao', 'exemplo:4', 'descricao', ?)", (fonte,))
+    catalogo.commit()
+    respostas = iter(["O Lago X tem 12 km² de área e muitas praias para nadar no verão.",
+                      "Lago com praias de água doce, bom para nadar e passar a tarde."])
+    monkeypatch.setattr(llm, "chaves", lambda: ["chave-de-teste"])
+    monkeypatch.setattr(llm, "chamar_json", lambda m, modelo, max_tokens=4000: {"resumos": [next(respostas)]})
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 1, "falhas": 0}
+    assert _card(catalogo, "exemplo:4")["descricao"].startswith("Lago com praias")
+
+
+def test_texto_que_sempre_falha_sai_da_fila(catalogo, monkeypatch):
+    monkeypatch.setattr(llm, "chaves", lambda: ["chave-de-teste"])
+    monkeypatch.setattr(llm, "chamar_json", lambda m, modelo, max_tokens=4000: {"traducoes": []})
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    for _ in range(traducao.MAXIMO_FALHAS):
+        assert traducao.traduzir_catalogo(catalogo, "JP")["falhas"] == 1
+    assert traducao.pendentes(catalogo, "JP") == []
+    # Texto novo da fonte volta para a fila.
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is an active volcano in Japan.")
+    assert [c for c, _, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]
+
+
+def test_bairro_fora_de_tema_nao_gasta_traducao(catalogo):
+    _descricao_em_ingles(catalogo, "exemplo:4", "Mount Fuji is the highest mountain in Japan.")
+    catalogo.execute("UPDATE atracao SET tipo = 'bairro' WHERE chave = 'exemplo:4'")
+    catalogo.commit()
+    assert traducao.pendentes(catalogo, "JP") == []
+    catalogo.execute("INSERT INTO atracao_tema (chave, tema) VALUES ('exemplo:4', 'otaku')")
+    catalogo.commit()
+    assert [c for c, _, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]

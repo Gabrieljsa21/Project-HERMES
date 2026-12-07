@@ -19,6 +19,23 @@
       ]
     },
     "idioma": "ja",
+    "omikuji_classico": {
+      "fonte": "Lista curada à mão (2026-12-06): templos e santuários conhecidos pelo omikuji tradicional, de grande sorte (daikichi) a azar (kyō). O Santuário Meiji fica de fora: o omikuji dele traz poemas, sem sorte nem azar.",
+      "lugares": [
+        "wikidata:Q615183",
+        "wikidata:Q714828",
+        "wikidata:Q221716",
+        "wikidata:Q692714",
+        "wikidata:Q714559",
+        "wikidata:Q701403",
+        "wikidata:Q700448",
+        "wikidata:Q701620",
+        "wikidata:Q385141",
+        "wikidata:Q191763",
+        "wikidata:Q696641",
+        "wikidata:Q482065"
+      ]
+    },
     "ignorar": {
       "wikidata:Q1202921": "Tokyo International Anime Fair: substituída pela AnimeJapan em 2014",
       "wikidata:Q3022490": "Incêndio do edifício Myojo 56: acontecimento, não lugar"

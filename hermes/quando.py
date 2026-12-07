@@ -46,12 +46,12 @@ def _avisos_de_clima(normais: list[tuple[str | None, dict | None]], chuva_explic
     quentes = [(n["tmax"], nome) for nome, n in validas if n["tmax"] is not None and n["tmax"] >= CALOR_FORTE]
     if quentes:
         tmax, nome = max(quentes)
-        avisos.append({"texto": f"Calor forte{em(nome)}: máxima média de {tmax:.0f} °C.", "efeito": -1,
+        avisos.append({"texto": f"Calor forte{em(nome)}: máxima média de {round(tmax)} °C.", "efeito": -1,
                        "origem": "clima", "rotulo": "calor forte"})
     frios = [(n["tmin"], nome) for nome, n in validas if n["tmin"] is not None and n["tmin"] <= FRIO]
     if frios:
         tmin, nome = min(frios)
-        avisos.append({"texto": f"Frio{em(nome)}: mínima média de {tmin:.0f} °C.", "efeito": -1, "origem": "clima",
+        avisos.append({"texto": f"Frio{em(nome)}: mínima média de {round(tmin)} °C.", "efeito": -1, "origem": "clima",
                        "rotulo": "frio"})
     chuvosos = [(n["chuva_mm"], nome) for nome, n in validas
                 if n["chuva_mm"] is not None and n["chuva_mm"] >= CHUVA_FORTE_MM]

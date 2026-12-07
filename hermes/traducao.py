@@ -62,6 +62,9 @@ INSTRUCOES_ENCICLOPEDIA = INSTRUCOES_GUIA.replace("trechos do Wikivoyage", "trec
 ENCICLOPEDICO = re.compile(
     r"popula[çc][ãa]o|population|habitantes|inhabitants|km²|censo|census|densidade demogr|"
     r"subprefeitura|distrito administrativo|decreto|hectares", re.IGNORECASE)
+# Resumo com isto ainda fala como enciclopédia: é descartado e pedido de novo.
+PROIBIDO_NO_RESUMO = re.compile(r"popula[çc][ãa]o|habitantes|km²|km2\b|hectares", re.IGNORECASE)
+MAXIMO_FALHAS = 3
 LOTE_GUIA = 1  # em lote, o modelo às vezes junta ou pula um texto e o lote inteiro se perde
 TAMANHO_RESUMO = (60, 900)
 
@@ -115,9 +118,21 @@ def resumir_guias(textos: list[str], modelo: str = MODELO, instrucoes: str = INS
     resumos = resposta.get("resumos")
     if not isinstance(resumos, list) or len(resumos) != len(textos):
         return [None] * len(textos)
+    return [r.strip().replace("\u2011", "-") if resumo_valido(r) else None for r in resumos]
+
+
+def resumo_valido(resumo) -> bool:
     minimo, maximo = TAMANHO_RESUMO
-    return [r.strip().replace("\u2011", "-") if isinstance(r, str) and minimo <= len(r.strip()) <= maximo else None
-            for r in resumos]
+    return (isinstance(resumo, str) and minimo <= len(resumo.strip()) <= maximo
+            and not PROIBIDO_NO_RESUMO.search(resumo))
+
+
+def _resumir_com_nova_tentativa(funcao, textos: list[str], modelo: str) -> list[str | None]:
+    """Um texto por pedido: resumo descartado ganha uma segunda chance na hora."""
+    resultado = funcao(textos, modelo)
+    if len(textos) == 1 and resultado[0] is None:
+        resultado = funcao(textos, modelo)
+    return resultado
 
 
 def resumir_enciclopedia(textos: list[str], modelo: str = MODELO) -> list[str | None]:
@@ -126,20 +141,42 @@ def resumir_enciclopedia(textos: list[str], modelo: str = MODELO) -> list[str | 
 
 def pendentes(conexao: sqlite3.Connection, pais: str) -> list[tuple[str, str, str]]:
     """(chave, descrição, provedor) das atrações com texto fora do português, de
-    guia de viagem ou de enciclopédia, sem tradução (ou resumo) válida."""
+    guia de viagem ou de enciclopédia, sem tradução (ou resumo) válida. Bairro só
+    entra se for de um tema: os outros não viram card. Fica de fora o texto que
+    já falhou `MAXIMO_FALHAS` vezes."""
     with banco.trava:
         linhas = conexao.execute(
-            "SELECT a.chave, a.descricao, f.provedor, tr.hash_original FROM atracao a "
+            "SELECT a.chave, a.descricao, f.provedor, tr.hash_original, tr.texto, "
+            "(SELECT tentativas FROM traducao_falha tf WHERE tf.chave = a.chave) AS tentativas, "
+            "(SELECT hash_original FROM traducao_falha tf WHERE tf.chave = a.chave) AS hash_falha "
+            "FROM atracao a "
             "JOIN proveniencia_campo pc ON pc.entidade = 'atracao' AND pc.chave = a.chave AND pc.campo = 'descricao' "
             "JOIN fonte f ON f.id = pc.fonte_id "
             "LEFT JOIN traducao tr ON tr.entidade = 'atracao' AND tr.chave = a.chave "
             "AND tr.campo = 'descricao' AND tr.idioma = 'pt' "
-            "WHERE a.pais = ? AND a.descricao IS NOT NULL",
+            "WHERE a.pais = ? AND a.descricao IS NOT NULL AND a.oculto IS NULL "
+            "AND (a.tipo IS NOT 'bairro' OR a.chave IN (SELECT chave FROM atracao_tema))",
             (pais,),
         ).fetchall()
-    return [(l["chave"], l["descricao"], l["provedor"]) for l in linhas
-            if (not l["provedor"].endswith("-pt") or eh_guia(l["provedor"]) or enciclopedico(l["descricao"], l["provedor"]))
-            and l["hash_original"] != hash_alvo(l["descricao"], l["provedor"])]
+    fila = []
+    for l in linhas:
+        alvo = hash_alvo(l["descricao"], l["provedor"])
+        resumo = eh_guia(l["provedor"]) or enciclopedico(l["descricao"], l["provedor"])
+        if not (resumo or not l["provedor"].endswith("-pt")):
+            continue
+        # Resumo guardado que ainda fala de população ou área também refaz.
+        valido = l["hash_original"] == alvo and not (resumo and PROIBIDO_NO_RESUMO.search(l["texto"] or ""))
+        desistiu = l["hash_falha"] == alvo and (l["tentativas"] or 0) >= MAXIMO_FALHAS
+        if not valido and not desistiu:
+            fila.append((l["chave"], l["descricao"], l["provedor"]))
+    return fila
+
+
+def _registrar_falha(conexao: sqlite3.Connection, chave: str, alvo: str) -> None:
+    conexao.execute(
+        "INSERT INTO traducao_falha (chave, hash_original, tentativas) VALUES (?, ?, 1) "
+        "ON CONFLICT(chave, hash_original) DO UPDATE SET tentativas = tentativas + 1", (chave, alvo))
+    conexao.execute("DELETE FROM traducao_falha WHERE chave = ? AND hash_original != ?", (chave, alvo))
 
 
 def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
@@ -163,7 +200,7 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
         feitos += len(lote)
         progresso(f"Traduzindo descrições {feitos}/{len(fila)}")
         try:
-            resultados = funcao([texto for _, texto, _ in lote], modelo)
+            resultados = _resumir_com_nova_tentativa(funcao, [texto for _, texto, _ in lote], modelo)
         except llm.LimiteDiario:
             progresso("Tradução pausada: limite diário do Groq; o resto fica para a próxima rodada")
             return {"traduzidas": traduzidas, "falhas": falhas, "pausada": True}
@@ -174,6 +211,7 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
             for (chave, original, provedor), traduzido in zip(lote, resultados):
                 if traduzido is None:
                     falhas += 1
+                    _registrar_falha(conexao, chave, hash_alvo(original, provedor))
                     continue
                 conexao.execute(
                     "INSERT INTO traducao (entidade, chave, campo, idioma, hash_original, texto, modelo, criado_em) "
