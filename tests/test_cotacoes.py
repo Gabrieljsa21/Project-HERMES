@@ -51,6 +51,7 @@ def test_montar_orcamento_em_faixa(catalogo, monkeypatch):
     catalogo.commit()
     rec.reagir(catalogo, 1, "exemplo:9", "curtir")
     monkeypatch.setattr(cotacoes, "cambio_para_real", lambda conexao, moeda: 0.04)
+    monkeypatch.setattr(cotacoes, "custo_do_cambio", lambda: {"spread": 0, "iof": 0, "fonte": None})
     config = {"custos": {"moeda": "JPY", "comida_dia": [3000, 6000], "transporte_dia": [1000, 1000],
                          "ingressos": {"torre": 2500}}, "dias_de_voo_antes": 1}
     resultado = cotacoes.montar(catalogo, 1, config, [], ["torre", None], falso)
@@ -86,3 +87,104 @@ def test_escolhido_fora_da_lista_avisa():
     sem_datas = {"id": 7, "total": 2400}
     assert cotacoes.conferir_escolhido(_bloco(sem_datas, [outro])) == (sem_datas, "Não aparece mais entre as opções.")
     assert cotacoes.conferir_escolhido(_bloco(None, [outro])) == (None, None)
+
+
+SKIPLAGGED = """# Flight search results (GRU → TYO)
+
+| Price | Duration | Stops | Type | Airlines | Segments | Booking |
+| --- | --- | --- | --- | --- | --- | --- |
+| R$8,952 | Outbound: 27h 30m<br/>Return: 29h 5m | 3 stops | — | ITA Airways, Air Canada | Outbound:<br/>GRU → FCO (2027-04-12 18:55:00-03:00 → 2027-04-13 11:00:00+02:00)<br/>Layover in FCO – 3h 55m<br/>FCO → HND (2027-04-13 14:55:00+02:00 → 2027-04-14 10:25:00+09:00)<br/><br/>Return:<br/>NRT → YYZ (2027-04-28 15:55:00+09:00 → 2027-04-28 19:27:00-04:00)<br/>YYZ → GRU (2027-04-28 22:00:00-04:00 → 2027-04-29 09:00:00-03:00) | [Book](https://skiplagged.com/flights/GRU/TYO#trip=1) |
+"""
+
+CALENDARIO = """# Flex price calendar (GRU → TYO)
+
+| Departure | Return | Price |
+| --- | --- | --- |
+| 2027-07-10 | — | R$5,092 |
+| 2027-07-17 | — | R$4,878 |
+| Departure | Return | Price |
+| --- | --- | --- |
+| 2027-07-20 | — | R$5,500 |
+| 2027-08-20 | — | R$3,000 |
+"""
+
+TENDENCIA = {"destinations": [{"name": "Tóquio", "monthly_prices": [
+    {"month": "2027-07", "star_rating_prices": [{"star_rating": 3, "average_price": "R$700"},
+                                               {"star_rating": 4, "average_price": "R$1.100"}]}]}]}
+
+
+def test_skiplagged_vira_voo_no_formato_da_kiwi(conexao):
+    voos, _ = cotacoes.voos_skiplagged(conexao, "São Paulo", "Tokyo", date(2027, 4, 12), date(2027, 4, 28), 1,
+                                       lambda url, ferramenta, argumentos: {"texto": SKIPLAGGED})
+    assert len(voos) == 1
+    voo = voos[0]
+    assert voo["preco"] == 8952 and voo["horas"] == 56.6 and voo["fonte"] == "Skiplagged"
+    assert voo["ida"] == {"saida": "2027-04-12T18:55", "chegada": None, "paradas": 1, "rota": ["GRU", "FCO", "HND"]}
+    assert voo["volta"]["rota"] == ["NRT", "YYZ", "GRU"] and voo["companhias"] == ["Air Canada", "ITA Airways"]
+    assert voo["link"] == "https://skiplagged.com/flights/GRU/TYO#trip=1"
+
+
+def test_kiwi_fora_do_ar_usa_o_skiplagged(catalogo, monkeypatch):
+    catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = 150, dias = 7, "
+                     "inicio = '2027-04-13' WHERE id = 1")
+    catalogo.commit()
+    monkeypatch.setattr(cotacoes, "cambio_para_real", lambda conexao, moeda: 0.04)
+
+    def buscar(url, ferramenta, argumentos):
+        if "kiwi" in url:
+            raise ConnectionError
+        if "skiplagged" in url:
+            assert argumentos["includeHiddenCity"] is False
+            return {"texto": SKIPLAGGED}
+        return falso(url, ferramenta, argumentos)
+
+    resultado = cotacoes.montar(catalogo, 1, {}, [], [], buscar)
+    assert [v["fonte"] for v in resultado["voos"]] == ["Skiplagged"] and "voos" not in resultado["erros"]
+    assert resultado["orcamento"]["partes"]["passagem"] == [8952, 8952]
+
+
+def test_cambio_soma_spread_e_iof(conexao, monkeypatch, tmp_path):
+    arquivo = tmp_path / "cambio.json"
+    arquivo.write_text('{"spread": 0.04, "iof": 0.035}', encoding="utf-8")
+    assert cotacoes.custo_do_cambio(arquivo)["iof"] == 0.035
+    monkeypatch.setattr(cotacoes, "cambio_para_real", lambda conexao, moeda: 0.04)
+    monkeypatch.setattr(cotacoes, "custo_do_cambio", lambda: {"spread": 0.04, "iof": 0.035, "fonte": "x"})
+    referencia, efetiva = cotacoes.taxa_efetiva(conexao, "JPY")
+    assert referencia == 0.04 and round(efetiva, 5) == round(0.04 * 1.04 * 1.035, 5)
+    locais = cotacoes.custos_locais(conexao, {"custos": {"moeda": "JPY", "comida_dia": [1000, 1000],
+                                                         "transporte_dia": [0, 0], "ingressos": {}}}, 1, [])
+    assert locais["comida"] == [43, 43] and locais["cambio"]["referencia"] == 0.04
+
+
+def test_sem_data_estima_pela_previsao_e_pelo_calendario(catalogo, monkeypatch):
+    catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = 150, dias = 5 WHERE id = 1")
+    catalogo.commit()
+    monkeypatch.setattr(cotacoes, "cambio_para_real", lambda conexao, moeda: 1.0)
+
+    def buscar(url, ferramenta, argumentos):
+        if ferramenta == "trivago-destination-price-trends":
+            assert argumentos["start_month"] == "2027-07"
+            return TENDENCIA
+        if ferramenta == "sk_flex_departure_calendar":
+            return {"texto": CALENDARIO}
+        raise AssertionError(ferramenta)
+
+    resultado = cotacoes.montar(catalogo, 1, {}, [], [], buscar, inicio_sugerido=date(2027, 7, 15))
+    assert resultado["falta"] == "datas"
+    orcamento = resultado["orcamento"]
+    assert orcamento["estimativa"] and orcamento["partes"]["hospedagem"] == [2800, 4400]   # 4 noites
+    # Ida em 15/07 e volta em 19/07: só as datas a até 7 dias contam (10/07 sai da volta, 20/08 de tudo).
+    assert orcamento["partes"]["passagem"] == [4878 * 2, 5092 + 5189]
+
+
+def test_destinos_baratos(conexao):
+    texto = """| Destination | Region | Flight type | Price | Booking |
+| --- | --- | --- | --- | --- |
+| **Lima** (LIM) | Peru | Standard | R$2,702 | [See flight](https://skiplagged.com/flights/GRU/LIM) |
+| **Rio de Janeiro** (GIG) | Brazil | Standard | R$554 | [See flight](https://skiplagged.com/flights/GRU/GIG) |
+| **Miami** (MIA) | United States | Hidden city | R$1,000 | [See flight](https://skiplagged.com/x) |
+"""
+    lista, _ = cotacoes.destinos_baratos(conexao, "São Paulo", date(2027, 4, 12), date(2027, 4, 26),
+                                         lambda url, ferramenta, argumentos: {"texto": texto})
+    assert [(d["destino"], d["aeroporto"], d["preco"]) for d in lista] == [("Rio de Janeiro", "GIG", 554),
+                                                                            ("Lima", "LIM", 2702)]

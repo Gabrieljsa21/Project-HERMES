@@ -4,6 +4,20 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-07
+
+### Adicionado
+
+- **Skiplagged como reserva da Kiwi** - com a Kiwi fora do ar ou sem opção, as passagens vêm do Skiplagged, no mesmo formato e com o link "Ver na Skiplagged". Voos de "cidade escondida" (descer na escala) ficam de fora.
+- **Estimativa sem datas** - antes de marcar a chegada, a etapa de custo já mostra uma faixa para a data sugerida: diária média prevista pela Trivago para o mês em cada base e passagem pelo calendário do Skiplagged (ida e volta só de ida, da mais barata à mediana da semana em volta). A previsão da Trivago ficou no lugar das faixas do Wikivoyage que o plano previa: dá número por mês e por cidade.
+- **Spread e IOF no câmbio** - comida, transporte, ingressos e trechos entre bases em moeda estrangeira passam a usar a taxa efetiva (referência mais spread de 4% e IOF de 3,5%), de `config/cambio.json` ou do `data/cambio.json` de quem quiser outros valores. A linha "Câmbio" embaixo do total mostra a conta.
+- **Mais barato** - na tela inicial, "Ver destinos" lista os 12 destinos com a passagem mais barata saindo de São Paulo, daqui a dois meses e por duas semanas, para quando o país ainda não está decidido.
+
+### Corrigido
+
+- `uv run pytest` não achava o pytest: ele passa a ser do grupo `dev` (`[dependency-groups]`), que o uv instala sozinho.
+- Chamada a servidor MCP que falha tenta de novo até 3 vezes: o Skiplagged devolve erro interno na mesma busca que funciona segundos depois.
+
 ## [0.28.4] - 2026-12-07
 
 ### Corrigido

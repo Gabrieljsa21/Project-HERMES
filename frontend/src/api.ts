@@ -144,6 +144,7 @@ export type Voo = {
   // Ida até a primeira base e volta saindo da última, em duas passagens só de ida.
   link_volta?: string
   volta_por?: string
+  fonte?: 'Kiwi' | 'Skiplagged'
 }
 
 export type BaseHospedagem = {
@@ -184,6 +185,14 @@ export type Aviso = { id: number; viagem_id: number | null; viagem: string; tipo
 type PrecoDestino = { dia: string; preco: number; terra: number; total: number; link: string | null;
   origem: string | null; origem_nome: string | null; ida: string | null; volta: string | null }
 
+// Para onde é mais barato voar, sem país escolhido (Skiplagged).
+export type MaisBarato = {
+  origem: string
+  ida: string
+  volta: string
+  destinos: { destino: string; aeroporto: string | null; regiao: string | null; preco: number; link: string }[]
+}
+
 // Destino vigiado sem data: a passagem mais barata de 1 a 6 meses à frente.
 export type Destino = {
   id: number
@@ -215,8 +224,10 @@ export type Hospedagem = {
   hoteis: Hotel[]
   voos: Voo[]
   escolhidos: { hotel: Hotel | null; voo: Voo | null }
-  orcamento?: { partes: Record<string, number[]>; total: number[] }
-  custos_locais?: { fonte?: string }
+  // `estimativa`: sem datas, pela diária prevista no mês e pelo calendário de passagens.
+  orcamento?: { partes: Record<string, number[]>; total: number[]; estimativa?: boolean; mes?: string }
+  custos_locais?: { fonte?: string; moeda?: string
+    cambio?: { referencia: number; efetiva: number; spread: number; iof: number; fonte: string | null } | null }
   erros: Record<string, string>
   consultas: { hoteis?: string; voos?: string }
   falta?: string
@@ -381,6 +392,7 @@ export const api = {
   avisoLido: (id: number) => pedir<{ ok: boolean }>(`/api/avisos/${id}/lido`, 'POST'),
   destinos: () => pedir<Destino[]>('/api/destinos'),
   ativarDestino: (id: number, ativo: boolean) => pedir<{ ok: boolean }>(`/api/destinos/${id}`, 'PUT', { ativo }),
+  maisBarato: (origem?: string) => pedir<MaisBarato>(`/api/mais-barato${consulta({ origem })}`),
   endereco: () => pedir<{ url: string | null }>('/api/endereco'),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
   roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),

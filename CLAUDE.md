@@ -9,7 +9,7 @@ Planejador de viagens pessoal: servidor FastAPI na porta 8790 (`hermes/`), front
 - `data/` (banco `hermes.db`, `origens.json`, `janela/`) fica fora do git. O esquema do banco está em `hermes/banco/esquema.sql`; mudança de esquema ganha passo em `MIGRACOES` (`hermes/banco/__init__.py`) e sobe a `versao_esquema`. Leitura e escrita passam pela `banco.trava`.
 - Países e provedores saem de `config/paises.json`: país novo ou fonte nova é editar esse arquivo e registrar o provedor, sem mexer nos motores.
 - A IA explica e os motores decidem: o LLM nunca é fonte de preço, data de evento, distância ou horário. Ver `docs/ARQUITETURA.md`.
-- Preço e hospedagem vêm de servidores MCP públicos (Kiwi e Trivago, em `hermes/cotacoes.py`) e o câmbio do Frankfurter. Cada resposta fica em cache por `VALIDADE_HORAS`; não consultar de novo a cada clique.
+- Preço e hospedagem vêm de servidores MCP públicos (Kiwi, Skiplagged e Trivago, em `hermes/cotacoes.py`) e o câmbio do Frankfurter, com spread e IOF de `config/cambio.json` (ou `data/cambio.json`). Cada resposta fica em cache por `VALIDADE_HORAS`; não consultar de novo a cada clique.
 - Tradução e resumos usam o Groq (`hermes/llm.py`): `HERMES_GROQ_API_KEY` ou as contas extras da GAIA. A conta principal da GAIA nunca é usada.
 - Log em `%LOCALAPPDATA%\Ecossistema\HERMES\Logs\AAAA-MM-DD.log` (`hermes/registro.py`, padrão do ecossistema). Módulo novo usa `logging.getLogger(__name__)`; só os pontos de entrada (`hermes/main.py` e `hermes/janela.py`) chamam `registro.configurar`. Antes de perguntar ao usuário o que aconteceu, ler o log.
 - Testes do backend: `uv run pytest`. Frontend: `cd frontend; npm run build` (confere tipos com `tsc -b`) e `npm run lint`. Mudança de tela só vale depois de compilar e abrir a janela.

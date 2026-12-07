@@ -81,8 +81,9 @@ Etapa 4. Divide os dias da viagem (sem dias definidos, 7) entre os lugares curti
 Etapa 5. Pede a **data de chegada** (com uma sugestão: a véspera do primeiro evento do roteiro ou o dia 10 do mês da viagem) e a **cidade de saída** (padrão: São Paulo), e mostra:
 
 - **Hotel escolhido:** se as datas mudam, o escolhido passa a valer o preço das datas novas. Se ele saiu da lista, aparece no topo do bloco com o aviso de que o preço é das datas antigas.
-- **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, transporte entre as cidades quando há mais de uma base, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia.
-- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada. A ida é pela primeira base. Com mais de uma base, em cidades de aeroportos diferentes, entram também até 3 opções de voltar pela última (selo "Volta por...", com um link para a ida e outro para a volta); escolhida uma delas, o trem de volta até a primeira base sai do custo.
+- **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, transporte entre as cidades quando há mais de uma base, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia, já com spread e IOF (linha "Câmbio" embaixo do total).
+- **Sem datas:** antes de marcar a chegada, a etapa já mostra uma estimativa para a data sugerida: a diária média prevista pela Trivago para o mês e a passagem pelo calendário do Skiplagged, ao lado da comida, do transporte e dos ingressos.
+- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Com a Kiwi fora do ar ou sem opção, as passagens vêm do Skiplagged ("Ver na Skiplagged"), sem voo de "cidade escondida". Para o Japão, a ida sai um dia antes da chegada. A ida é pela primeira base. Com mais de uma base, em cidades de aeroportos diferentes, entram também até 3 opções de voltar pela última (selo "Volta por...", com um link para a ida e outro para a volta); escolhida uma delas, o trem de volta até a primeira base sai do custo.
 - **Avisar quando o preço cair:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço do dia é o menor já registrado para essas datas (abaixo de todos os dias anteriores). Esse aviso também chega à Caixa de Avisos da GAIA, uma vez por dia.
 - **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher". Com mais de uma base, há uma lista por base, com as datas e as noites de cada uma.
 
@@ -95,6 +96,10 @@ Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em tr
 - **Reservas do roteiro:** lugares e eventos que pedem reserva ou ingresso antecipado, com "Reservar a partir de" (o dia da visita menos a antecedência achada na pesquisa; sem ela, 30 dias), como reservar e o link do site.
 - **Itens do país:** passaporte e regras de entrada, passagem, hospedagem, seguro, internet no celular e cartão de transporte (Japão); passagem, hospedagem e a taxa de Noronha (Brasil), cada um com o prazo.
 - A caixa de cada item marca como resolvido.
+
+### Mais barato (tela inicial)
+
+"Ver destinos" lista os 12 destinos com a passagem de ida e volta mais barata saindo de São Paulo, daqui a dois meses e por duas semanas (Skiplagged), cada um com a região, o aeroporto e o link da oferta. Serve para quando o país ainda não está decidido.
 
 ### Passagens vigiadas (tela inicial)
 
