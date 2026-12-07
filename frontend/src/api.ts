@@ -103,6 +103,9 @@ export type Roteiro = {
   fim: string
   datas_definidas: boolean
   bases: { nome: string; dias: number; primeiro_dia: number | null }[]
+  // Dias e ordem das bases sugeridos (null: já estão assim). A primeira vira a cidade base.
+  sugestao_bases: { bases: { indice: number; nome: string; cidade: string; raio_km: number; dias: number }[];
+    motivo: string } | null
   praticos_pendentes: number
   noturno: boolean
   horas_noite: number

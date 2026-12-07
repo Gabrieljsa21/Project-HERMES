@@ -59,6 +59,23 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
     }
   }
 
+  // Aplica a sugestão de bases: a primeira vira a cidade base e as outras ficam com os dias delas.
+  async function aplicarBases() {
+    const sugestao = dados?.sugestao_bases
+    if (!sugestao) return
+    try {
+      const atual = await api.viagem(viagem.id)
+      const [primeira, ...outras] = sugestao.bases
+      await api.ajustarViagem(viagem.id, {
+        dias: atual.dias, ano: atual.ano, cidade_base: primeira.cidade, raio_km: primeira.raio_km,
+        bases: outras.map((b) => ({ cidade: b.cidade, raio_km: b.raio_km, dias: b.dias })),
+      })
+      carregar()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+
   async function alternarNoite() {
     if (!dados) return
     try {
@@ -165,6 +182,15 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
               <p className="estado">
                 {dados.bases.map((b) => `${b.nome}: ${b.dias} ${b.dias === 1 ? 'dia' : 'dias'}`).join(' → ')}
               </p>
+            )}
+            {dados.sugestao_bases && (
+              <div className="sugestao-bases">
+                <span className="estado">
+                  Sugestão: {dados.sugestao_bases.bases.map((b) => `${b.nome}: ${b.dias} ${b.dias === 1 ? 'dia' : 'dias'}`).join(' → ')}
+                  {' '}<span className="ajuda-titulo" title={dados.sugestao_bases.motivo}>ⓘ</span>
+                </span>
+                <button className="secundario pequeno" onClick={aplicarBases}>Aplicar</button>
+              </div>
             )}
             {conferindo && <p className="aviso-pesquisa">{conferindo}</p>}
             {dados.avisos.map((a) => <p key={a} className="alerta-evento">{a}</p>)}

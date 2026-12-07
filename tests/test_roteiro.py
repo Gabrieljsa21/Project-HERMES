@@ -1,3 +1,5 @@
+from datetime import date
+
 from hermes import recomendacao as rec
 from hermes import roteiro
 
@@ -107,3 +109,41 @@ def test_eh_noturno():
     assert roteiro.eh_noturno({"nome": "Shinjuku Golden Gai", "tipo": "bairro"}, {"lugares_noturnos": ["Golden Gai"]})
     assert not roteiro.eh_noturno({"nome": "Barcelona Café", "tipo": None}, {})   # "bar" só como palavra
     assert not roteiro.eh_noturno({"nome": "Akihabara", "tipo": "bairro"}, {"lugares_noturnos": ["Golden Gai"]})
+
+
+def _base(nome, dias):
+    return {"nome": nome, "cidade": f"exemplo:{nome}", "raio_km": 80, "dias": dias, "lat": 0, "lon": 0}
+
+
+def _item(base, horas, periodos=None, importancia=1, nome="Lugar"):
+    return {"base": base, "horas": horas, "evento_periodos": periodos, "importancia": importancia, "nome": nome}
+
+
+def test_dias_por_peso_respeita_o_minimo():
+    assert roteiro._dias_por_peso([9, 3], 8) == [5, 3]
+    assert roteiro._dias_por_peso([10, 0, 0], 7) == [3, 2, 2]
+    assert roteiro._dias_por_peso([1, 1], 3) == [2, 1]        # 3 dias não cabem 2 por base: mínimo 1
+    assert roteiro._dias_por_peso([0, 0], 7) is None
+
+
+def test_sugere_dias_pelos_lugares_curtidos():
+    bases = [_base("A", 4), _base("B", 4)]
+    itens = [_item(0, 9), _item(0, 9), _item(1, 3)]
+    sugestao = roteiro.sugerir_bases(bases, itens, date(2027, 7, 10), 8)
+    assert [(b["nome"], b["dias"]) for b in sugestao["bases"]] == [("A", 5), ("B", 3)]
+    assert sugestao["motivo"] == "Os dias seguem os lugares curtidos em cada cidade."
+
+
+def test_sugere_a_ordem_que_pega_o_evento():
+    bases = [_base("A", 3), _base("B", 3)]
+    # O festival em B é nos dias 1 e 2 da viagem: B tem de vir primeiro.
+    itens = [_item(0, 6), _item(1, 6, [("2027-07-10", "2027-07-11")], nome="Festival")]
+    sugestao = roteiro.sugerir_bases(bases, itens, date(2027, 7, 10), 6)
+    assert [b["nome"] for b in sugestao["bases"]] == ["B", "A"]
+    assert "Festival (10/07)" in sugestao["motivo"]
+
+
+def test_sem_sugestao_quando_ja_esta_bom():
+    bases = [_base("A", 3), _base("B", 3)]
+    assert roteiro.sugerir_bases(bases, [_item(0, 6), _item(1, 6)], date(2027, 7, 10), 6) is None
+    assert roteiro.sugerir_bases([_base("A", 6)], [_item(0, 6)], date(2027, 7, 10), 6) is None
