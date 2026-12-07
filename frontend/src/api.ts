@@ -141,6 +141,9 @@ export type Voo = {
   volta: { saida: string | null; chegada: string | null; paradas: number | null; rota: string[] | null }
   companhias: string[]
   link: string
+  // Ida até a primeira base e volta saindo da última, em duas passagens só de ida.
+  link_volta?: string
+  volta_por?: string
 }
 
 export type BaseHospedagem = {

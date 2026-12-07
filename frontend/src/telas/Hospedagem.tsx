@@ -187,7 +187,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
               <span>
                 <strong>Avisar quando o preço cair</strong>
                 <span className="estado">
-                  Uma vez por dia. Avisa aqui e no Discord quando a passagem chega ao menor preço já visto.
+                  Uma vez por dia. Avisa aqui e pela GAIA quando a passagem chega ao menor preço já visto.
                 </span>
               </span>
             </label>
@@ -202,11 +202,13 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
           </div>
           <ul>
             {dados.voos.map((v) => {
-              const escolhido = vooEscolhido?.link === v.link
+              const chave = v.link + (v.link_volta ?? '')
+              const escolhido = !!vooEscolhido && vooEscolhido.link + (vooEscolhido.link_volta ?? '') === chave
               return (
-                <li key={v.link} className={escolhido ? 'cotacao escolhida' : 'cotacao'}>
+                <li key={chave} className={escolhido ? 'cotacao escolhida' : 'cotacao'}>
                   <div className="info-opcao">
                     <strong>{reais(v.preco)}</strong>
+                    {v.volta_por && <span className="selo-volta">Volta por {v.volta_por}</span>}
                     <span className="estado">
                       {v.companhias.join(', ') || 'várias companhias'} · {Math.round(v.horas)} h no total
                     </span>
@@ -216,7 +218,8 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
                     </span>
                   </div>
                   <div className="acoes-cotacao">
-                    <a href={v.link} target="_blank" rel="noreferrer">Ver na Kiwi</a>
+                    <a href={v.link} target="_blank" rel="noreferrer">{v.link_volta ? 'Ver ida' : 'Ver na Kiwi'}</a>
+                    {v.link_volta && <a href={v.link_volta} target="_blank" rel="noreferrer">Ver volta</a>}
                     <button className={escolhido ? 'pequeno' : 'secundario pequeno'}
                       onClick={() => escolher('voo', escolhido ? null : v)}>
                       {escolhido ? 'Escolhida ✓' : 'Escolher'}

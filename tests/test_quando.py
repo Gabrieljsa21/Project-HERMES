@@ -35,6 +35,24 @@ def test_mes_soma_eventos_temporadas_e_clima(catalogo):
     assert resultado["cidade"] == "Tóquio" and resultado["erro_clima"] is None
 
 
+def test_clima_de_cada_base_diz_onde(catalogo):
+    _base_toquio(catalogo)
+    catalogo.execute("INSERT INTO viagem_base (viagem_id, ordem, cidade, raio_km, dias) "
+                     "VALUES (1, 1, 'exemplo:cidade-2', 80, 3)")
+    catalogo.commit()
+
+    def normais(conexao, lat, lon):
+        dados = _normais(conexao, lat, lon)
+        if lon < 137:   # Quioto: janeiro frio
+            dados[1] = {**dados[1], "tmin": -1.0}
+        return dados
+
+    meses = {m["mes"]: m for m in quando.avaliar(catalogo, 1, CONFIG, normais)["meses"]}
+    assert [a["texto"] for a in meses[1]["avisos"]] == ["Frio em Quioto: mínima média de -1 °C."]
+    assert meses[1]["nota"] == -1
+    assert [a["rotulo"] for a in meses[8]["avisos"]].count("calor forte") == 1   # um aviso só, nas duas bases
+
+
 def test_conflitos_de_eventos_mes_ruim_e_lugar(catalogo):
     _base_toquio(catalogo)
     rec.reagir(catalogo, 1, "exemplo:13", "curtir")          # Comiket (8, 12)

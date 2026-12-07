@@ -7,7 +7,10 @@ volta a mostrar o original e a próxima tradução refaz só esse texto.
 
 Texto do Wikivoyage (guia de viagem, longo e com seções) não é traduzido ao
 pé da letra: o LLM escreve um resumo curto para o card, só com o que o texto
-diz (o que é, o que dá para fazer, quando ir).
+diz (o que é, o que dá para fazer, quando ir). Texto de enciclopédia que fala
+de população, área ou decreto (`enciclopedico`), em qualquer língua, também
+vira resumo para viajante, em vez de tradução literal; o hash desses resumos
+leva o prefixo `viajante:`, para a tradução literal de antes deixar de valer.
 
 Uso avulso: `uv run python -m hermes.traducao JP`.
 """
@@ -15,6 +18,7 @@ Uso avulso: `uv run python -m hermes.traducao JP`.
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 from datetime import datetime
@@ -51,6 +55,13 @@ INSTRUCOES_GUIA = (
     "existirem (Tóquio, Monte Fuji) e mantenha os outros nomes próprios como estão. Não use travessão. "
     "Responda só com JSON {\"resumos\": [...]} com a mesma quantidade e ordem dos textos recebidos."
 )
+INSTRUCOES_ENCICLOPEDIA = INSTRUCOES_GUIA.replace("trechos do Wikivoyage", "trechos da Wikipedia").replace(
+    "Deixe de fora população, área, divisão administrativa,",
+    "Deixe de fora população, área, medidas, decretos, divisão administrativa, bairros vizinhos,")
+# Sinais de texto escrito para enciclopédia, não para viajante.
+ENCICLOPEDICO = re.compile(
+    r"popula[çc][ãa]o|population|habitantes|inhabitants|km²|censo|census|densidade demogr|"
+    r"subprefeitura|distrito administrativo|decreto|hectares", re.IGNORECASE)
 LOTE_GUIA = 1  # em lote, o modelo às vezes junta ou pula um texto e o lote inteiro se perde
 TAMANHO_RESUMO = (60, 900)
 
@@ -59,8 +70,17 @@ def eh_guia(provedor: str | None) -> bool:
     return bool(provedor) and provedor.startswith("wikivoyage-")
 
 
+def enciclopedico(texto: str, provedor: str | None) -> bool:
+    return provedor is not None and provedor.startswith("wikipedia-") and bool(ENCICLOPEDICO.search(texto))
+
+
 def hash_texto(texto: str) -> str:
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+def hash_alvo(texto: str, provedor: str | None) -> str:
+    """Hash guardado com a tradução: o do resumo para viajante tem prefixo próprio."""
+    return hash_texto("viajante:" + texto) if enciclopedico(texto, provedor) else hash_texto(texto)
 
 
 def traducao_plausivel(original: str, traduzido) -> bool:
@@ -85,10 +105,11 @@ def traduzir_textos(textos: list[str], modelo: str = MODELO) -> list[str | None]
             for o, t in zip(textos, traducoes)]
 
 
-def resumir_guias(textos: list[str], modelo: str = MODELO) -> list[str | None]:
-    """Resume um lote de textos do Wikivoyage; resposta implausível volta como None."""
+def resumir_guias(textos: list[str], modelo: str = MODELO, instrucoes: str = INSTRUCOES_GUIA) -> list[str | None]:
+    """Resume um lote de textos do Wikivoyage (ou da Wikipedia, com `INSTRUCOES_ENCICLOPEDIA`);
+    resposta implausível volta como None."""
     resposta = llm.chamar_json([
-        {"role": "system", "content": INSTRUCOES_GUIA},
+        {"role": "system", "content": instrucoes},
         {"role": "user", "content": json.dumps({"textos": textos}, ensure_ascii=False)},
     ], modelo)
     resumos = resposta.get("resumos")
@@ -99,9 +120,13 @@ def resumir_guias(textos: list[str], modelo: str = MODELO) -> list[str | None]:
             for r in resumos]
 
 
+def resumir_enciclopedia(textos: list[str], modelo: str = MODELO) -> list[str | None]:
+    return resumir_guias(textos, modelo, INSTRUCOES_ENCICLOPEDIA)
+
+
 def pendentes(conexao: sqlite3.Connection, pais: str) -> list[tuple[str, str, str]]:
-    """(chave, descrição, provedor) das atrações com texto fora do português, ou
-    de guia de viagem, sem tradução (ou resumo) válida."""
+    """(chave, descrição, provedor) das atrações com texto fora do português, de
+    guia de viagem ou de enciclopédia, sem tradução (ou resumo) válida."""
     with banco.trava:
         linhas = conexao.execute(
             "SELECT a.chave, a.descricao, f.provedor, tr.hash_original FROM atracao a "
@@ -109,12 +134,12 @@ def pendentes(conexao: sqlite3.Connection, pais: str) -> list[tuple[str, str, st
             "JOIN fonte f ON f.id = pc.fonte_id "
             "LEFT JOIN traducao tr ON tr.entidade = 'atracao' AND tr.chave = a.chave "
             "AND tr.campo = 'descricao' AND tr.idioma = 'pt' "
-            "WHERE a.pais = ? AND a.descricao IS NOT NULL "
-            "AND (f.provedor NOT LIKE '%-pt' OR f.provedor LIKE 'wikivoyage-%')",
+            "WHERE a.pais = ? AND a.descricao IS NOT NULL",
             (pais,),
         ).fetchall()
     return [(l["chave"], l["descricao"], l["provedor"]) for l in linhas
-            if l["hash_original"] != hash_texto(l["descricao"])]
+            if (not l["provedor"].endswith("-pt") or eh_guia(l["provedor"]) or enciclopedico(l["descricao"], l["provedor"]))
+            and l["hash_original"] != hash_alvo(l["descricao"], l["provedor"])]
 
 
 def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
@@ -128,8 +153,10 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
         return {"traduzidas": 0, "falhas": len(fila)}
     traduzidas = falhas = 0
     guias = [item for item in fila if eh_guia(item[2])]
-    comuns = [item for item in fila if not eh_guia(item[2])]
+    enciclopedia = [item for item in fila if enciclopedico(item[1], item[2])]
+    comuns = [item for item in fila if not eh_guia(item[2]) and not enciclopedico(item[1], item[2])]
     lotes = ([(guias[i:i + LOTE_GUIA], resumir_guias) for i in range(0, len(guias), LOTE_GUIA)]
+             + [(enciclopedia[i:i + LOTE_GUIA], resumir_enciclopedia) for i in range(0, len(enciclopedia), LOTE_GUIA)]
              + [(comuns[i:i + LOTE], traduzir_textos) for i in range(0, len(comuns), LOTE)])
     feitos = 0
     for lote, funcao in lotes:
@@ -144,7 +171,7 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
             resultados = [None] * len(lote)
         agora = datetime.now().isoformat(timespec="seconds")
         with banco.trava:
-            for (chave, original, _), traduzido in zip(lote, resultados):
+            for (chave, original, provedor), traduzido in zip(lote, resultados):
                 if traduzido is None:
                     falhas += 1
                     continue
@@ -153,7 +180,7 @@ def traduzir_catalogo(conexao: sqlite3.Connection, pais: str,
                     "VALUES ('atracao', ?, 'descricao', 'pt', ?, ?, ?, ?) "
                     "ON CONFLICT(entidade, chave, campo, idioma) DO UPDATE SET hash_original = excluded.hash_original, "
                     "texto = excluded.texto, modelo = excluded.modelo, criado_em = excluded.criado_em",
-                    (chave, hash_texto(original), traduzido, modelo, agora),
+                    (chave, hash_alvo(original, provedor), traduzido, modelo, agora),
                 )
                 traduzidas += 1
             conexao.commit()

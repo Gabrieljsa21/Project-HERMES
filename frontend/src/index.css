@@ -1806,3 +1806,12 @@ button.perigo:hover {
   color: var(--ouro);
   font-weight: 600;
 }
+
+.selo-volta {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ouro);
+  color: var(--ouro);
+  font-size: 0.75rem;
+}

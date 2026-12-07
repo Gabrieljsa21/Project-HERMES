@@ -27,7 +27,7 @@ from hermes.categorias import CATEGORIAS
 from hermes.config import carregar_paises
 from hermes.tipos import (RESPOSTAS_TIPO, TEMAS, TIPOS, pergunta_do_tipo, perguntas, substituivel,
                           texto_da_pergunta, tipos_da_pergunta)
-from hermes.traducao import hash_texto
+from hermes.traducao import hash_alvo, hash_texto
 
 PESO_INICIAL = 1.0
 PESO_INTERESSE = 1.6          # categorias marcadas na pergunta inicial
@@ -215,9 +215,11 @@ def _cortar(texto: str | None) -> str | None:
 
 def _card(linha: sqlite3.Row) -> dict:
     dados = dict(linha)
-    # Tradução só vale para a versão do texto de onde ela saiu.
+    # Tradução só vale para a versão do texto de onde ela saiu (a literal de antes
+    # continua valendo até o resumo para viajante chegar).
     traduzida = (dados["traducao_texto"] is not None and dados["descricao"] is not None
-                 and dados["traducao_hash"] == hash_texto(dados["descricao"]))
+                 and dados["traducao_hash"] in (hash_texto(dados["descricao"]),
+                                                hash_alvo(dados["descricao"], dados["descricao_provedor"])))
     return {
         "especie": "lugar",
         "chave": dados["chave"],

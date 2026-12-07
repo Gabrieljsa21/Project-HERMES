@@ -69,3 +69,27 @@ def test_oculto_sai_dos_cards(catalogo):
     chave = recomendacao.listar_cards(catalogo, 1)[0]["chave"]
     catalogo.execute("UPDATE atracao SET oculto = 'fechado' WHERE chave = ?", (chave,))
     assert chave not in {c["chave"] for c in recomendacao.listar_cards(catalogo, 1)}
+
+
+def test_comida_tem_minimo_proprio_de_artigos_e_classe_antes_de_museu(monkeypatch):
+    from hermes.provedores.lugares import wikidata
+
+    consultas = []
+    monkeypatch.setattr(wikidata, "sparql", lambda consulta: consultas.append(consulta) or [])
+    subclasses = {"Q5465500": {"Q5465500", "Q123124989"}, "Q132510": {"Q132510"}, "Q33506": {"Q33506", "Q5465500"}}
+    wikidata.populares_por_categoria({"wikidata": "Q17", "minimo_sitelinks_por_categoria": {"gastronomia": 3}}, subclasses)
+    assert len(consultas) == 1 and "?sl >= 3" in consultas[0]
+    assert "wd:Q123124989" in consultas[0] and "wd:Q33506 " not in consultas[0]   # só classes de comida
+    # Museu de comida é museu no Wikidata; a classe de comida vem antes e vence.
+    assert wikidata.classificar({"Q5465500"}, subclasses)[1:] == ("gastronomia", "museu_comida")
+    assert wikidata.populares_por_categoria({"wikidata": "Q17"}, subclasses) == []
+
+
+def test_processo_morto_aparece_no_log_da_proxima_vez(tmp_path, caplog):
+    from hermes import main
+
+    marca = tmp_path / "rodando.txt"
+    main.marcar_inicio(marca)
+    assert marca.exists() and not caplog.records
+    main.marcar_inicio(marca)   # a primeira execução não encerrou
+    assert "terminou sem encerrar" in caplog.text

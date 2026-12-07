@@ -1,5 +1,6 @@
 """Várias bases, eventos no dia, dias de fechamento, "Antes de ir", alerta de preço e exportação."""
 
+import json
 import time
 from datetime import date
 
@@ -245,6 +246,43 @@ def test_hotel_por_base_e_transporte_entre_bases(catalogo, monkeypatch):
     partes = resultado["orcamento"]["partes"]
     assert partes["hospedagem"] == [2000, 2000]
     assert 700 < partes["entre_bases"][0] < 900 and partes["entre_bases"][1] > partes["entre_bases"][0]   # ~800 km
+
+
+def test_volta_pela_ultima_base(catalogo, monkeypatch):
+    _viagem(catalogo, dias=7)
+    catalogo.execute("INSERT INTO viagem_base (viagem_id, ordem, cidade, raio_km, dias) "
+                     "VALUES (1, 1, 'exemplo:cidade-3', 80, 3)")
+    catalogo.commit()
+    monkeypatch.setattr(cotacoes, "cambio_para_real", lambda conexao, moeda: 0.04)
+    pedidos = []
+
+    def falso(url, ferramenta, argumentos):
+        if "trivago" in url:
+            return {"output": []}
+        pedidos.append((argumentos["flyFrom"], argumentos["flyTo"], "returnDate" in argumentos))
+        trecho = {"departureTime": "2027-07-18T10:00", "stops": 1, "route": [], "segments": [{"carrierName": "Cia"}]}
+        if "returnDate" in argumentos:
+            return {"itineraries": [{"price": 9000, "bookingUrl": "ida-e-volta", "outbound": trecho, "inbound": trecho}]}
+        preco = 3000 if argumentos["flyFrom"] == "São Paulo" else 4000
+        return {"itineraries": [{"price": preco, "bookingUrl": f"so-ida-{argumentos['flyFrom']}", "outbound": trecho},
+                                {"price": preco + 1500, "bookingUrl": f"cara-{argumentos['flyFrom']}", "outbound": trecho}]}
+
+    config = {"custos": {"moeda": "JPY", "comida_dia": [0, 0], "transporte_dia": [0, 0], "ingressos": {},
+                         "entre_bases_km": [25, 40]},
+              "aeroportos": {"exemplo:cidade-1": "Tokyo", "exemplo:cidade-3": "Osaka"}}
+    resultado = cotacoes.montar(catalogo, 1, config, [], [], falso)
+    assert sorted(pedidos) == [("Osaka", "São Paulo", False), ("São Paulo", "Tokyo", False), ("São Paulo", "Tokyo", True)]
+    voos = resultado["voos"]
+    assert [v["preco"] for v in voos] == [7000, 8500, 8500, 9000]   # 3000 + 4000 é a mais barata
+    assert voos[0]["volta_por"] == "Osaka" and voos[0]["link_volta"] == "so-ida-Osaka"
+    assert "volta_por" not in voos[3]
+    ida_e_volta = resultado["orcamento"]["partes"]["entre_bases"]
+
+    # Escolhida a volta por Osaka, o trem de volta a Tóquio sai do orçamento.
+    catalogo.execute("UPDATE viagem SET voo = ? WHERE id = 1", (json.dumps(voos[0]),))
+    catalogo.commit()
+    so_ida = cotacoes.montar(catalogo, 1, config, [], [], falso)["orcamento"]["partes"]["entre_bases"]
+    assert so_ida[0] < ida_e_volta[0] / 1.5
 
 
 # --- Exportar ----------------------------------------------------------------------------------

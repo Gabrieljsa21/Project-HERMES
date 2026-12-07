@@ -56,7 +56,7 @@ Logo abaixo dos melhores meses, o **calendário do ano** na cidade base: tempera
 
 Depois, os 12 meses em cards: nota (dourada quando soma, avermelhada quando tira), faixa de temperatura, chuva do mês, eventos curtidos e etiquetas das temporadas (passe o mouse para ver o texto). Os três recomendados ficam com borda dourada.
 
-A nota de cada mês: evento curtido +3, talvez +1, temporada boa +1 (florada, folhas de outono), temporada ruim -1 (Golden Week, estação das chuvas, tufões, ano-novo), calor forte (máxima média de 30 °C ou mais), frio (mínima média de 3 °C ou menos) e mês chuvoso (180 mm ou mais, quando nenhuma temporada já explica a chuva) -1 cada. O clima é a média de 2015 a 2024 do Open-Meteo na cidade base; sem destino definido, a aba avalia só eventos e temporadas. Os meses dos eventos vêm da pesquisa por IA: confira as datas oficiais.
+A nota de cada mês: evento curtido +3, talvez +1, temporada boa +1 (florada, folhas de outono), temporada ruim -1 (Golden Week, estação das chuvas, tufões, ano-novo), calor forte (máxima média de 30 °C ou mais), frio (mínima média de 3 °C ou menos) e mês chuvoso (180 mm ou mais, quando nenhuma temporada já explica a chuva) -1 cada. O clima é a média de 2015 a 2024 do Open-Meteo em cada base: o problema de qualquer uma delas conta, e com mais de uma base o aviso diz em qual; sem destino definido, a aba avalia só eventos e temporadas. Os meses dos eventos vêm da pesquisa por IA: confira as datas oficiais.
 
 ### Roteiro (Fase 3)
 
@@ -82,7 +82,7 @@ Etapa 5. Pede a **data de chegada** (com uma sugestão: a véspera do primeiro e
 
 - **Hotel escolhido:** se as datas mudam, o escolhido passa a valer o preço das datas novas. Se ele saiu da lista, aparece no topo do bloco com o aviso de que o preço é das datas antigas.
 - **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, transporte entre as cidades quando há mais de uma base, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia.
-- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada. A ida e a volta são pela primeira base.
+- **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Para o Japão, a ida sai um dia antes da chegada. A ida é pela primeira base. Com mais de uma base, em cidades de aeroportos diferentes, entram também até 3 opções de voltar pela última (selo "Volta por...", com um link para a ida e outro para a volta); escolhida uma delas, o trem de volta até a primeira base sai do custo.
 - **Avisar quando o preço cair:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço do dia é o menor já registrado para essas datas (abaixo de todos os dias anteriores). Esse aviso também chega à Caixa de Avisos da GAIA, uma vez por dia.
 - **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher". Com mais de uma base, há uma lista por base, com as datas e as noites de cada uma.
 

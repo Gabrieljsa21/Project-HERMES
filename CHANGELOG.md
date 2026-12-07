@@ -4,6 +4,21 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-06
+
+### Adicionado
+
+- **Mais lugares de comida** - o catálogo passa a pegar mercado de comida, de peixe e da manhã (a classe de mercado como lugar, `Q132510`, além da do conceito), museu de comida e bebida (cerveja, lámen instantâneo, saquê), ruela de bares (yokochō) e rua comercial (shōtengai). Comida tem mínimo próprio de artigos na Wikipedia (`minimo_sitelinks_por_categoria`, 3 no Japão e 2 no Brasil), numa consulta à parte só com as classes dela: mercado e museu de comida raramente têm artigo em muitas línguas. No Japão, a gastronomia do Wikidata vai de 3 para 19 lugares (Nishiki, Kuromon, mercado da manhã de Hakodate, museus da Cup Noodles e da cerveja Sapporo). A Bolsa de Arroz de Dojima saiu: bolsa não é mercado de comida (`Q179076` em `EXCLUIDAS`).
+- **Resumo para viajante no lugar do texto de enciclopédia** - descrição da Wikipedia que fala de população, área, decreto ou subprefeitura (79 hoje, a maioria no Brasil) vira um resumo de 2 a 4 frases sobre o que é o lugar e o que dá para fazer, como já acontecia com o Wikivoyage, inclusive quando o texto já está em português. A tradução literal de antes continua no card até o resumo chegar.
+- **Volta pela última base** - com mais de uma base em cidades de aeroportos diferentes, as passagens comparam também a ida até a primeira e a volta saindo da última, somando duas passagens só de ida (a Kiwi não busca ida e volta por cidades diferentes). Essas opções aparecem com o selo "Volta por Osaka" e dois links. Escolhida uma delas, o trem de volta até a primeira base sai do custo.
+- **Clima de cada base no Quando ir** - calor forte, frio e mês chuvoso valem em qualquer base da viagem, e o aviso diz onde ("Frio em Sapporo: mínima média de -4 °C."). Antes, só a primeira base contava.
+- **Processo morto no log** - o servidor guarda `data/rodando.txt` enquanto roda e escreve "HERMES encerrado" ao sair. Se o processo foi morto, sem chance de escrever nada, a próxima execução registra o aviso.
+
+### Corrigido
+
+- O log segue o componente `log` v1 da GAIA, com a marca na primeira linha.
+- A tela de passagens dizia que o aviso de preço ia para o Discord; ele vai para a GAIA, que decide onde mostrar.
+
 ## [0.26.0] - 2026-12-06
 
 ### Adicionado

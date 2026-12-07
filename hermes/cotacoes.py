@@ -34,6 +34,7 @@ URL_CAMBIO = "https://api.frankfurter.app/latest"
 VALIDADE_HORAS = 12
 HOTEIS_MOSTRADOS = 8
 VOOS_MOSTRADOS = 5
+COMBINADOS = 3  # opções de volta pela última base, somadas às de ida e volta
 
 
 # --- MCP ------------------------------------------------------------------------
@@ -142,18 +143,54 @@ def voos(conexao: sqlite3.Connection, origem: str, destino: str, ida: date, volt
     resultado = []
     for item in resposta.get("itineraries") or []:
         trechos = [item.get("outbound") or {}, item.get("inbound") or {}]
-        companhias = sorted({s.get("carrierName") for t in trechos for s in t.get("segments") or [] if s.get("carrierName")})
         resultado.append({
             "preco": round(valor(item.get("price")) or 0), "moeda": resposta.get("currency", "BRL"),
             "horas": round((item.get("totalDurationSeconds") or 0) / 3600, 1),
-            "ida": {"saida": trechos[0].get("departureTime"), "chegada": trechos[0].get("arrivalTime"),
-                    "paradas": trechos[0].get("stops"), "rota": trechos[0].get("route")},
-            "volta": {"saida": trechos[1].get("departureTime"), "chegada": trechos[1].get("arrivalTime"),
-                      "paradas": trechos[1].get("stops"), "rota": trechos[1].get("route")},
-            "companhias": companhias, "link": item.get("bookingUrl"),
+            "ida": _trecho(trechos[0]), "volta": _trecho(trechos[1]),
+            "companhias": _companhias(trechos), "link": item.get("bookingUrl"),
         })
     resultado.sort(key=lambda v: v["preco"])
     return resultado[:VOOS_MOSTRADOS], quando
+
+
+def _trecho(trecho: dict) -> dict:
+    return {"saida": trecho.get("departureTime"), "chegada": trecho.get("arrivalTime"),
+            "paradas": trecho.get("stops"), "rota": trecho.get("route")}
+
+
+def _companhias(trechos: list[dict]) -> list[str]:
+    return sorted({s.get("carrierName") for t in trechos for s in t.get("segments") or [] if s.get("carrierName")})
+
+
+def so_ida(conexao: sqlite3.Connection, origem: str, destino: str, dia: date, adultos: int,
+           buscar=chamar_mcp) -> tuple[list[dict], str]:
+    """Os voos só de ida mais baratos (preço, horas, trecho, companhias, link)."""
+    argumentos = {"flyFrom": origem, "flyTo": destino, "departureDate": dia.strftime("%d/%m/%Y"),
+                  "adults": adultos, "currency": "BRL", "locale": "pt", "sort": "price"}
+    resposta, quando = _com_cache(conexao, "kiwi:" + json.dumps(argumentos, sort_keys=True),
+                                  lambda: buscar(URL_KIWI, "search-flight", argumentos))
+    resultado = [{"preco": round(valor(item.get("price")) or 0),
+                  "horas": round((item.get("totalDurationSeconds") or 0) / 3600, 1),
+                  "trecho": _trecho(item.get("outbound") or {}),
+                  "companhias": _companhias([item.get("outbound") or {}]), "link": item.get("bookingUrl")}
+                 for item in resposta.get("itineraries") or []]
+    resultado.sort(key=lambda v: v["preco"])
+    return resultado[:COMBINADOS], quando
+
+
+def voos_volta_pela_ultima(conexao: sqlite3.Connection, consulta: dict, buscar=chamar_mcp) -> list[dict]:
+    """Ida até a primeira base e volta saindo da última, em duas passagens só de ida. A Kiwi não
+    busca ida e volta por cidades diferentes; aqui somam-se as mais baratas de cada trecho."""
+    idas, _ = so_ida(conexao, consulta["origem"], consulta["destino"], consulta["ida"], consulta["adultos"], buscar)
+    voltas, _ = so_ida(conexao, consulta["destino_volta"], consulta["origem"], consulta["volta"], consulta["adultos"],
+                       buscar)
+    combinados = [{"preco": i["preco"] + v["preco"], "moeda": "BRL", "horas": round(i["horas"] + v["horas"], 1),
+                   "ida": i["trecho"], "volta": v["trecho"],
+                   "companhias": sorted(set(i["companhias"]) | set(v["companhias"])),
+                   "link": i["link"], "link_volta": v["link"], "volta_por": consulta["volta_por"]}
+                  for i in idas for v in voltas]
+    combinados.sort(key=lambda v: v["preco"])
+    return combinados[:COMBINADOS]
 
 
 # --- Câmbio e custos do dia a dia --------------------------------------------------
@@ -201,13 +238,14 @@ def ponto_da_hospedagem(dias_roteiro: list[dict], base: dict) -> tuple[float, fl
     return base["lat"], base["lon"], f"no centro de {base['nome']}"
 
 
-def entre_bases(conexao: sqlite3.Connection, config_pais: dict, bases: list[dict]) -> list[int]:
-    """Faixa, em reais, do transporte entre as bases (e de volta à primeira, de onde sai o voo),
-    pelo custo por quilômetro do país (`custos.entre_bases_km`)."""
+def entre_bases(conexao: sqlite3.Connection, config_pais: dict, bases: list[dict],
+                voltar_a_primeira: bool = True) -> list[int]:
+    """Faixa, em reais, do transporte entre as bases (e de volta à primeira, de onde sai o voo,
+    a menos que a volta saia da última), pelo custo por quilômetro do país (`custos.entre_bases_km`)."""
     por_km = (config_pais.get("custos") or {}).get("entre_bases_km")
     if not por_km or len(bases) < 2:
         return []
-    pernas = list(zip(bases, bases[1:] + bases[:1]))
+    pernas = list(zip(bases, bases[1:] + (bases[:1] if voltar_a_primeira else [])))
     km = sum(distancia_km(a["lat"], a["lon"], b["lat"], b["lon"]) for a, b in pernas)
     taxa = cambio_para_real(conexao, config_pais["custos"]["moeda"])
     return [round(km * por_km[0] * taxa), round(km * por_km[1] * taxa)]
@@ -252,9 +290,16 @@ def consulta_do_voo(conexao: sqlite3.Connection, viagem_id: int, config_pais: di
         return None
     chegada = date.fromisoformat(viagem["inicio"])
     partida = chegada + timedelta(days=max((viagem["dias"] or recomendacao.DIAS_PADRAO) - 1, 1))
+    aeroportos = config_pais.get("aeroportos", {})
+    destino = aeroportos.get(regiao["cidade_base"], regiao["base_nome"])
+    ultima = regiao["bases"][-1] if len(regiao["bases"]) > 1 else None
+    destino_volta = aeroportos.get(ultima["cidade"], ultima["nome"]) if ultima else None
     return {
         "origem": viagem["origem"] or config_pais.get("origem_padrao", "São Paulo"),
-        "destino": config_pais.get("aeroportos", {}).get(regiao["cidade_base"], regiao["base_nome"]),
+        "destino": destino,
+        # Com a última base em outra cidade de aeroporto, compara também voltar por ela.
+        "destino_volta": destino_volta if destino_volta and destino_volta != destino else None,
+        "volta_por": ultima["nome"] if ultima else None,
         # O voo sai um dia antes: viagem longa chega no dia seguinte.
         "ida": chegada - timedelta(days=config_pais.get("dias_de_voo_antes", 0)), "volta": partida,
         "adultos": viagem["viajantes"] or 1,
@@ -369,9 +414,16 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_
         saida["precos"]["historico"] = historico_precos(conexao, viagem_id)
     except Exception as erro:  # noqa: BLE001
         saida["erros"]["voos"] = f"Kiwi indisponível agora ({type(erro).__name__})."
+    if consulta["destino_volta"]:
+        try:
+            saida["voos"] = sorted(saida["voos"] + voos_volta_pela_ultima(conexao, consulta, buscar),
+                                   key=lambda v: v["preco"])
+        except Exception as erro:  # noqa: BLE001  (as de ida e volta continuam valendo)
+            saida["erros"]["volta_pela_ultima"] = f"Volta por {consulta['volta_por']} indisponível ({type(erro).__name__})."
     try:
         locais = custos_locais(conexao, config_pais, numero_dias, tipos_no_roteiro)
-        trechos = entre_bases(conexao, config_pais, bases)
+        trechos = entre_bases(conexao, config_pais, bases,
+                              voltar_a_primeira=not (escolhidos["voo"] or {}).get("volta_por"))
     except Exception as erro:  # noqa: BLE001
         locais, trechos, saida["erros"]["cambio"] = {}, [], f"Câmbio indisponível agora ({type(erro).__name__})."
     saida["custos_locais"] = locais
