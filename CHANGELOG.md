@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-07
+
+### Adicionado
+
+- **Sugestão de dias e ordem das bases** - no roteiro, embaixo dos dias de cada base, o HERMES sugere outra divisão quando ela serve melhor: os dias acompanham as horas dos lugares curtidos em cada cidade (o imperdível conta em dobro, no mínimo 2 dias por base) e a ordem põe os eventos com data na cidade em que a viagem está naqueles dias. O ⓘ dá o motivo e "Aplicar" troca as bases. Antes, o roteiro só avisava do evento na base errada.
+
 ## [0.29.0] - 2026-12-07
 
 ### Adicionado

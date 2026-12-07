@@ -1815,3 +1815,12 @@ button.perigo:hover {
   color: var(--ouro);
   font-size: 0.75rem;
 }
+
+/* Sugestão de dias e ordem das bases, no resumo do roteiro */
+.sugestao-bases {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}

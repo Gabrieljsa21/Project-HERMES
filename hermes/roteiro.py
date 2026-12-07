@@ -12,6 +12,9 @@ evento curtido do mês da viagem, ou o dia 10) e avisa que é sugestão.
 Bases: a viagem pode ter mais de uma (`viagem_base`). Os dias se dividem entre
 elas, na ordem; cada lugar pertence à base que o atende e só entra nos dias
 dela. O primeiro dia de cada base seguinte é o do deslocamento, com menos horas.
+`sugerir_bases` propõe os dias de cada base pelas horas dos lugares curtidos nela
+(mínimo de 2) e a ordem que põe os eventos com data no período em que a viagem está
+na base deles; a tela aplica com um clique (o mesmo PATCH de "Destino").
 
 Dentro de cada base:
 1. Itens com dia certo entram primeiro: o que o usuário travou e os eventos com
@@ -39,6 +42,7 @@ Ajustes do usuário ficam em `roteiro_ajuste`: mover um item para outro dia
 respeitando os ajustes.
 """
 
+import itertools
 import math
 import sqlite3
 import unicodedata
@@ -73,6 +77,8 @@ PALAVRAS_NOITE = ("bar", "izakaya", "karaok", "yokocho", "club", "pub", "night")
 DIAS_SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 PLURAL_SEMANA = ["às segundas", "às terças", "às quartas", "às quintas", "às sextas", "aos sábados", "aos domingos"]
 FOLGA_AVISO_DIAS = 10        # evento que passa a até tantos dias das datas da viagem vira aviso
+MINIMO_DIAS_BASE = 2         # nenhuma base sugerida com menos de 2 dias (o dia da troca come metade)
+MAXIMO_BASES_ORDEM = 6       # acima disso, testar todas as ordens fica caro: só os dias são sugeridos
 
 
 def _sem_acento(texto: str) -> str:
@@ -429,8 +435,64 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
         "bases": [{"nome": b["nome"], "dias": sum(1 for d in numeros if base_do_dia[d] == i),
                    "primeiro_dia": primeiro.get(i)} for i, b in enumerate(bases)] if len(bases) > 1 else [],
         "avisos": list(dict.fromkeys(avisos)),
+        "sugestao_bases": sugerir_bases(bases, itens, inicio, numero_dias),
         "praticos_pendentes": len(pratico.pendentes(conexao, viagem_id)),
     }
+
+
+def _dias_por_peso(pesos: list[float], total: int) -> list[int] | None:
+    """Divide `total` dias entre as bases pelo peso de cada uma (maiores restos), com no mínimo
+    `MINIMO_DIAS_BASE` em cada (1 se a viagem não comporta). None sem peso nenhum."""
+    if not sum(pesos):
+        return None
+    minimo = MINIMO_DIAS_BASE if total >= MINIMO_DIAS_BASE * len(pesos) else 1
+    livres = total - minimo * len(pesos)
+    if livres < 0:
+        return None
+    cotas = [livres * p / sum(pesos) for p in pesos]
+    dias = [minimo + int(c) for c in cotas]
+    for indice in sorted(range(len(pesos)), key=lambda i: -(cotas[i] - int(cotas[i])))[:total - sum(dias)]:
+        dias[indice] += 1
+    return dias
+
+
+def sugerir_bases(bases: list[dict], itens: list[dict], inicio: date, numero_dias: int) -> dict | None:
+    """Noites e ordem sugeridas para as bases, ou None se já estão assim (ou se não há o que sugerir).
+
+    Dias: proporcionais às horas dos lugares curtidos de cada base (o evento imperdível conta em
+    dobro), no mínimo 2 por base. Ordem: a que põe mais eventos com data no período em que a
+    viagem está na base deles; empate fica com a ordem atual, a menos mexida."""
+    if len(bases) < 2 or len(bases) > MAXIMO_BASES_ORDEM:
+        return None
+    pesos = [sum(i["horas"] * (2 if i["importancia"] >= 100 else 1) for i in itens if i["base"] == indice)
+             for indice in range(len(bases))]
+    dias = _dias_por_peso(pesos, numero_dias) or [b["dias"] for b in bases]
+    datados = [i for i in itens if i["evento_periodos"]]
+
+    def eventos_na_base(ordem: tuple[int, ...]) -> list[dict]:
+        acertos, dia = [], inicio
+        for indice in ordem:
+            fim = dia + timedelta(days=dias[indice] - 1)
+            acertos += [i for i in datados if i["base"] == indice
+                        and any(p[0] <= fim.isoformat() and p[1] >= dia.isoformat() for p in i["evento_periodos"])]
+            dia = fim + timedelta(days=1)
+        return acertos
+
+    atual = tuple(range(len(bases)))
+    melhor = min(itertools.permutations(atual),
+                 key=lambda ordem: (-len(eventos_na_base(ordem)), sum(a != b for a, b in zip(ordem, atual))))
+    if list(melhor) == list(atual) and dias == [b["dias"] for b in bases]:
+        return None
+    partes = []
+    if dias != [b["dias"] for b in bases]:
+        partes.append("os dias seguem os lugares curtidos em cada cidade")
+    if list(melhor) != list(atual):
+        nomes = quando.juntar([f"{i['nome']} ({_data_curta(i['evento_periodos'][0][0])})" for i in eventos_na_base(melhor)])
+        partes.append(f"a ordem pega {nomes} na cidade certa")
+    motivo = quando.juntar(partes)
+    return {"bases": [{"indice": i, "nome": bases[i]["nome"], "cidade": bases[i]["cidade"],
+                       "raio_km": bases[i]["raio_km"], "dias": dias[i]} for i in melhor],
+            "motivo": motivo[0].upper() + motivo[1:] + "."}
 
 
 def _publico(item: dict) -> dict:
