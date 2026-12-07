@@ -9,8 +9,6 @@ Roadmap por fases. A Fase 1 (Descoberta) saiu na 0.2.0; o que ficou dela está l
 Critério do MVP ainda não confirmado:
 - [ ] Funcionar no celular de verdade (testado só com a tela simulada em 375 px).
 
-- **Conta do Groq só do HERMES** - com `HERMES_GROQ_API_KEY`, a tradução deixa de usar as contas extras da GAIA, que também são a reserva da Gala. Depende do usuário criar a conta. Status: aguardando o usuário.
-
 ## Prioridade média
 
 - **Fase 3: o que falta** - a 0.18.0 já tem várias bases por viagem, eventos no dia exato, dias de fechamento e exportação; a 0.27.0 compara a volta pela última base e avisa o clima de cada base; a 0.30.0 sugere os dias e a ordem das bases. Falta: horário do dia (abrir e fechar) na ordem dos lugares, não só o dia da semana; regras de mergulho no roteiro: nada de voo nas 18 a 24 horas depois do último mergulho, nem subir montanha alta (Fuji, Hakone) logo depois; o curso de certificação ocupa 3 a 4 dias (dá para adiantar a teoria online antes da viagem); ordem por 2-opt e tempo real de trem (OSRM). Complexidade: alta. Status: parcial.
