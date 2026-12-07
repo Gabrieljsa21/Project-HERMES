@@ -22,6 +22,10 @@ function reais(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 }
 
+function reais4(valor: number): string {
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumSignificantDigits: 3 })
+}
+
 function faixa([minimo, maximo]: number[]): string {
   return minimo === maximo ? reais(minimo) : `${reais(minimo)} a ${reais(maximo)}`
 }
@@ -29,6 +33,13 @@ function faixa([minimo, maximo]: number[]): string {
 function dataCurta(iso: string | null | undefined): string {
   return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : ''
 }
+
+function porcento(fracao: number): string {
+  return `${(fracao * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+}
+
+const INFO_ESTIMATIVA = 'Sem datas, o hotel sai da diária média prevista pela Trivago para o mês, e a passagem do ' +
+  'calendário do Skiplagged: ida e volta só de ida, da mais barata à mediana da semana antes e depois da chegada sugerida.'
 
 function paradas(n: number | null | undefined): string {
   return !n ? 'direto' : n === 1 ? '1 escala' : `${n} escalas`
@@ -160,11 +171,14 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
         )}
       </section>
 
-      {carregando && <p className="aviso-pesquisa">Buscando preços na Trivago e na Kiwi... pode levar uns 20 segundos.</p>}
+      {carregando && <p className="aviso-pesquisa">Buscando preços... pode levar uns 20 segundos.</p>}
 
       {dados?.orcamento && (
         <section className="orcamento">
-          <span className="categoria">Custo da viagem por pessoa</span>
+          <span className="categoria">
+            {dados.orcamento.estimativa ? 'Estimativa sem datas, por pessoa ' : 'Custo da viagem por pessoa'}
+            {dados.orcamento.estimativa && <span className="ajuda-titulo" title={INFO_ESTIMATIVA}>ⓘ</span>}
+          </span>
           <strong className="total">{faixa(dados.orcamento.total)}</strong>
           <ul>
             {Object.entries(dados.orcamento.partes).map(([parte, valores]) => (
@@ -172,9 +186,17 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
             ))}
           </ul>
           <p className="estado">
-            {vooEscolhido || hotelEscolhido ? 'Com a passagem e o hotel escolhidos; ' : 'Sem escolha: da opção mais barata à mais cara; '}
+            {dados.orcamento.estimativa ? `Para chegar em ${dataCurta(dados.sugestao_inicio)}; marque a data para ver as ofertas. `
+              : vooEscolhido || hotelEscolhido ? 'Com a passagem e o hotel escolhidos; ' : 'Sem escolha: da opção mais barata à mais cara; '}
             preço muda até a reserva. {dados.custos_locais?.fonte}
           </p>
+          {dados.custos_locais?.cambio && (
+            <p className="estado" title={dados.custos_locais.cambio.fonte ?? undefined}>
+              Câmbio: 1 {dados.custos_locais.moeda} = {reais4(dados.custos_locais.cambio.referencia)}, mais spread de{' '}
+              {porcento(dados.custos_locais.cambio.spread)} e IOF de {porcento(dados.custos_locais.cambio.iof)}
+              {' '}({reais4(dados.custos_locais.cambio.efetiva)}).
+            </p>
+          )}
         </section>
       )}
 
@@ -218,7 +240,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
                     </span>
                   </div>
                   <div className="acoes-cotacao">
-                    <a href={v.link} target="_blank" rel="noreferrer">{v.link_volta ? 'Ver ida' : 'Ver na Kiwi'}</a>
+                    <a href={v.link} target="_blank" rel="noreferrer">{v.link_volta ? 'Ver ida' : `Ver na ${v.fonte ?? 'Kiwi'}`}</a>
                     {v.link_volta && <a href={v.link_volta} target="_blank" rel="noreferrer">Ver volta</a>}
                     <button className={escolhido ? 'pequeno' : 'secundario pequeno'}
                       onClick={() => escolher('voo', escolhido ? null : v)}>
@@ -250,7 +272,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
       {dados && (
         <p className="estado nota">
           Preços da Trivago (hotéis{dados.consultas.hoteis ? `, consultados em ${dados.consultas.hoteis.replace('T', ' ')}` : ''})
-          e da Kiwi (passagens{dados.consultas.voos ? `, ${dados.consultas.voos.replace('T', ' ')}` : ''}). O HERMES não
+          e da {dados.voos[0]?.fonte ?? (dados.orcamento?.estimativa ? 'Skiplagged' : 'Kiwi')} (passagens{dados.consultas.voos ? `, ${dados.consultas.voos.replace('T', ' ')}` : ''}). O HERMES não
           reserva nada: o link leva ao site da oferta.
         </p>
       )}

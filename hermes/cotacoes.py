@@ -19,21 +19,32 @@ estimadas do país, marcadas como estimativa.
 
 import asyncio
 import json
+import logging
 import re
 import sqlite3
+import time
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from statistics import median
 
 from hermes import banco, recomendacao
 from hermes.catalogo import distancia_km
+from hermes.config import CAMINHO_CAMBIO, CAMINHO_CAMBIO_PADRAO
 from hermes.provedores.http import obter_json
 
 URL_TRIVAGO = "https://mcp.trivago.com/mcp"
 URL_KIWI = "https://mcp.kiwi.com"
+URL_SKIPLAGGED = "https://mcp.skiplagged.com/mcp"
 URL_CAMBIO = "https://api.frankfurter.app/latest"
 VALIDADE_HORAS = 12
 HOTEIS_MOSTRADOS = 8
 VOOS_MOSTRADOS = 5
+DESTINOS_MOSTRADOS = 12
+JANELA_CALENDARIO_DIAS = 7   # sem datas, a passagem estimada olha a semana antes e a depois da sugerida
+TENTATIVAS_MCP = 3
+PAUSA_MCP_S = 2
+
+log = logging.getLogger(__name__)
 COMBINADOS = 3  # opções de volta pela última base, somadas às de ida e volta
 
 
@@ -51,11 +62,23 @@ async def _chamar_async(url: str, ferramenta: str, argumentos: dict) -> dict:
     if conteudo:
         return conteudo
     texto = next((c.get("text") for c in resultado.get("content", []) if c.get("text")), "")
-    return json.loads(texto[texto.find("{"):texto.rfind("}") + 1])
+    try:
+        return json.loads(texto[texto.find("{"):texto.rfind("}") + 1])
+    except ValueError:      # o Skiplagged responde em Markdown, com as opções numa tabela
+        return {"texto": texto}
 
 
 def chamar_mcp(url: str, ferramenta: str, argumentos: dict) -> dict:
-    return asyncio.run(_chamar_async(url, ferramenta, argumentos))
+    """Chama a ferramenta; tenta de novo quando o servidor falha, o que o Skiplagged faz com
+    frequência na mesma busca que funciona segundos depois (2026-12-07)."""
+    for tentativa in range(1, TENTATIVAS_MCP + 1):
+        try:
+            return asyncio.run(_chamar_async(url, ferramenta, argumentos))
+        except Exception:
+            if tentativa == TENTATIVAS_MCP:
+                raise
+            log.warning("%s falhou em %s (tentativa %s), tentando de novo", ferramenta, url, tentativa)
+            time.sleep(PAUSA_MCP_S)
 
 
 def _com_cache(conexao: sqlite3.Connection, chave: str, buscar) -> tuple[dict, str]:
@@ -150,7 +173,101 @@ def voos(conexao: sqlite3.Connection, origem: str, destino: str, ida: date, volt
             "companhias": _companhias(trechos), "link": item.get("bookingUrl"),
         })
     resultado.sort(key=lambda v: v["preco"])
+    return [{**v, "fonte": "Kiwi"} for v in resultado[:VOOS_MOSTRADOS]], quando
+
+
+# --- Skiplagged (reserva da Kiwi, calendário e destino mais barato) -------------------
+
+_LINK = re.compile(r"\]\((https?://[^)\s]+)\)")
+_VOO = re.compile(r"([A-Z]{3}) → ([A-Z]{3}) \((\d{4}-\d\d-\d\d) (\d\d:\d\d)")
+_DURACAO = re.compile(r"(\d+)h(?:\s*(\d+)m)?")
+
+
+def tabela_markdown(texto: str) -> list[dict]:
+    """As linhas das tabelas Markdown do texto, cada uma como dicionário pelo cabeçalho. O
+    Skiplagged repete o cabeçalho a cada 20 linhas e separa as tabelas por texto."""
+    linhas, cabecalho = [], None
+    for linha in (texto or "").splitlines():
+        linha = linha.strip()
+        if not linha.startswith("|"):
+            cabecalho = None
+            continue
+        celulas = [c.strip() for c in linha.strip("|").split("|")]
+        if all(c and set(c) <= set("-: ") for c in celulas):
+            continue
+        if cabecalho is None or celulas == cabecalho:
+            cabecalho = celulas
+            continue
+        linhas.append(dict(zip(cabecalho, celulas)))
+    return linhas
+
+
+def _trecho_skiplagged(texto: str) -> dict:
+    """'GRU → FCO (2027-04-12 18:55:00-03:00 → ...)<br/>...' -> saída, paradas e rota do trecho."""
+    voos = _VOO.findall(texto)
+    if not voos:
+        return {"saida": None, "chegada": None, "paradas": None, "rota": []}
+    return {"saida": f"{voos[0][2]}T{voos[0][3]}", "chegada": None, "paradas": len(voos) - 1,
+            "rota": [voos[0][0]] + [v[1] for v in voos]}
+
+
+def voos_skiplagged(conexao: sqlite3.Connection, origem: str, destino: str, ida: date, volta: date, adultos: int,
+                    buscar=chamar_mcp) -> tuple[list[dict], str]:
+    """As passagens de ida e volta mais baratas do Skiplagged, no mesmo formato das da Kiwi. Sem
+    "cidade escondida" (descer na escala), que cancela a volta e não aceita bagagem despachada."""
+    argumentos = {"origin": origem, "destination": destino, "departureDate": ida.isoformat(),
+                  "returnDate": volta.isoformat(), "adults": adultos, "currency": "BRL", "sort": "price",
+                  "limit": VOOS_MOSTRADOS, "includeHiddenCity": False}
+    resposta, quando = _com_cache(conexao, "skiplagged:" + json.dumps(argumentos, sort_keys=True),
+                                  lambda: buscar(URL_SKIPLAGGED, "sk_flights_search", argumentos))
+    resultado = []
+    for linha in tabela_markdown(resposta.get("texto", "")):
+        preco, link = valor(linha.get("Price")), _LINK.search(linha.get("Booking", ""))
+        if not preco or not link:
+            continue
+        texto_ida, _, texto_volta = linha.get("Segments", "").partition("Return:")
+        horas = sum(int(h) + int(m or 0) / 60 for h, m in _DURACAO.findall(linha.get("Duration", "")))
+        resultado.append({
+            "preco": round(preco), "moeda": "BRL", "horas": round(horas, 1),
+            "ida": _trecho_skiplagged(texto_ida), "volta": _trecho_skiplagged(texto_volta),
+            "companhias": sorted({c.strip() for c in linha.get("Airlines", "").split(",") if c.strip()}),
+            "link": link.group(1), "fonte": "Skiplagged",
+        })
+    resultado.sort(key=lambda v: v["preco"])
     return resultado[:VOOS_MOSTRADOS], quando
+
+
+def calendario_ida(conexao: sqlite3.Connection, origem: str, destino: str, dia: date,
+                   buscar=chamar_mcp) -> dict[str, int]:
+    """Data (ISO) -> menor preço só de ida, em reais, nas semanas em volta de `dia` (Skiplagged)."""
+    argumentos = {"origin": origem, "destination": destino, "departureDate": dia.isoformat(), "currency": "BRL",
+                  "sort": "date"}
+    resposta, _ = _com_cache(conexao, "skiplagged-calendario:" + json.dumps(argumentos, sort_keys=True),
+                             lambda: buscar(URL_SKIPLAGGED, "sk_flex_departure_calendar", argumentos))
+    precos = {}
+    for linha in tabela_markdown(resposta.get("texto", "")):
+        preco, data = valor(linha.get("Price")), linha.get("Departure", "")
+        if preco and re.fullmatch(r"\d{4}-\d\d-\d\d", data):
+            precos[data] = round(preco)
+    return precos
+
+
+def destinos_baratos(conexao: sqlite3.Connection, origem: str, ida: date, volta: date,
+                     buscar=chamar_mcp) -> tuple[list[dict], str]:
+    """Para onde é mais barato voar saindo de `origem` nessas datas (Skiplagged, ida e volta)."""
+    argumentos = {"from": origem, "depart": ida.isoformat(), "return": volta.isoformat(), "currency": "BRL"}
+    resposta, quando = _com_cache(conexao, "skiplagged-destinos:" + json.dumps(argumentos, sort_keys=True),
+                                  lambda: buscar(URL_SKIPLAGGED, "sk_destinations_anywhere", argumentos))
+    resultado = []
+    for linha in tabela_markdown(resposta.get("texto", "")):
+        nome = re.match(r"\*\*(.+?)\*\*\s*(?:\((\w{3})\))?", linha.get("Destination", ""))
+        preco, link = valor(linha.get("Price")), _LINK.search(linha.get("Booking", ""))
+        if not nome or not preco or not link or linha.get("Flight type", "Standard") != "Standard":
+            continue
+        resultado.append({"destino": nome.group(1), "aeroporto": nome.group(2), "regiao": linha.get("Region"),
+                          "preco": round(preco), "link": link.group(1)})
+    resultado.sort(key=lambda d: d["preco"])
+    return resultado[:DESTINOS_MOSTRADOS], quando
 
 
 def _trecho(trecho: dict) -> dict:
@@ -187,7 +304,7 @@ def voos_volta_pela_ultima(conexao: sqlite3.Connection, consulta: dict, buscar=c
     combinados = [{"preco": i["preco"] + v["preco"], "moeda": "BRL", "horas": round(i["horas"] + v["horas"], 1),
                    "ida": i["trecho"], "volta": v["trecho"],
                    "companhias": sorted(set(i["companhias"]) | set(v["companhias"])),
-                   "link": i["link"], "link_volta": v["link"], "volta_por": consulta["volta_por"]}
+                   "link": i["link"], "link_volta": v["link"], "volta_por": consulta["volta_por"], "fonte": "Kiwi"}
                   for i in idas for v in voltas]
     combinados.sort(key=lambda v: v["preco"])
     return combinados[:COMBINADOS]
@@ -196,6 +313,7 @@ def voos_volta_pela_ultima(conexao: sqlite3.Connection, consulta: dict, buscar=c
 # --- Câmbio e custos do dia a dia --------------------------------------------------
 
 def cambio_para_real(conexao: sqlite3.Connection, moeda: str) -> float:
+    """Taxa de referência (Banco Central Europeu, pelo Frankfurter): o que o turista paga é mais."""
     if moeda == "BRL":
         return 1.0
     resposta, _ = _com_cache(conexao, f"cambio:{moeda}",
@@ -203,20 +321,118 @@ def cambio_para_real(conexao: sqlite3.Connection, moeda: str) -> float:
     return float(resposta["rates"]["BRL"])
 
 
+def custo_do_cambio(caminho: Path | None = None) -> dict:
+    """Spread e IOF (frações: 0.04 é 4%) de `data/cambio.json`, ou o padrão de `config/cambio.json`."""
+    if caminho is None:
+        caminho = CAMINHO_CAMBIO if CAMINHO_CAMBIO.exists() else CAMINHO_CAMBIO_PADRAO
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dados = {}
+    return {"spread": float(dados.get("spread") or 0), "iof": float(dados.get("iof") or 0), "fonte": dados.get("fonte")}
+
+
+def taxa_efetiva(conexao: sqlite3.Connection, moeda: str) -> tuple[float, float]:
+    """(referência, efetiva): a efetiva soma o spread e o IOF da compra em moeda estrangeira."""
+    referencia = cambio_para_real(conexao, moeda)
+    if moeda == "BRL":
+        return referencia, referencia
+    custo = custo_do_cambio()
+    return referencia, referencia * (1 + custo["spread"]) * (1 + custo["iof"])
+
+
 def custos_locais(conexao: sqlite3.Connection, config_pais: dict, dias: int, tipos_no_roteiro: list[str | None]) -> dict:
-    """Comida, transporte e ingressos estimados (faixa), já em reais."""
+    """Comida, transporte e ingressos estimados (faixa), já em reais pela taxa efetiva."""
     custos = config_pais.get("custos")
     if not custos:
         return {}
-    taxa = cambio_para_real(conexao, custos["moeda"])
+    referencia, taxa = taxa_efetiva(conexao, custos["moeda"])
     comida = [v * dias * taxa for v in custos["comida_dia"]]
     transporte = [v * dias * taxa for v in custos["transporte_dia"]]
     ingressos = sum(custos["ingressos"].get(t or "", 0) for t in tipos_no_roteiro) * taxa
+    cambio = {**custo_do_cambio(), "referencia": referencia, "efetiva": taxa} if custos["moeda"] != "BRL" else None
     return {
         "comida": [round(v) for v in comida], "transporte": [round(v) for v in transporte],
         "ingressos": [round(ingressos * 0.8), round(ingressos * 1.2)], "taxa": taxa, "moeda": custos["moeda"],
-        "fonte": custos.get("fonte"),
+        "fonte": custos.get("fonte"), "cambio": cambio,
     }
+
+
+# --- Sem datas: previsão por mês --------------------------------------------------
+
+def tendencia_hotel(conexao: sqlite3.Connection, cidade: str, primeiro: str, ultimo: str,
+                    buscar=chamar_mcp) -> dict[str, list[int]]:
+    """Mês ('AAAA-MM') -> diária média prevista pela Trivago na cidade, em reais: [da categoria
+    mais barata, da mais cara]. Previsão, não oferta: serve para comparar meses e estimar sem datas.
+    Vai pelo nome: por coordenada, a Trivago escolhe um bairro (Shibuya) que vem sem preço."""
+    argumentos = {"query": cidade, "start_month": primeiro, "end_month": ultimo,
+                  "country": "BR", "currency": "BRL", "language": "PT_BR"}
+    resposta, _ = _com_cache(conexao, "trivago-tendencia:" + json.dumps(argumentos, sort_keys=True),
+                             lambda: buscar(URL_TRIVAGO, "trivago-destination-price-trends", argumentos))
+    meses = {}
+    for destino in (resposta.get("destinations") or [])[:1]:
+        for mes in destino.get("monthly_prices") or []:
+            medias = [valor(p.get("average_price")) for p in mes.get("star_rating_prices") or []]
+            medias = [m for m in medias if m]
+            if medias and mes.get("month"):
+                meses[mes["month"]] = [round(min(medias)), round(max(medias))]
+    return meses
+
+
+def _noites_por_base(bases: list[dict], dias: int) -> list[int]:
+    """Noites em cada base: os dias dela, menos a última noite da viagem (a da partida)."""
+    noites = [b["dias"] for b in bases]
+    if noites:
+        noites[-1] = max(dias - 1 - sum(noites[:-1]), 0)
+    return noites
+
+
+def estimar_sem_datas(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, inicio: date,
+                      tipos_no_roteiro: list[str | None], buscar=chamar_mcp) -> tuple[dict, dict, dict]:
+    """Orçamento em faixa antes de marcar as datas, para a chegada sugerida: diária média prevista
+    pela Trivago no mês e passagem pelo calendário do Skiplagged (a ida e a volta só de ida mais
+    baratas na semana antes e depois, até a mediana). Devolve (orçamento, erros, custos locais)."""
+    regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
+    viagem = dados_da_viagem(conexao, viagem_id)
+    dias = viagem["dias"] or recomendacao.DIAS_PADRAO
+    partes, erros = {}, {}
+    mes = inicio.strftime("%Y-%m")
+    try:
+        hospedagem = [0, 0]
+        for base, noites in zip(regiao["bases"], _noites_por_base(regiao["bases"], dias)):
+            diaria = tendencia_hotel(conexao, base["nome"], mes, mes, buscar).get(mes)
+            if diaria and noites:
+                hospedagem = [hospedagem[0] + diaria[0] * noites, hospedagem[1] + diaria[1] * noites]
+        if hospedagem[1]:
+            partes["hospedagem"] = hospedagem
+    except Exception as erro:  # noqa: BLE001  (sem previsão de hotel, o resto continua)
+        erros["hoteis"] = f"Previsão da Trivago indisponível agora ({type(erro).__name__})."
+    consulta = consulta_do_voo(conexao, viagem_id, config_pais, inicio)
+    if consulta:
+        try:
+            faixas = []
+            for origem, destino, dia in ((consulta["origem"], consulta["destino"], consulta["ida"]),
+                                         (consulta["destino"], consulta["origem"], consulta["volta"])):
+                precos = [p for d, p in calendario_ida(conexao, origem, destino, dia, buscar).items()
+                          if abs((date.fromisoformat(d) - dia).days) <= JANELA_CALENDARIO_DIAS]
+                if precos:
+                    faixas.append([min(precos), round(median(precos))])
+            if len(faixas) == 2:
+                partes["passagem"] = [faixas[0][0] + faixas[1][0], faixas[0][1] + faixas[1][1]]
+        except Exception as erro:  # noqa: BLE001
+            erros["voos"] = f"Calendário do Skiplagged indisponível agora ({type(erro).__name__})."
+    try:
+        locais = custos_locais(conexao, config_pais, dias, tipos_no_roteiro)
+        trechos = entre_bases(conexao, config_pais, regiao["bases"])
+    except Exception as erro:  # noqa: BLE001
+        locais, trechos, erros["cambio"] = {}, [], f"Câmbio indisponível agora ({type(erro).__name__})."
+    if trechos:
+        partes["entre_bases"] = trechos
+    for chave in ("comida", "transporte", "ingressos"):
+        if locais.get(chave):
+            partes[chave] = locais[chave]
+    total = [sum(v[0] for v in partes.values()), sum(v[1] for v in partes.values())]
+    return {"partes": partes, "total": total, "estimativa": True, "mes": mes}, erros, locais
 
 
 # --- Tudo junto ------------------------------------------------------------------
@@ -247,7 +463,7 @@ def entre_bases(conexao: sqlite3.Connection, config_pais: dict, bases: list[dict
         return []
     pernas = list(zip(bases, bases[1:] + (bases[:1] if voltar_a_primeira else [])))
     km = sum(distancia_km(a["lat"], a["lon"], b["lat"], b["lon"]) for a, b in pernas)
-    taxa = cambio_para_real(conexao, config_pais["custos"]["moeda"])
+    _, taxa = taxa_efetiva(conexao, config_pais["custos"]["moeda"])
     return [round(km * por_km[0] * taxa), round(km * por_km[1] * taxa)]
 
 
@@ -282,13 +498,15 @@ def orcamento(voos_lista: list[dict], hospedagens: list[tuple[list[dict], dict |
     return {"partes": partes, "total": total}
 
 
-def consulta_do_voo(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> dict | None:
-    """Origem, destino, ida, volta e viajantes da passagem da viagem; None sem datas ou destino."""
+def consulta_do_voo(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
+                    inicio: date | None = None) -> dict | None:
+    """Origem, destino, ida, volta e viajantes da passagem da viagem; None sem datas ou destino.
+    `inicio`: a chegada a usar quando a viagem ainda não tem data (a sugerida)."""
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
     viagem = dados_da_viagem(conexao, viagem_id)
-    if not viagem["inicio"] or regiao["base_lat"] is None:
+    if not (viagem["inicio"] or inicio) or regiao["base_lat"] is None:
         return None
-    chegada = date.fromisoformat(viagem["inicio"])
+    chegada = date.fromisoformat(viagem["inicio"]) if viagem["inicio"] else inicio
     partida = chegada + timedelta(days=max((viagem["dias"] or recomendacao.DIAS_PADRAO) - 1, 1))
     aeroportos = config_pais.get("aeroportos", {})
     destino = aeroportos.get(regiao["cidade_base"], regiao["base_nome"])
@@ -356,7 +574,7 @@ def conferir_escolhido(bloco: dict) -> tuple[dict | None, str | None]:
 
 
 def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_roteiro: list[dict],
-           tipos_no_roteiro: list[str | None], buscar=chamar_mcp) -> dict:
+           tipos_no_roteiro: list[str | None], buscar=chamar_mcp, inicio_sugerido: date | None = None) -> dict:
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
     viagem = dados_da_viagem(conexao, viagem_id)
     numero_dias = viagem["dias"] or recomendacao.DIAS_PADRAO
@@ -373,6 +591,9 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_
     consulta = consulta_do_voo(conexao, viagem_id, config_pais)
     if consulta is None:
         saida["falta"] = "datas" if not viagem["inicio"] else "destino"
+        if saida["falta"] == "datas" and inicio_sugerido and recomendacao.regiao_da_viagem(conexao, viagem_id)["bases"]:
+            saida["orcamento"], saida["erros"], saida["custos_locais"] = estimar_sem_datas(
+                conexao, viagem_id, config_pais, inicio_sugerido, tipos_no_roteiro, buscar)
         return saida
     chegada = date.fromisoformat(viagem["inicio"])
     partida = consulta["volta"]
@@ -410,10 +631,20 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_
     try:
         saida["voos"], saida["consultas"]["voos"] = voos(conexao, consulta["origem"], consulta["destino"],
                                                          consulta["ida"], consulta["volta"], consulta["adultos"], buscar)
-        registrar_preco(conexao, viagem_id, consulta, saida["voos"])
-        saida["precos"]["historico"] = historico_precos(conexao, viagem_id)
     except Exception as erro:  # noqa: BLE001
         saida["erros"]["voos"] = f"Kiwi indisponível agora ({type(erro).__name__})."
+    if not saida["voos"]:       # Kiwi fora do ar ou sem opção: o Skiplagged é a reserva
+        try:
+            saida["voos"], saida["consultas"]["voos"] = voos_skiplagged(
+                conexao, consulta["origem"], consulta["destino"], consulta["ida"], consulta["volta"],
+                consulta["adultos"], buscar)
+            if saida["voos"]:
+                saida["erros"].pop("voos", None)
+        except Exception as erro:  # noqa: BLE001
+            saida["erros"]["voos"] = f"Kiwi e Skiplagged indisponíveis agora ({type(erro).__name__})."
+    if saida["voos"]:
+        registrar_preco(conexao, viagem_id, consulta, saida["voos"])
+        saida["precos"]["historico"] = historico_precos(conexao, viagem_id)
     if consulta["destino_volta"]:
         try:
             saida["voos"] = sorted(saida["voos"] + voos_volta_pela_ultima(conexao, consulta, buscar),

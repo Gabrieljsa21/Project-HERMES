@@ -17,6 +17,9 @@ CAMINHO_PAISES = RAIZ / "config" / "paises.json"
 # sem ele, vale o exemplo do repositório.
 CAMINHO_ORIGENS = PASTA_DADOS / "origens.json"
 CAMINHO_ORIGENS_EXEMPLO = RAIZ / "config" / "origens.exemplo.json"
+# Spread e IOF somados ao câmbio de referência: o padrão do repositório, ou o do usuário em data/.
+CAMINHO_CAMBIO = PASTA_DADOS / "cambio.json"
+CAMINHO_CAMBIO_PADRAO = RAIZ / "config" / "cambio.json"
 PASTA_FRONTEND = RAIZ / "frontend" / "dist"
 
 HOST = os.environ.get("HERMES_HOST", "0.0.0.0")

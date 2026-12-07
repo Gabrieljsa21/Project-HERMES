@@ -1,0 +1,6 @@
+{
+  "_comentario": "Custo efetivo do câmbio: taxa de referência (Frankfurter) mais spread e IOF. Para mudar só na sua máquina, copie para data/cambio.json e edite lá.",
+  "spread": 0.04,
+  "iof": 0.035,
+  "fonte": "IOF de 3,5% nas compras no exterior (cartão e espécie, desde 2025) e spread típico de cartão de 4%"
+}

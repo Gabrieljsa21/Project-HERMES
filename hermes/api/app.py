@@ -10,7 +10,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -178,6 +178,18 @@ def criar_app(
     def ativar_destino(alvo_id: int, corpo: Alerta):
         destinos.ativar(conexao, alvo_id, corpo.ativo)
         return {"ok": True, "ativo": corpo.ativo}
+
+    @app.get("/api/mais-barato")
+    def mais_barato(origem: str = "São Paulo", ida: date | None = None, dias: int = Query(14, ge=2, le=60)):
+        """Para onde é mais barato voar (Skiplagged), sem país escolhido. Sem data, daqui a dois meses."""
+        partida = ida or date.today() + timedelta(days=60)
+        try:
+            lista, consultado = cotacoes.destinos_baratos(conexao, origem.strip() or "São Paulo", partida,
+                                                          partida + timedelta(days=dias))
+        except Exception as erro:  # noqa: BLE001
+            raise HTTPException(502, f"Skiplagged indisponível agora ({type(erro).__name__}).") from erro
+        return {"origem": origem, "ida": partida.isoformat(), "volta": (partida + timedelta(days=dias)).isoformat(),
+                "destinos": lista, "consultado": consultado}
 
     @app.post("/api/vigia")
     def rodar_vigia():
@@ -437,7 +449,8 @@ def criar_app(
         config_pais = paises.get(pais, {})
         dados_roteiro = roteiro.montar(conexao, viagem_id, config_pais)
         tipos = [i["tipo"] for d in dados_roteiro["dias"] for i in d["itens"]]
-        resultado = cotacoes.montar(conexao, viagem_id, config_pais, dados_roteiro["dias"], tipos)
+        resultado = cotacoes.montar(conexao, viagem_id, config_pais, dados_roteiro["dias"], tipos,
+                                    inicio_sugerido=date.fromisoformat(dados_roteiro["inicio"]))
         # Sem data definida, o roteiro já trabalha com uma chegada sugerida (véspera do primeiro evento).
         resultado["sugestao_inicio"] = dados_roteiro["inicio"]
         resultado["mes_nome"] = dados_roteiro["mes_nome"]
