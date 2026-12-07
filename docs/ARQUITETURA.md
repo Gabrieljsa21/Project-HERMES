@@ -98,6 +98,10 @@ Para cada evento curtido ou talvez da viagem, o LLM pesquisa na web a edição d
 
 Para cada evento curtido ou imperdível e cada janela dele (edição com datas ou mês tradicional), junta os outros eventos com alguma janela que cabe junto (`_juntos`: com datas dos dois, inícios a menos de `dias` de distância; sem, mesmo mês). Planos repetidos (mesmo mês e mesmo conjunto) viram um; plano contido em outro maior do mesmo mês sai. Ordem: com imperdível, mais eventos, nota do mês. Cada plano traz `chegada` (véspera do primeiro início conhecido), `boas`, `ruins` e `parciais` do mês.
 
+**Dia exato (0.31.0).** Temporada curta tem `datas` na config (`{"inicio": "04-29", "fim": "05-05"}`, que pode virar o ano como o ano-novo, ou `"carnaval"`, do sábado à quarta de cinzas pela Páscoa em `pascoa`). `periodos_da_temporada` dá os períodos no ano e no anterior; `temporadas_na_viagem` diz quais a janela da viagem pega e quais ela evita no mesmo mês. Plano com chegada passa por `_pelo_dia_exato`: tira o rótulo das listas do mês, desfaz o efeito que o mês inteiro carregava e põe de volta só se a viagem pega os dias, com a `justificativa` ("Pega:"/"Evita:"). O roteiro avisa do feriado ruim que cai nas datas dele. Os conflitos do mês continuam pelo mês.
+
+**Preço por mês (0.31.0).** `cotacoes.precos_por_mes` (`GET /api/viagens/{id}/precos-mes?meses=9,7,3`): a diária média prevista da Trivago na cidade base para os meses do ano da viagem que ainda não passaram (uma consulta) e, para até 4 meses pedidos, a ida mais barata do mês pelo calendário do Skiplagged em volta do dia 15. A tela pede os recomendados e o escolhido, depois de carregar o resto.
+
 ## Roteiro (`hermes/roteiro.py`)
 
 Fase 3, determinística. `montar` junta os curtidos com coordenada (eventos só se a edição, ou o mês da IA, cair em `viagem.mes`; sem mês, o primeiro recomendado de `quando.avaliar`, sem clima), com duração por tipo (`DURACAO_H`), distância da base e importância (imperdível 100, evento 10, mais log dos sitelinks). Ordem: itens travados em `roteiro_ajuste` (dia > 0; dia 0 tira do roteiro); bate-voltas (> `LIMITE_BATE_VOLTA_KM`, agrupados até `RAIO_GRUPO_KM`, ida e volta a `VELOCIDADE_TREM_KMH`) nos dias do meio, até `FRACAO_BATE_VOLTA` dos dias; dias de cidade por vizinho mais perto a partir do mais importante, até `HORAS_DIA` (`HORAS_DIA_CURTO` na chegada e na partida), deslocamento a `VELOCIDADE_CIDADE_KMH`. Cada dia leva um link de rota do Google Maps com as coordenadas. Com `viagem.noturno`, os itens de `eh_noturno` (tema `vida_noturna`, `TIPOS_NOITE`, `PALAVRAS_NOITE` como palavra no nome, `lugares_noturnos` do país) saem do dia e vão para `noite` (até `HORAS_NOITE`, a partir do último item do dia); a partida não tem noite. O dia começa pelo item mais importante que cabe na capacidade dele.
@@ -247,12 +251,14 @@ Frankfurter (Banco Central Europeu) como taxa de referência. O orçamento usa o
 | `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml` ou `html` |
 | `PUT /api/viagens/{id}/alerta` | Liga ou desliga o alerta de preço (`{"ativo": bool}`) |
 | `GET /api/avisos`, `POST /api/avisos/{id}/lido` | Avisos não lidos (`viagem` opcional); dispensa um aviso |
+| `GET /api/mais-barato?origem=&ida=&dias=` | Destinos com a passagem mais barata (Skiplagged), sem país escolhido |
 | `GET /api/destinos`, `PUT /api/destinos/{id}` | Destinos vigiados sem data, com o preço do último dia e o recorde; liga ou desliga um (`{"ativo": bool}`) |
 | `POST /api/vigia`, `POST /api/avisos/{id}/discord` | Roda a vigia do dia, se ainda não rodou, e devolve os avisos de preço ainda não enviados ao Discord; marca um como enviado (usadas pela GAIA) |
 | `GET /api/endereco` | Endereço do HERMES na rede local |
 | `GET /api/viagens/{id}/hospedagem` | Fase 4: hotéis, passagens, custos locais e orçamento em faixa |
 | `PUT /api/viagens/{id}/escolha` | `{"tipo": "hotel"|"voo", "item": {...}|null, "base": 0}` (`base`: de qual base é o hotel) |
 | `GET /api/viagens/{id}/quando` | Fase 2: os 12 meses avaliados, os 3 recomendados, os conflitos e as fontes |
+| `GET /api/viagens/{id}/precos-mes?meses=` | Diária média prevista por mês (`hotel`, por "AAAA-MM") e a ida mais barata nos meses pedidos (`ida`) |
 | `GET /api/viagens/{id}/tipos` | Perguntas de tipo da região (`templo_santuario` junta os dois) com resposta e ranking |
 | `POST /api/viagens/{id}/tipos`, `DELETE /api/viagens/{id}/tipos/{tipo}` | Responde ou apaga a resposta de uma pergunta por tipo |
 | `GET /api/paises/{codigo}/cidades` | Cidades do país, das mais populosas para as menos |

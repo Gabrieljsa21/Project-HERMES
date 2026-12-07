@@ -1824,3 +1824,9 @@ button.perigo:hover {
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* Mês mais barato na linha de preço do calendário */
+.calendario td.preco-menor {
+  color: var(--ouro);
+  font-weight: 600;
+}

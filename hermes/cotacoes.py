@@ -379,6 +379,39 @@ def tendencia_hotel(conexao: sqlite3.Connection, cidade: str, primeiro: str, ult
     return meses
 
 
+def precos_por_mes(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, ano: int, meses_voo: list[int],
+                   hoje: date | None = None, buscar=chamar_mcp) -> dict:
+    """Para "Quando ir": a diária média prevista na cidade base em cada mês do ano da viagem que
+    ainda não passou (Trivago, uma consulta) e a ida mais barata nos meses pedidos (calendário do
+    Skiplagged em volta do dia 15, só os dias daquele mês). Fonte que falha vira `erros`."""
+    hoje = hoje or date.today()
+    regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
+    saida = {"hotel": {}, "ida": {}, "erros": {}, "cidade": regiao["base_nome"]}
+    if not regiao["bases"]:
+        return saida
+    primeiro = max(date(ano, 1, 1), hoje.replace(day=1))
+    if primeiro.year == ano:
+        try:
+            saida["hotel"] = {mes: faixa[0] for mes, faixa in tendencia_hotel(
+                conexao, regiao["base_nome"], f"{primeiro:%Y-%m}", f"{ano}-12", buscar).items()}
+        except Exception as erro:  # noqa: BLE001
+            saida["erros"]["hotel"] = f"Previsão da Trivago indisponível agora ({type(erro).__name__})."
+    for mes in sorted(set(meses_voo)):
+        dia = date(ano, mes, 15)
+        consulta = consulta_do_voo(conexao, viagem_id, config_pais, dia)
+        if dia < hoje or consulta is None:
+            continue
+        try:
+            precos = [p for d, p in calendario_ida(conexao, consulta["origem"], consulta["destino"], dia, buscar).items()
+                      if d[:7] == f"{dia:%Y-%m}"]
+        except Exception as erro:  # noqa: BLE001
+            saida["erros"]["ida"] = f"Calendário do Skiplagged indisponível agora ({type(erro).__name__})."
+            break
+        if precos:
+            saida["ida"][f"{dia:%Y-%m}"] = min(precos)
+    return saida
+
+
 def _noites_por_base(bases: list[dict], dias: int) -> list[int]:
     """Noites em cada base: os dias dela, menos a última noite da viagem (a da partida)."""
     noites = [b["dias"] for b in bases]

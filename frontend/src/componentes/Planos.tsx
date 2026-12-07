@@ -52,6 +52,7 @@ export default function Planos({ viagem, planos, dias, mesEscolhido, inicio, aoE
               {capitalizar(p.mes_nome)}
               {p.chegada ? ` · chegada em ${data(p.chegada)}` : ''}
             </span>
+            {p.justificativa && <span className="estado">{p.justificativa}</span>}
             <ul className="eventos-plano">
               {p.eventos.map((e) => (
                 <li key={e.chave}>

@@ -1,4 +1,4 @@
-import type { QuandoIr } from '../api'
+import type { PrecosMes, QuandoIr } from '../api'
 
 const SIGLAS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 
@@ -19,8 +19,36 @@ function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
-// Calendário do ano: clima da cidade base, temporadas do país e os eventos curtidos.
-export default function CalendarioClima({ dados }: { dados: QuandoIr }) {
+const INFO_HOTEL = 'Diária média prevista pela Trivago na cidade base (a categoria mais barata, em geral 3 estrelas). Previsão, não oferta: ' +
+  'serve para comparar os meses. O mais barato fica em dourado.'
+const INFO_IDA = 'Passagem só de ida mais barata do mês, pelo calendário do Skiplagged, nos meses recomendados e no escolhido.'
+
+function milhar(valor: number): string {
+  return valor >= 1000 ? `${(valor / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(valor)
+}
+
+// Linha de preço por mês, com o mais barato destacado.
+function LinhaPreco({ rotulo, info, valores, dados }: { rotulo: string; info: string; valores: Record<string, number>; dados: QuandoIr }) {
+  const chave = (mes: number) => `${dados.ano}-${String(mes).padStart(2, '0')}`
+  const menor = Math.min(...Object.values(valores))
+  return (
+    <tr>
+      <th>{rotulo} <span className="ajuda-titulo" title={info}>ⓘ</span></th>
+      {dados.meses.map((m) => {
+        const valor = valores[chave(m.mes)]
+        return (
+          <td key={m.mes} className={valor === menor ? 'preco-menor' : undefined}
+            title={valor ? `R$ ${valor.toLocaleString('pt-BR')}` : undefined}>
+            {valor ? milhar(valor) : ''}
+          </td>
+        )
+      })}
+    </tr>
+  )
+}
+
+// Calendário do ano: clima da cidade base, temporadas do país, os eventos curtidos e o preço por mês.
+export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; precos: PrecosMes | null }) {
   const meses = dados.meses
   const temClima = meses.some((m) => m.clima)
   const temNeve = meses.some((m) => (m.clima?.neve_cm ?? 0) >= 0.5)
@@ -102,13 +130,19 @@ export default function CalendarioClima({ dados }: { dados: QuandoIr }) {
                 )
               })}
             </tr>
+            {precos && Object.keys(precos.hotel).length > 0 && (
+              <LinhaPreco rotulo="Hotel/noite" info={INFO_HOTEL} valores={precos.hotel} dados={dados} />
+            )}
+            {precos && Object.keys(precos.ida).length > 0 && (
+              <LinhaPreco rotulo="Passagem (ida)" info={INFO_IDA} valores={precos.ida} dados={dados} />
+            )}
           </tbody>
         </table>
       </div>
       <p className="estado legenda">
         Temperatura em °C (mínima–máxima média) e chuva em mm por mês{temNeve ? ', neve em cm' : ''}. Faixa dourada
         ajuda, avermelhada atrapalha, clara pega só parte do mês. Passe o mouse para ver os detalhes. Mês com cabeçalho
-        dourado: recomendado.
+        dourado: recomendado. Preços em reais.
       </p>
     </section>
   )

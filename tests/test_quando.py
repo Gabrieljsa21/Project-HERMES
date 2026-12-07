@@ -1,3 +1,5 @@
+from datetime import date
+
 from hermes import clima, quando
 from hermes import recomendacao as rec
 
@@ -178,3 +180,43 @@ def test_plano_com_datas_separa_edicoes_longe(catalogo):
 def test_frio_perto_de_zero_nao_mostra_menos_zero():
     avisos = quando._avisos_de_clima([("Tóquio", {"tmax": 9.0, "tmin": -0.3, "chuva_mm": 50})], False)
     assert [a["texto"] for a in avisos] == ["Frio: mínima média de 0 °C."]
+
+
+GOLDEN_WEEK = {"nome": "Golden Week", "meses": [5], "meses_parciais": [4], "efeito": -1, "texto": "Golden Week.",
+               "datas": {"inicio": "04-29", "fim": "05-05"}}
+ANO_NOVO = {"nome": "ano-novo", "meses": [1], "meses_parciais": [12], "efeito": -1, "texto": "Ano-novo.",
+            "datas": {"inicio": "12-29", "fim": "01-03"}}
+
+
+def test_pascoa_e_carnaval():
+    assert quando.pascoa(2027) == date(2027, 3, 28) and quando.pascoa(2026) == date(2026, 4, 5)
+    carnaval = {"nome": "Carnaval", "datas": "carnaval"}
+    assert quando.periodos_da_temporada(carnaval, 2027)[1] == (date(2027, 2, 6), date(2027, 2, 10))
+
+
+def test_ano_novo_atravessa_o_ano():
+    achados = quando.temporadas_na_viagem([ANO_NOVO], date(2027, 1, 1), 5)
+    assert achados[0]["pega"] and achados[0]["inicio"] == date(2026, 12, 29)
+
+
+def _plano_de_maio(chegada):
+    mes = {"mes": 5, "nota": -1, "avisos": [{"rotulo": "Golden Week", "efeito": -1, "texto": "x"}]}
+    return {"mes": 5, "nota": -1, "chegada": chegada, "boas": [], "ruins": ["Golden Week"], "parciais": []}, mes
+
+
+def test_plano_fora_da_golden_week_nao_perde_ponto():
+    plano, mes = _plano_de_maio("2027-05-10")
+    quando._pelo_dia_exato(plano, mes, [GOLDEN_WEEK], 7)
+    assert plano["nota"] == 0 and plano["ruins"] == []
+    assert plano["justificativa"] == "Evita: Golden Week (29/04 a 05/05)."
+
+
+def test_plano_dentro_da_golden_week_avisa_com_as_datas():
+    plano, mes = _plano_de_maio("2027-05-02")
+    quando._pelo_dia_exato(plano, mes, [GOLDEN_WEEK], 7)
+    assert plano["nota"] == -1 and plano["ruins"] == ["Golden Week"]
+    assert plano["justificativa"] == "Pega: Golden Week (29/04 a 05/05)."
+    # Em abril a Golden Week é só "parte do mês" (efeito 0): pegar os últimos dias passa a contar.
+    abril = {"mes": 4, "nota": 0, "chegada": "2027-04-25", "boas": [], "ruins": [], "parciais": ["Golden Week"]}
+    quando._pelo_dia_exato(abril, {"mes": 4}, [GOLDEN_WEEK], 7)
+    assert abril["nota"] == -1 and abril["ruins"] == ["Golden Week"] and abril["parciais"] == []

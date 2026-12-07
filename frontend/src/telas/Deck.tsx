@@ -40,6 +40,9 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
   const [rascunho, setRascunho] = useState<Regiao | null>(null)
   const [pesquisa, setPesquisa] = useState<Importacao | null>(null)
   const geracao = useRef(0)
+  // Tecla apertada enquanto o card sai (DURACAO_SAIDA): vale para o próximo card. Guarda só uma,
+  // para segurar a tecla não varrer o deck.
+  const proxima = useRef<TipoReacao | null>(null)
 
   useEffect(() => {
     api.viagem(viagem.id)
@@ -122,7 +125,11 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
 
   const reagir = useCallback((tipo: TipoReacao) => {
     const card = fila[0]
-    if (!card || saindo) return
+    if (!card) return
+    if (saindo) {
+      proxima.current = tipo
+      return
+    }
     const resposta = card.especie === 'tipo' ? RESPOSTA_DA_REACAO[tipo] : null
     if (card.especie === 'tipo' && !resposta) return
     setSaindo(tipo)
@@ -139,6 +146,13 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
     // atualizarContagem não muda entre renders além de viagem.id
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fila, saindo, viagem.id])
+
+  useEffect(() => {
+    if (saindo || !proxima.current || !fila.length) return
+    const tipo = proxima.current
+    proxima.current = null
+    reagir(tipo)
+  }, [saindo, fila, reagir])
 
   const desfazer = useCallback(async () => {
     const ultimo = historico[historico.length - 1]

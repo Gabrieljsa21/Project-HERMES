@@ -4,6 +4,14 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-07
+
+### Adicionado
+
+- **Feriados curtos pelo dia exato** - Golden Week, Obon, ano-novo e Carnaval (calculado pela Páscoa) ganham as datas na config. O plano com chegada conta esses feriados pelos dias da viagem, não pelo mês: diz "Evita: Golden Week (29/04 a 05/05)." ou "Pega: Obon (13/08 a 16/08).", e a nota acompanha. O roteiro avisa do feriado que cai nas datas dele.
+- **Preço por mês em "Quando ir"** - o calendário do ano ganha a linha "Hotel/noite", com a diária média prevista pela Trivago e o mês mais barato em dourado, e a linha "Passagem (ida)" para os meses recomendados e o escolhido (calendário do Skiplagged). Os meses recomendados mostram os dois valores. Os preços chegam depois do resto da tela.
+- **Tecla durante a animação do card** - a reação apertada enquanto o card ainda sai vale para o próximo, em vez de se perder. Só uma fica guardada, para segurar a tecla não varrer o deck.
+
 ## [0.30.0] - 2026-12-07
 
 ### Adicionado

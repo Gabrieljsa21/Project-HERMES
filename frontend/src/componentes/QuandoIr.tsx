@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type QuandoIr as Avaliacao, type Viagem } from '../api'
+import { api, type PrecosMes, type QuandoIr as Avaliacao, type Viagem } from '../api'
 import CalendarioClima from './CalendarioClima'
 import Planos from './Planos'
 import SeusEventos from './SeusEventos'
 
 function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+function reais(valor: number): string {
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+}
+
+function chaveMes(ano: number, mes: number): string {
+  return `${ano}-${String(mes).padStart(2, '0')}`
 }
 
 function rotuloNota(nota: number): string {
@@ -19,6 +27,7 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
   const [conferindo, setConferindo] = useState<string | null>(null)
   const [raio, setRaio] = useState<number | null>(null)
   const [visao, setVisao] = useState<'planos' | 'meses'>('planos')
+  const [precos, setPrecos] = useState<PrecosMes | null>(null)
 
   const carregar = useCallback(() => {
     api.quando(viagem.id).then(setDados).catch((e: Error) => setErro(e.message))
@@ -28,6 +37,13 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
     carregar()
     api.viagem(viagem.id).then((v) => setRaio(v.raio_km)).catch(() => undefined)
   }, [carregar, viagem.id])
+
+  // Preço por mês: consulta à parte, para a tela não esperar a Trivago e o Skiplagged.
+  const mesesDoPreco = dados ? [...new Set([...dados.recomendados, ...(dados.mes_escolhido ? [dados.mes_escolhido] : [])])].join(',') : ''
+  useEffect(() => {
+    if (!mesesDoPreco) return
+    api.precosMes(viagem.id, mesesDoPreco.split(',').map(Number)).then(setPrecos).catch(() => setPrecos(null))
+  }, [mesesDoPreco, viagem.id])
 
   // Eventos sem data oficial: busca em segundo plano e recarrega ao terminar.
   const pendentes = dados?.edicoes_pendentes ?? 0
@@ -78,6 +94,13 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
               <div key={m.mes} className={posicao === 0 ? 'mes-recomendado primeiro' : 'mes-recomendado'}>
                 <strong>{capitalizar(m.nome)}</strong>
                 <span>{m.eventos.length ? m.eventos.map((e) => e.nome).join(', ') : 'sem eventos curtidos'}</span>
+                {precos && (
+                  <span className="estado">
+                    {[precos.hotel[chaveMes(dados.ano, m.mes)] && `hotel ${reais(precos.hotel[chaveMes(dados.ano, m.mes)])}/noite`,
+                      precos.ida[chaveMes(dados.ano, m.mes)] && `ida ${reais(precos.ida[chaveMes(dados.ano, m.mes)])}`]
+                      .filter(Boolean).join(' · ')}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -88,7 +111,7 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
 
       <SeusEventos viagem={viagem} eventos={dados.eventos} raio={raio} conferindo={conferindo} aoMudar={carregar} />
 
-      <CalendarioClima dados={dados} />
+      <CalendarioClima dados={dados} precos={precos} />
 
       {dados.conflitos.length > 0 && (
         <section className="conflitos">
