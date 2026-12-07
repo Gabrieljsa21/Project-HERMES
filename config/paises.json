@@ -7,6 +7,9 @@
     "populacao_minima_cidade": 150000,
     "limite_por_classe": 40,
     "minimo_sitelinks": 6,
+    "minimo_sitelinks_por_categoria": {
+      "gastronomia": 3
+    },
     "provedores": {
       "cidades": [
         "wikidata"
@@ -225,6 +228,9 @@
     ],
     "limite_por_classe": 80,
     "minimo_sitelinks": 3,
+    "minimo_sitelinks_por_categoria": {
+      "gastronomia": 2
+    },
     "provedores": {
       "cidades": [
         "wikidata"

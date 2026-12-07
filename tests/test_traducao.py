@@ -149,6 +149,30 @@ def test_guia_do_wikivoyage_vira_resumo_e_original_longo_e_cortado(catalogo, mon
     assert _card(catalogo, "exemplo:4")["descricao"].startswith("O Monte Fuji")
 
 
+def test_texto_de_enciclopedia_vira_resumo_de_viajante(catalogo, monkeypatch):
+    texto = "O Parque X fica no município Y e tem área de 12 km². Tem trilhas e um mirante sobre o vale."
+    fonte = catalogo.execute(
+        "INSERT INTO fonte (provedor, tipo, confianca, verificado_em) VALUES ('wikipedia-pt', 'aberta', 'media', '2026-12-06')"
+    ).lastrowid
+    catalogo.execute("UPDATE atracao SET descricao = ? WHERE chave = 'exemplo:4'", (texto,))
+    catalogo.execute("INSERT OR REPLACE INTO proveniencia_campo VALUES ('atracao', 'exemplo:4', 'descricao', ?)", (fonte,))
+    # Tradução literal de antes: vale até o resumo chegar, mas o texto continua pendente.
+    catalogo.execute("INSERT INTO traducao VALUES ('atracao', 'exemplo:4', 'descricao', 'pt', ?, 'Literal.', 'm', 'x')",
+                     (traducao.hash_texto(texto),))
+    catalogo.commit()
+    assert _card(catalogo, "exemplo:4")["descricao"] == "Literal."
+    assert [c for c, _, _ in traducao.pendentes(catalogo, "JP")] == ["exemplo:4"]
+
+    pedidos = []
+    monkeypatch.setattr(llm, "chaves", lambda: ["chave-de-teste"])
+    monkeypatch.setattr(llm, "chamar_json", lambda m, modelo, max_tokens=4000: pedidos.append(m[0]["content"]) or {
+        "resumos": ["Parque com trilhas e um mirante sobre o vale, bom para uma caminhada curta."]})
+    assert traducao.traduzir_catalogo(catalogo, "JP") == {"traduzidas": 1, "falhas": 0}
+    assert pedidos == [traducao.INSTRUCOES_ENCICLOPEDIA] and "decretos" in pedidos[0]
+    assert _card(catalogo, "exemplo:4")["descricao"].startswith("Parque com trilhas")
+    assert traducao.pendentes(catalogo, "JP") == []
+
+
 def test_pasta_da_gaia_nova_e_antiga(tmp_path, monkeypatch):
     from hermes import llm
 

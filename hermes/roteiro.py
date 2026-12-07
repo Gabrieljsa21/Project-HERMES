@@ -52,6 +52,7 @@ DURACAO_H = {
     "parque_tematico": 9, "montanha": 7, "parque_nacional": 7, "evento": 6, "onsen": 4, "zoologico": 4,
     "praia": 4, "lago": 3, "cachoeira": 3, "aquario": 3, "museu": 2.5, "castelo": 2.5, "bairro": 2,
     "sitio_arqueologico": 2, "centro_comercial": 2, "jardim": 1.5, "parque": 1.5, "torre": 1.5, "mercado": 1.5,
+    "museu_comida": 1.5, "rua_de_comida": 1.5, "rua_comercial": 1.5,
     "santuario": 1.5, "templo": 1.5, "arranha_ceu": 1, "igreja": 1, "ponte": 0.5,
 }
 DURACAO_PADRAO_H = 1.0      # loja, café, fliperama: o que não tem tipo

@@ -28,6 +28,7 @@ CLASSES = [
     # Igreja também é "templo" no Wikidata, mas não tem o omikuji de templos e
     # santuários: tipo e pergunta próprios.
     ("Q16970", "cultura", "igreja"),
+    ("Q5465500", "gastronomia", "museu_comida"),  # museu de comida ou bebida (é museu: vem antes)
     ("Q44539", "cultura", "templo"),
     ("Q23413", "cultura", "castelo"),
     ("Q33506", "cultura", "museu"),
@@ -41,7 +42,11 @@ CLASSES = [
     ("Q177380", "natureza", "onsen"),            # fonte termal
     ("Q40080", "natureza", "praia"),
     ("Q123705", "bairros", "bairro"),
-    ("Q37654", "gastronomia", "mercado"),
+    ("Q132510", "gastronomia", "mercado"),       # mercado (o lugar)
+    ("Q37654", "gastronomia", "mercado"),        # mercado (o conceito), onde o Wikidata põe parte deles
+    ("Q5465537", "gastronomia", "rua_de_comida"),
+    ("Q142393497", "gastronomia", "rua_de_comida"),  # yokochō
+    ("Q96288394", "compras", "rua_comercial"),   # shōtengai; mercado coberto (Nishiki) fica como mercado
     ("Q11315", "compras", "centro_comercial"),
     ("Q12518", "arquitetura", "torre"),
     ("Q11303", "arquitetura", "arranha_ceu"),
@@ -49,9 +54,10 @@ CLASSES = [
 ]
 
 # Lugares destas classes nunca viram card, mesmo cabendo numa classe acima:
-# cidades inteiras (Quioto também é "destino turístico") e bolsas de valores
-# (que o Wikidata classifica como mercado).
-EXCLUIDAS = ["Q515", "Q15284", "Q11691", "Q475000"]  # cidade, município, bolsa de valores, mercado de ações
+# cidades inteiras (Quioto também é "destino turístico") e bolsas (de valores,
+# de arroz), que o Wikidata classifica como mercado.
+EXCLUIDAS = ["Q515", "Q15284", "Q11691", "Q475000", "Q179076"]  # cidade, município, bolsa de valores,
+# mercado de ações, local de negociação
 
 CONSULTA_POPULARES = """
 SELECT ?item ?sl (GROUP_CONCAT(?tipo) AS ?tipos) WHERE {{
@@ -59,6 +65,17 @@ SELECT ?item ?sl (GROUP_CONCAT(?tipo) AS ?tipos) WHERE {{
   FILTER(?sl >= {minimo})
   ?item wdt:P625 [].
   ?item wdt:P31 ?tipo.
+}} GROUP BY ?item ?sl
+"""
+
+# A mesma busca, só nas classes de uma categoria e com um mínimo menor de
+# artigos: mercado e museu de comida raramente têm artigo em muitas línguas.
+CONSULTA_POPULARES_TIPOS = """
+SELECT ?item ?sl (GROUP_CONCAT(?tipo) AS ?tipos) WHERE {{
+  VALUES ?tipo {{ {tipos} }}
+  ?item wdt:P31 ?tipo; wdt:P17 wd:{pais}; wikibase:sitelinks ?sl.
+  FILTER(?sl >= {minimo})
+  ?item wdt:P625 [].
 }} GROUP BY ?item ?sl
 """
 
@@ -190,6 +207,17 @@ def subclasses_de_interesse() -> dict[str, set[str]]:
     return subclasses
 
 
+def populares_por_categoria(config_pais: dict, subclasses: dict[str, set[str]]) -> list[dict]:
+    """Lugares das categorias com mínimo próprio de artigos (`minimo_sitelinks_por_categoria`)."""
+    achados = []
+    for categoria, minimo in (config_pais.get("minimo_sitelinks_por_categoria") or {}).items():
+        tipos = sorted({t for classe, cat, _ in CLASSES if cat == categoria for t in subclasses.get(classe, set())})
+        if tipos:
+            achados += sparql(CONSULTA_POPULARES_TIPOS.format(
+                tipos=" ".join(f"wd:{t}" for t in tipos), pais=config_pais["wikidata"], minimo=minimo))
+    return achados
+
+
 @registrar("lugares", "wikidata")
 class ProvedorWikidata:
     def buscar(self, pais: str, config_pais: dict, progresso: Progresso) -> list[LugarImportado]:
@@ -200,10 +228,15 @@ class ProvedorWikidata:
                                                      minimo=config_pais.get("minimo_sitelinks", 6)))
         progresso("Wikidata: classes de atração")
         subclasses = subclasses_de_interesse()
+        populares += populares_por_categoria(config_pais, subclasses)
 
         # Os mais populares de cada classe, até o limite.
         por_classe: dict[str, list[tuple[float, str, str, str]]] = {}
+        vistos = set()
         for linha in populares:
+            if linha["item"] in vistos:  # achado nas duas consultas
+                continue
+            vistos.add(linha["item"])
             achado = classificar({qid(t) for t in linha["tipos"].split()}, subclasses)
             if achado:
                 classe, categoria, tipo = achado

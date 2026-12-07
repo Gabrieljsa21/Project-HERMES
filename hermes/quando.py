@@ -6,7 +6,8 @@ Determinístico, sem LLM. Cada mês soma:
   feriados lotados, chuvas, tufões), com efeito +1 ou -1. Temporada que pega
   só uns dias do mês (`meses_parciais`: Golden Week em abril, ano-novo em
   dezembro) não muda a nota e aparece como "pode pegar";
-- o clima da cidade base (`hermes.clima`): calor forte, frio ou mês chuvoso
+- o clima de cada base (`hermes.clima`): calor forte, frio ou mês chuvoso
+  em qualquer uma delas (com mais de uma base, o aviso diz em qual)
   tiram 1 ponto cada. A chuva não conta de novo num mês em que uma temporada
   já a explica (`cobre: "chuva"`, como a estação das chuvas).
 
@@ -36,18 +37,27 @@ def juntar(nomes: list[str]) -> str:
     return nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
 
 
-def _avisos_de_clima(normal: dict | None, chuva_explicada: bool) -> list[dict]:
-    if not normal:
-        return []
+def _avisos_de_clima(normais: list[tuple[str | None, dict | None]], chuva_explicada: bool) -> list[dict]:
+    """Um aviso por problema (calor, frio, chuva), com a base onde ele é pior. `normais`:
+    (nome da base, normal do mês) de cada base; o nome só aparece com mais de uma."""
+    validas = [(nome, n) for nome, n in normais if n]
+    em = (lambda nome: f" em {nome}" if nome and len(validas) > 1 else "")
     avisos = []
-    if normal["tmax"] is not None and normal["tmax"] >= CALOR_FORTE:
-        avisos.append({"texto": f"Calor forte: máxima média de {normal['tmax']:.0f} °C.", "efeito": -1, "origem": "clima",
-                       "rotulo": "calor forte"})
-    if normal["tmin"] is not None and normal["tmin"] <= FRIO:
-        avisos.append({"texto": f"Frio: mínima média de {normal['tmin']:.0f} °C.", "efeito": -1, "origem": "clima",
+    quentes = [(n["tmax"], nome) for nome, n in validas if n["tmax"] is not None and n["tmax"] >= CALOR_FORTE]
+    if quentes:
+        tmax, nome = max(quentes)
+        avisos.append({"texto": f"Calor forte{em(nome)}: máxima média de {tmax:.0f} °C.", "efeito": -1,
+                       "origem": "clima", "rotulo": "calor forte"})
+    frios = [(n["tmin"], nome) for nome, n in validas if n["tmin"] is not None and n["tmin"] <= FRIO]
+    if frios:
+        tmin, nome = min(frios)
+        avisos.append({"texto": f"Frio{em(nome)}: mínima média de {tmin:.0f} °C.", "efeito": -1, "origem": "clima",
                        "rotulo": "frio"})
-    if not chuva_explicada and normal["chuva_mm"] is not None and normal["chuva_mm"] >= CHUVA_FORTE_MM:
-        avisos.append({"texto": f"Mês chuvoso: {normal['chuva_mm']:.0f} mm de chuva no mês.", "efeito": -1,
+    chuvosos = [(n["chuva_mm"], nome) for nome, n in validas
+                if n["chuva_mm"] is not None and n["chuva_mm"] >= CHUVA_FORTE_MM]
+    if not chuva_explicada and chuvosos:
+        chuva, nome = max(chuvosos)
+        avisos.append({"texto": f"Mês chuvoso{em(nome)}: {chuva:.0f} mm de chuva no mês.", "efeito": -1,
                        "origem": "clima", "rotulo": "mês chuvoso"})
     return avisos
 
@@ -94,12 +104,14 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
     eventos = [e for e in eventos if e["meses"]]
     restricoes = {chave: dado for chave, dado in config_pais.get("restricoes", {}).items()
                   if any(c["chave"] == chave for c in escolhidos)}
-    clima_mes, erro_clima = {}, None
-    if regiao["base_lat"] is not None:
+    # Clima de cada base; o da primeira é o que a tela mostra no mês.
+    climas, erro_clima = [], None
+    for base in regiao["bases"]:
         try:
-            clima_mes = normais(conexao, regiao["base_lat"], regiao["base_lon"])
+            climas.append((base["nome"], normais(conexao, base["lat"], base["lon"])))
         except Exception as erro:  # noqa: BLE001  (sem clima, o resto da avaliação continua valendo)
             erro_clima = f"Clima indisponível agora ({type(erro).__name__})."
+    clima_mes = climas[0][1] if climas else {}
 
     # Temporada com `tema` (água boa para mergulho) só vale para quem tem o interesse; com
     # `cidades`, só para viagem com uma delas de destino (o Brasil é grande demais para
@@ -117,7 +129,7 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
                    for t in temporadas if numero in t.get("meses_parciais", [])]
         chuva_explicada = any(numero in t["meses"] + t.get("meses_parciais", []) and t.get("cobre") == "chuva"
                               for t in temporadas)
-        avisos += _avisos_de_clima(clima_mes.get(numero), chuva_explicada)
+        avisos += _avisos_de_clima([(nome, c.get(numero)) for nome, c in climas], chuva_explicada)
         do_mes = [{"chave": e["chave"], "nome": e["nome"], "reacao": e["reacao"], "imperdivel": e["imperdivel"],
                    "peso": e["peso"]} for e in eventos if numero in e["meses"]]
         sem_restricao = [dado["texto"] for dado in restricoes.values() if numero not in dado["meses"]]
