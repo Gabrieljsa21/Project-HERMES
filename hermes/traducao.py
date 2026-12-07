@@ -118,13 +118,20 @@ def resumir_guias(textos: list[str], modelo: str = MODELO, instrucoes: str = INS
     resumos = resposta.get("resumos")
     if not isinstance(resumos, list) or len(resumos) != len(textos):
         return [None] * len(textos)
-    return [r.strip().replace("\u2011", "-") if resumo_valido(r) else None for r in resumos]
+    return [limpar_resumo(r) for r in resumos]
 
 
-def resumo_valido(resumo) -> bool:
+def limpar_resumo(resumo) -> str | None:
+    """O resumo sem as frases que ainda falam de população ou área (o modelo insiste em
+    "abrange 12.400 hectares" mesmo instruído a deixar de fora); None se o que sobra for
+    curto ou longo demais."""
+    if not isinstance(resumo, str):
+        return None
+    texto = resumo.strip().replace("\u2011", "-").replace("\u202f", " ")
+    frases = [f for f in re.split(r"(?<=[.!?])\s+", texto) if not PROIBIDO_NO_RESUMO.search(f)]
+    limpo = " ".join(frases).strip()
     minimo, maximo = TAMANHO_RESUMO
-    return (isinstance(resumo, str) and minimo <= len(resumo.strip()) <= maximo
-            and not PROIBIDO_NO_RESUMO.search(resumo))
+    return limpo if minimo <= len(limpo) <= maximo else None
 
 
 def _resumir_com_nova_tentativa(funcao, textos: list[str], modelo: str) -> list[str | None]:
