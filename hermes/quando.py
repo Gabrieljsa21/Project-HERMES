@@ -33,6 +33,60 @@ CHUVA_FORTE_MM = 180    # chuva do mês; o número de dias com chuva da reanáli
 RECOMENDADOS = 3
 
 
+def pascoa(ano: int) -> date:
+    """Domingo de Páscoa (algoritmo anônimo gregoriano), base do Carnaval."""
+    a, b, c = ano % 19, ano // 100, ano % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 19 * l) // 433
+    mes = (h + l - 7 * m + 90) // 25
+    return date(ano, mes, (h + l - 7 * m + 33 * mes + 19) % 32)
+
+
+def periodos_da_temporada(temporada: dict, ano: int) -> list[tuple[date, date]]:
+    """Os dias exatos de uma temporada curta (`datas` na config) no ano e no anterior (o
+    ano-novo de 29/12 a 03/01 começa no ano anterior). O Carnaval vai do sábado à quarta de
+    cinzas, pela Páscoa. Sem `datas`, nenhum."""
+    datas = temporada.get("datas")
+    if not datas:
+        return []
+    periodos = []
+    for referencia in (ano - 1, ano):
+        if datas == "carnaval":
+            domingo = pascoa(referencia)
+            periodos.append((domingo - timedelta(days=50), domingo - timedelta(days=46)))
+            continue
+        inicio = date(referencia, int(datas["inicio"][:2]), int(datas["inicio"][3:]))
+        fim = date(referencia, int(datas["fim"][:2]), int(datas["fim"][3:]))
+        periodos.append((inicio, fim if fim >= inicio else fim.replace(year=referencia + 1)))
+    return periodos
+
+
+def temporadas_na_viagem(temporadas: list[dict], chegada: date, dias: int) -> list[dict]:
+    """As temporadas com dia exato que a viagem pega (rótulo, efeito, período e texto) e as que
+    ela evita, no mês dela (`pega` falso)."""
+    partida = chegada + timedelta(days=max(dias - 1, 0))
+    resultado = []
+    for temporada in temporadas:
+        for inicio, fim in periodos_da_temporada(temporada, partida.year):
+            if inicio <= partida and fim >= chegada:
+                resultado.append({"temporada": temporada, "inicio": inicio, "fim": fim, "pega": True})
+                break
+        else:
+            perto = [(i, f) for i, f in periodos_da_temporada(temporada, partida.year)
+                     if {i.month, f.month} & {chegada.month, partida.month}]
+            if perto:
+                resultado.append({"temporada": temporada, "inicio": perto[0][0], "fim": perto[0][1], "pega": False})
+    return resultado
+
+
+def _dia_mes(dia: date) -> str:
+    return f"{dia.day:02d}/{dia.month:02d}"
+
+
 def juntar(nomes: list[str]) -> str:
     return nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
 
@@ -151,7 +205,7 @@ def avaliar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
                         "meses_parciais": t.get("meses_parciais", []), "tema": t.get("tema")} for t in temporadas],
         "erro_clima": erro_clima,
         "recomendados": recomendados,
-        "planos": planos(eventos, meses, dias, regiao),
+        "planos": planos(eventos, meses, dias, regiao, temporadas),
         "dias": dias,
         "inicio": viagem["inicio"],
         "meses": meses,
@@ -184,7 +238,31 @@ def _juntos(a: tuple, b: tuple, dias: int) -> bool:
     return a[0] == b[0]
 
 
-def planos(eventos: list[dict], meses: list[dict], dias: int, regiao: dict) -> list[dict]:
+def _pelo_dia_exato(plano: dict, mes: dict, temporadas: list[dict], dias: int) -> None:
+    """Com a chegada do plano, as temporadas curtas (Golden Week, Obon, Carnaval) contam pelos dias
+    da viagem, não pelo mês: a viagem de 10 a 16 de maio não pega a Golden Week, que o mês inteiro
+    de maio carregava. Ajusta a nota, as listas e a justificativa do plano."""
+    justificativa = []
+    for achado in temporadas_na_viagem([t for t in temporadas if t.get("datas")],
+                                       date.fromisoformat(plano["chegada"]), dias):
+        temporada, rotulo = achado["temporada"], achado["temporada"]["nome"]
+        for lista in (plano["boas"], plano["ruins"], plano["parciais"]):
+            if rotulo in lista:
+                lista.remove(rotulo)
+        if mes["mes"] in temporada["meses"]:
+            plano["nota"] -= temporada["efeito"]
+        periodo = f"{rotulo} ({_dia_mes(achado['inicio'])} a {_dia_mes(achado['fim'])})"
+        if achado["pega"]:
+            (plano["boas"] if temporada["efeito"] > 0 else plano["ruins"]).append(rotulo)
+            plano["nota"] += temporada["efeito"]
+            justificativa.append(f"Pega: {periodo}.")
+        else:
+            justificativa.append(f"Evita: {periodo}.")
+    plano["justificativa"] = " ".join(justificativa) or None
+
+
+def planos(eventos: list[dict], meses: list[dict], dias: int, regiao: dict,
+           temporadas: list[dict] | None = None) -> list[dict]:
     """Um plano por evento curtido (e por edição dele): a viagem em volta daquele evento, com os outros
     eventos curtidos que cabem junto na mesma janela de dias, o que o mês tem de bom e de ruim e a
     data de chegada sugerida. Planos com os mesmos eventos no mesmo mês viram um só."""
@@ -215,8 +293,10 @@ def planos(eventos: list[dict], meses: list[dict], dias: int, regiao: dict) -> l
                 "boas": [a["rotulo"] for a in mes["avisos"] if a["efeito"] > 0],
                 "ruins": [a["rotulo"] for a in mes["avisos"] if a["efeito"] < 0],
                 "parciais": [a["rotulo"] for a in mes["avisos"] if a.get("parcial")],
-                "imperdivel": any(e["imperdivel"] for e, _ in grupo),
+                "imperdivel": any(e["imperdivel"] for e, _ in grupo), "justificativa": None,
             })
+            if chegada:
+                _pelo_dia_exato(resultado[-1], mes, temporadas or [], dias)
     # Planos que são parte de outro maior (mesmo mês, menos eventos) saem: "Fuji Rock" some se há "Fuji Rock + Hanabi".
     maiores = [p for p in resultado if not any(
         o is not p and o["mes"] == p["mes"] and {e["chave"] for e in p["eventos"]} < {e["chave"] for e in o["eventos"]}

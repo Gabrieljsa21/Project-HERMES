@@ -188,3 +188,21 @@ def test_destinos_baratos(conexao):
                                          lambda url, ferramenta, argumentos: {"texto": texto})
     assert [(d["destino"], d["aeroporto"], d["preco"]) for d in lista] == [("Rio de Janeiro", "GIG", 554),
                                                                             ("Lima", "LIM", 2702)]
+
+
+def test_precos_por_mes(catalogo):
+    catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = 150, dias = 7 WHERE id = 1")
+    catalogo.commit()
+    pedidos = []
+
+    def buscar(url, ferramenta, argumentos):
+        pedidos.append((ferramenta, argumentos.get("start_month") or argumentos.get("departureDate")))
+        if ferramenta == "trivago-destination-price-trends":
+            return TENDENCIA
+        return {"texto": CALENDARIO}
+
+    precos = cotacoes.precos_por_mes(catalogo, 1, {}, 2027, [7, 1], hoje=date(2027, 3, 10), buscar=buscar)
+    assert precos["hotel"] == {"2027-07": 700}
+    assert precos["ida"] == {"2027-07": 4878}       # agosto do calendário não conta para julho
+    # Janeiro de 2027 já passou: sem consulta. A Trivago começa no mês de hoje.
+    assert pedidos == [("trivago-destination-price-trends", "2027-03"), ("sk_flex_departure_calendar", "2027-07-15")]

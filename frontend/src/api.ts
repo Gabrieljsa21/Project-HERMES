@@ -247,9 +247,16 @@ export type Plano = {
   ruins: string[]
   parciais: string[]
   imperdivel: boolean
+  // Com chegada: os feriados curtos pelo dia exato ("Evita: Golden Week (29/04 a 05/05).").
+  justificativa: string | null
 }
 
+// Preço por mês em "Quando ir": diária média prevista (por "AAAA-MM") e a ida mais barata nos meses pedidos.
+export type PrecosMes = { hotel: Record<string, number>; ida: Record<string, number>; erros: Record<string, string>;
+  cidade: string | null }
+
 export type QuandoIr = {
+  ano: number
   cidade: string | null
   erro_clima: string | null
   recomendados: number[]
@@ -379,6 +386,8 @@ export const api = {
   pesquisarTemas: (pais: string) => pedir<Importacao>(`/api/paises/${pais}/temas/pesquisar`, 'POST'),
   tipos: (id: number) => pedir<TipoNaRegiao[]>(`/api/viagens/${id}/tipos`),
   quando: (id: number) => pedir<QuandoIr>(`/api/viagens/${id}/quando`),
+  precosMes: (id: number, meses: number[]) =>
+    pedir<PrecosMes>(`/api/viagens/${id}/precos-mes${consulta({ meses: meses.join(',') })}`),
   hospedagem: (id: number) => pedir<Hospedagem>(`/api/viagens/${id}/hospedagem`),
   definirDatas: (id: number, inicio: string | null, origem: string | null) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/datas`, 'PUT', { inicio, origem }),

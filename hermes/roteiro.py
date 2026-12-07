@@ -417,6 +417,11 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
 
     avisos += [dado["texto"] for chave, dado in config_pais.get("restricoes", {}).items()
                if mes not in dado["meses"] and any(i["chave"] == chave for i in itens)]
+    # Feriado curto que cai nos dias da viagem (Golden Week, Obon, Carnaval), pelo dia exato.
+    avisos += [f"Nas datas da viagem: {achado['temporada']['texto']}"
+               for achado in quando.temporadas_na_viagem(
+                   [t for t in config_pais.get("temporadas", []) if t.get("datas")], inicio, numero_dias)
+               if achado["pega"] and achado["temporada"]["efeito"] < 0]
     # Lugares da noite descartados na região: o modo da noite oferece trazer de volta.
     descartados = []
     if noturno:

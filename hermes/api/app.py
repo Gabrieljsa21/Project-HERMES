@@ -422,6 +422,15 @@ def criar_app(
         pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
         return quando.avaliar(conexao, viagem_id, paises.get(pais, {}))
 
+    @app.get("/api/viagens/{viagem_id}/precos-mes")
+    def precos_por_mes(viagem_id: int, meses: str = ""):
+        """Diária média prevista por mês e a ida mais barata nos meses pedidos ("4,5,9")."""
+        exigir_viagem(viagem_id)
+        pais = recomendacao.regiao_da_viagem(conexao, viagem_id)["pais"]
+        pedidos = [int(m) for m in meses.split(",") if m.strip().isdigit() and 1 <= int(m) <= 12][:4]
+        return cotacoes.precos_por_mes(conexao, viagem_id, paises.get(pais, {}),
+                                       edicoes.ano_da_viagem(conexao, viagem_id), pedidos)
+
     @app.put("/api/viagens/{viagem_id}/datas")
     def definir_datas(viagem_id: int, corpo: DatasViagem):
         """Data de chegada e cidade de origem do voo (etapa de hospedagem e custo)."""

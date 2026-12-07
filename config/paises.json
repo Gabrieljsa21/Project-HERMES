@@ -59,7 +59,11 @@
         "texto": "Golden Week (29/04 a 05/05): feriados seguidos, tudo lotado e hospedagem mais cara.",
         "meses_parciais": [
           4
-        ]
+        ],
+        "datas": {
+          "inicio": "04-29",
+          "fim": "05-05"
+        }
       },
       {
         "nome": "estação das chuvas",
@@ -94,7 +98,11 @@
         "texto": "Obon (meados de agosto): os japoneses viajam, trens e hotéis lotam.",
         "meses_parciais": [
           8
-        ]
+        ],
+        "datas": {
+          "inicio": "08-13",
+          "fim": "08-16"
+        }
       },
       {
         "nome": "folhas de outono",
@@ -113,7 +121,11 @@
         "texto": "Ano-novo (29/12 a 03/01): muitos museus, lojas e restaurantes fecham.",
         "meses_parciais": [
           12
-        ]
+        ],
+        "datas": {
+          "inicio": "12-29",
+          "fim": "01-03"
+        }
       },
       {
         "nome": "água boa para mergulho",
@@ -266,7 +278,8 @@
           3
         ],
         "efeito": -1,
-        "texto": "Carnaval (fevereiro ou começo de março, muda a cada ano): festa nas ruas, mas hospedagem e passagens bem mais caras."
+        "texto": "Carnaval (fevereiro ou começo de março, muda a cada ano): festa nas ruas, mas hospedagem e passagens bem mais caras.",
+        "datas": "carnaval"
       },
       {
         "nome": "alta temporada de verão",
