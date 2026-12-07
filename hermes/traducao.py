@@ -60,8 +60,8 @@ INSTRUCOES_ENCICLOPEDIA = INSTRUCOES_GUIA.replace("trechos do Wikivoyage", "trec
     "Deixe de fora população, área, medidas, decretos, divisão administrativa, bairros vizinhos,")
 # Sinais de texto escrito para enciclopédia, não para viajante.
 ENCICLOPEDICO = re.compile(
-    r"popula[çc][ãa]o|population|habitantes|inhabitants|km²|censo|census|densidade demogr|"
-    r"subprefeitura|distrito administrativo|decreto|hectares", re.IGNORECASE)
+    r"popula[çc][ãa]o|population|habitantes|inhabitants|km²|km2\b|surface area|\bcenso\b|census|densidade demogr|"
+    r"subprefeitura|distrito administrativo|\bdecreto\b|hectares", re.IGNORECASE)
 # Resumo com isto ainda fala como enciclopédia: é descartado e pedido de novo.
 PROIBIDO_NO_RESUMO = re.compile(r"popula[çc][ãa]o|habitantes|km²|km2\b|hectares", re.IGNORECASE)
 MAXIMO_FALHAS = 3

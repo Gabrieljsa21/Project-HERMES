@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.28.2] - 2026-12-07
+
+### Corrigido
+
+- **Detector de texto enciclopédico quebrado desde a 0.27.0** - a expressão que reconhece verbete (população, km², censo) foi gravada com os acentos e o símbolo corrompidos, e quase nenhum texto ganhava o resumo para viajante. Agora reconhece também "km2" e "surface area", comuns nos textos em inglês. Os resumos dos textos que passam a ser reconhecidos são refeitos na próxima rodada da fila.
+
 ## [0.28.1] - 2026-12-07
 
 ### Corrigido
