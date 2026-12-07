@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.28.4] - 2026-12-07
+
+### Corrigido
+
+- **Estado do Acre confundido com medida** - a 0.28.3 tratava "acre" como unidade de área, e todo texto ou resumo que citava o Acre era recusado ou virava enciclopédia. Agora só contam "27-acre" e "300 acres".
+- **Resumo que repetia a área** - as frases com área ou população saem do texto antes de ir ao modelo, que assim não tem o que repetir. Fica o texto inteiro quando o resto seria curto demais.
+
 ## [0.28.3] - 2026-12-07
 
 ### Corrigido

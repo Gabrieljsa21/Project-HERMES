@@ -250,6 +250,22 @@ def test_area_por_extenso_em_ingles_marca_enciclopedia():
     assert not traducao.enciclopedico("The Massacre was a turning point in the war.", "wikipedia-en")
 
 
+def test_estado_do_acre_nao_e_medida():
+    texto = "A ponte liga Brasileia, no Acre, a Cobija, na Bolivia."
+    assert not traducao.enciclopedico(texto, "wikipedia-pt")
+    resumo = "A Serra do Divisor e um parque nacional localizado no Acre, Brasil."
+    assert traducao.limpar_resumo(resumo) == resumo
+
+
+def test_frase_com_area_sai_antes_de_ir_ao_modelo():
+    texto = ("O parque fica em uma capital do Centro-Oeste do Brasil.\n"
+             "Possui uma area de 135 hectares de cerrado. Tem trilhas para esportes radicais.")
+    assert traducao.sem_medidas(texto) == ("O parque fica em uma capital do Centro-Oeste do Brasil. "
+                                            "Tem trilhas para esportes radicais.")
+    curto = "O parque tem 135 hectares. Tem trilhas."
+    assert traducao.sem_medidas(curto) == curto
+
+
 def test_detector_de_enciclopedia_reconhece_acentos_e_simbolos():
     for texto in ("O parque tem população de 3 mil.", "Área de 12 km².", "Segundo o censo de 2010, é grande.",
                   "Criado por decreto em 1990."):
