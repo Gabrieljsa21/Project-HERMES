@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.28.3] - 2026-12-07
+
+### Corrigido
+
+- **Área por extenso escapava do detector de enciclopédia** - textos em inglês que escrevem "11-hectare", "27-acre" ou "square kilometres" não ganhavam o resumo para viajante e chegavam ao card com a medida. O resumo também passa a ser recusado quando cita acres ou quilômetros quadrados.
+
 ## [0.28.2] - 2026-12-07
 
 ### Corrigido

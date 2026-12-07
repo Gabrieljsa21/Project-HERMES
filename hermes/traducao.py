@@ -61,9 +61,9 @@ INSTRUCOES_ENCICLOPEDIA = INSTRUCOES_GUIA.replace("trechos do Wikivoyage", "trec
 # Sinais de texto escrito para enciclopédia, não para viajante.
 ENCICLOPEDICO = re.compile(
     r"popula[çc][ãa]o|population|habitantes|inhabitants|km²|km2\b|surface area|\bcenso\b|census|densidade demogr|"
-    r"subprefeitura|distrito administrativo|\bdecreto\b|hectares", re.IGNORECASE)
+    r"subprefeitura|distrito administrativo|\bdecreto\b|hectare|\bacres?\b|square kilomet|square mile", re.IGNORECASE)
 # Resumo com isto ainda fala como enciclopédia: é descartado e pedido de novo.
-PROIBIDO_NO_RESUMO = re.compile(r"popula[çc][ãa]o|habitantes|km²|km2\b|hectares", re.IGNORECASE)
+PROIBIDO_NO_RESUMO = re.compile(r"popula[çc][ãa]o|habitantes|km²|km2\b|hectare|\bacres?\b|square kilomet", re.IGNORECASE)
 MAXIMO_FALHAS = 3
 LOTE_GUIA = 1  # em lote, o modelo às vezes junta ou pula um texto e o lote inteiro se perde
 TAMANHO_RESUMO = (60, 900)

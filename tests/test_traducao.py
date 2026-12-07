@@ -242,6 +242,14 @@ def test_km2_sem_o_simbolo_tambem_marca_enciclopedia():
     assert not traducao.enciclopedico("Mount Fuji is the highest mountain in Japan.", "wikipedia-en")
 
 
+def test_area_por_extenso_em_ingles_marca_enciclopedia():
+    for texto in ("Tennoji Zoo is a 11-hectare (27-acre) zoo in Osaka.",
+                  "Lake Man covers 0.11 square kilometres.",
+                  "The park covers 300 acres of forest."):
+        assert traducao.enciclopedico(texto, "wikipedia-en"), texto
+    assert not traducao.enciclopedico("The Massacre was a turning point in the war.", "wikipedia-en")
+
+
 def test_detector_de_enciclopedia_reconhece_acentos_e_simbolos():
     for texto in ("O parque tem população de 3 mil.", "Área de 12 km².", "Segundo o censo de 2010, é grande.",
                   "Criado por decreto em 1990."):
