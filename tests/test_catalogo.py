@@ -93,3 +93,14 @@ def test_processo_morto_aparece_no_log_da_proxima_vez(tmp_path, caplog):
     assert marca.exists() and not caplog.records
     main.marcar_inicio(marca)   # a primeira execução não encerrou
     assert "terminou sem encerrar" in caplog.text
+
+
+def test_rua_comercial_e_mercado_vencem_bairro():
+    from hermes.provedores.lugares import wikidata
+
+    # No Wikidata, shōtengai (Q96288394) é subclasse de bairro (Q123705).
+    subclasses = {"Q123705": {"Q123705", "Q96288394", "Q96288605"}, "Q96288394": {"Q96288394", "Q96288605"},
+                  "Q132510": {"Q132510", "Q28142754"}}
+    assert wikidata.classificar({"Q28142754", "Q96288605"}, subclasses)[2] == "mercado"     # Mercado Nishiki
+    assert wikidata.classificar({"Q96288394"}, subclasses)[2] == "rua_comercial"            # Ameyoko
+    assert wikidata.classificar({"Q123705"}, subclasses)[2] == "bairro"

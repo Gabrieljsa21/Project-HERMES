@@ -41,12 +41,14 @@ CLASSES = [
     ("Q23397", "natureza", "lago"),
     ("Q177380", "natureza", "onsen"),            # fonte termal
     ("Q40080", "natureza", "praia"),
-    ("Q123705", "bairros", "bairro"),
+    # Shōtengai é subclasse de bairro no Wikidata: mercado e rua comercial vêm antes,
+    # senão o Mercado Nishiki e Ameyoko viram bairro (que não é card).
     ("Q132510", "gastronomia", "mercado"),       # mercado (o lugar)
     ("Q37654", "gastronomia", "mercado"),        # mercado (o conceito), onde o Wikidata põe parte deles
     ("Q5465537", "gastronomia", "rua_de_comida"),
     ("Q142393497", "gastronomia", "rua_de_comida"),  # yokochō
     ("Q96288394", "compras", "rua_comercial"),   # shōtengai; mercado coberto (Nishiki) fica como mercado
+    ("Q123705", "bairros", "bairro"),
     ("Q11315", "compras", "centro_comercial"),
     ("Q12518", "arquitetura", "torre"),
     ("Q11303", "arquitetura", "arranha_ceu"),
