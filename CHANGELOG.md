@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-07
+
+### Corrigido
+
+- **Resumos do Brasil recusados por causa de uma frase** - o modelo insiste em citar a área ("abrange cerca de 12.400 hectares") mesmo instruído a deixar de fora, e a 0.28.0 recusava o resumo inteiro: no Brasil, 21 de 27 falharam na primeira rodada. Agora sai só a frase com área ou população, e o resumo vale se o resto tiver tamanho de resumo.
+
 ## [0.28.0] - 2026-12-07
 
 ### Adicionado
