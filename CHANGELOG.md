@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-07
+
+### Adicionado
+
+- **JR Pass no orçamento** - o custo de trem passa a somar também os bate-voltas (ida e volta), além das trocas de cidade. Quando o JR Pass do tamanho certo (7, 14 ou 21 dias, cobrindo do primeiro ao último trem longo) sai mais barato que esses trens avulsos, ele entra no lugar, com o nome na linha e o valor avulso no ⓘ. Preços oficiais em `passe_trem` (`config/paises.json`).
+
 ## [0.36.0] - 2026-12-07
 
 ### Adicionado

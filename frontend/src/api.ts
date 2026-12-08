@@ -229,7 +229,10 @@ export type Hospedagem = {
   voos: Voo[]
   escolhidos: { hotel: Hotel | null; voo: Voo | null }
   // `estimativa`: sem datas, pela diária prevista no mês e pelo calendário de passagens.
-  orcamento?: { partes: Record<string, number[]>; total: number[]; estimativa?: boolean; mes?: string }
+  orcamento?: {
+    partes: Record<string, number[]>; total: number[]; estimativa?: boolean; mes?: string
+    passe?: { nome: string; preco: number; dias: number } | null; trens_avulso?: number[] | null
+  }
   custos_locais?: { fonte?: string; moeda?: string
     cambio?: { referencia: number; efetiva: number; spread: number; iof: number; fonte: string | null } | null }
   erros: Record<string, string>

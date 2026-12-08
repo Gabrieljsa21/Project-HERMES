@@ -13,6 +13,7 @@ const ROTULOS: Record<string, string> = {
   passagem: 'Passagem (ida e volta)',
   hospedagem: 'Hospedagem',
   entre_bases: 'Entre as cidades, ida e volta (estimativa)',
+  trens: 'Trens entre cidades (estimativa)',
   comida: 'Comida (estimativa)',
   transporte: 'Transporte local (estimativa)',
   ingressos: 'Ingressos do roteiro (estimativa)',
@@ -182,7 +183,15 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
           <strong className="total">{faixa(dados.orcamento.total)}</strong>
           <ul>
             {Object.entries(dados.orcamento.partes).map(([parte, valores]) => (
-              <li key={parte}><span>{ROTULOS[parte] ?? parte}</span><span>{faixa(valores)}</span></li>
+              <li key={parte}>
+                <span>
+                  {parte === 'passe_trem' ? (dados.orcamento?.passe?.nome ?? 'Passe de trem') : (ROTULOS[parte] ?? parte)}
+                  {parte === 'passe_trem' && dados.orcamento?.trens_avulso && (
+                    <span className="ajuda-titulo" title={`Mais barato que as passagens avulsas dos trens longos do roteiro (${faixa(dados.orcamento.trens_avulso)}).`}> ⓘ</span>
+                  )}
+                </span>
+                <span>{faixa(valores)}</span>
+              </li>
             ))}
           </ul>
           <p className="estado">
