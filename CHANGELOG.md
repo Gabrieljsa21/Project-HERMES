@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-08
+
+### Alterado
+
+- **Contas do Groq pelo componente `groq` v2 da GAIA** (`hermes/contas_groq.py`): o rodízio do `llm.py` passa para o componente, que o CALLIOPE e o THOTH também usam. Novidades para o HERMES: a pausa de cada conta fica guardada entre pedidos (antes toda chamada recomeçava pela primeira conta, mesmo esgotada), separada por modelo; chave recusada (401/403) sai da roda; erro de rede passa para a próxima conta; o tempo de espera sai da mensagem quando falta o `Retry-After`. O `llm.py` fica com as chaves, os modelos e a busca web. Conferido de verdade (modo JSON e busca web).
+- `hermes/registro.py` passa para o componente `log` v2: cada linha de `print` e do stderr ganha o nível pela cara dela (❌ e `Traceback` em ERROR; ⚠ e "falha" em WARNING).
+
 ## [0.37.0] - 2026-12-07
 
 ### Adicionado

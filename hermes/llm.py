@@ -20,28 +20,20 @@ pasta antiga `Project G.A.I.A/assistant` só vale se a nova não existir).
 Nenhuma chave é gravada em log.
 """
 
-import json
 import os
 import re
-import time
 from pathlib import Path
 
-import httpx
-
 from hermes.config import RAIZ
+from hermes.contas_groq import Contas, LimiteDiario, SemChave, extrair_json, separar_chaves  # noqa: F401 (extrair_json e LimiteDiario: API do módulo)
 
-URL_GROQ = "https://api.groq.com/openai/v1/chat/completions"
 MODELOS_COM_RACIOCINIO = ("openai/gpt-oss-",)
 RODADAS = 3            # voltas pela lista de contas quando todas estão no limite por minuto
 ESPERA_MAXIMA_S = 30
 
+SemChaveLLM = SemChave   # nome antigo, usado por quem chama
 
-class SemChaveLLM(RuntimeError):
-    pass
-
-
-class LimiteDiario(RuntimeError):
-    """Todas as contas bateram o limite diário de tokens do modelo: insistir só piora."""
+_contas: Contas | None = None
 
 
 def _ler_env(caminho: Path) -> dict[str, str]:
@@ -72,26 +64,23 @@ def _ambiente() -> dict[str, str]:
 
 def chaves() -> list[str]:
     ambiente = _ambiente()
-    lista = [ambiente.get("HERMES_GROQ_API_KEY", "")]
-    lista += [item.split(":", 1)[-1] for item in ambiente.get("GROQ_API_KEY_LLM_EXTRAS", "").split(",")]
-    vistas, resultado = set(), []
-    for chave in (c.strip() for c in lista):
-        if chave and chave not in vistas:
-            vistas.add(chave)
-            resultado.append(chave)
-    return resultado
+    return separar_chaves(ambiente.get("HERMES_GROQ_API_KEY"), ambiente.get("GROQ_API_KEY_LLM_EXTRAS"))
 
 
 def disponivel() -> bool:
     return bool(chaves())
 
 
-def extrair_json(texto: str) -> dict:
-    """JSON da resposta, tolerando cercas de código e texto em volta (a busca web não aceita modo JSON)."""
-    inicio, fim = texto.find("{"), texto.rfind("}")
-    if inicio < 0 or fim <= inicio:
-        raise ValueError("Resposta sem JSON")
-    return json.loads(texto[inicio:fim + 1])
+def contas() -> Contas:
+    """O rodízio (componente `groq`), um só por processo para as pausas valerem
+    entre pedidos; refeito se as chaves do `.env` mudarem."""
+    global _contas
+    lista = chaves()
+    if not lista:
+        raise SemChaveLLM("Nenhuma chave do Groq encontrada (HERMES_GROQ_API_KEY ou .env da GAIA).")
+    if _contas is None or _contas.chaves != lista:
+        _contas = Contas(lista, espera_maxima=ESPERA_MAXIMA_S, rodadas=RODADAS)
+    return _contas
 
 
 def chamar_json(mensagens: list[dict], modelo: str, max_tokens: int = 4000, busca_web: bool = False) -> dict:
@@ -99,44 +88,11 @@ def chamar_json(mensagens: list[dict], modelo: str, max_tokens: int = 4000, busc
 
     Com `busca_web`, o modelo pesquisa na web antes de responder (ferramenta
     `browser_search` do gpt-oss no Groq); o modo JSON não vale junto com
-    ferramentas, então o JSON é extraído do texto."""
-    lista = chaves()
-    if not lista:
-        raise SemChaveLLM("Nenhuma chave do Groq encontrada (HERMES_GROQ_API_KEY ou .env da GAIA).")
+    ferramentas, então o JSON é extraído do texto. Todas as contas no limite
+    do dia: `LimiteDiario`."""
     corpo = {"model": modelo, "messages": mensagens, "temperature": 0.2, "max_tokens": max_tokens}
     if busca_web:
         corpo.update({"tools": [{"type": "browser_search"}], "tool_choice": "required"})
-    else:
-        corpo["response_format"] = {"type": "json_object"}
     if modelo.startswith(MODELOS_COM_RACIOCINIO):
         corpo["reasoning_effort"] = "low"
-    ultimo_erro = "sem resposta"
-    for rodada in range(RODADAS):
-        espera = 0.0
-        limites_diarios = 0
-        for chave in lista:
-            resposta = httpx.post(URL_GROQ, json=corpo, timeout=180 if busca_web else 90,
-                                  headers={"Authorization": f"Bearer {chave}"})
-            if resposta.status_code in (401, 403, 429, 500, 502, 503):
-                ultimo_erro = f"HTTP {resposta.status_code}"
-                if resposta.status_code == 429:
-                    espera = max(espera, _segundos(resposta.headers.get("Retry-After")))
-                    if "tokens per day" in resposta.text:
-                        limites_diarios += 1
-                continue
-            resposta.raise_for_status()
-            conteudo = resposta.json()["choices"][0]["message"]["content"] or ""
-            return extrair_json(conteudo) if busca_web else json.loads(conteudo)
-        if limites_diarios == len(lista):
-            raise LimiteDiario(f"Limite diário de tokens do {modelo} esgotado em todas as contas do HERMES")
-        # Todas no limite por minuto: espera o tempo pedido e tenta a rodada de novo.
-        if rodada < RODADAS - 1 and espera:
-            time.sleep(min(espera, ESPERA_MAXIMA_S))
-    raise RuntimeError(f"Groq indisponível em todas as contas ({ultimo_erro})")
-
-
-def _segundos(valor: str | None) -> float:
-    try:
-        return max(float(valor), 1.0)
-    except (TypeError, ValueError):
-        return 10.0
+    return contas().chat_json(corpo, timeout=180 if busca_web else 90)
