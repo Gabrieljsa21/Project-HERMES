@@ -15,7 +15,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Rotas | OSRM | OpenStreetMap | 3 |
 | Horários, dias de fechamento e reservas | Pesquisa na web pelo LLM (`browser_search` do `gpt-oss-120b`), com a URL da fonte por lugar (**em uso desde a 0.18.0**) | `opening_hours` do OpenStreetMap (a fazer) | 3 |
 | Hospedagem | Trivago MCP (preço real por datas, inclui anúncios do Airbnb) | Sem datas: diária média prevista da Trivago (`destination-price-trends`, **em uso desde a 0.29.0**) | 4 |
-| Passagens aéreas | Kiwi MCP | Skiplagged MCP: reserva da Kiwi, calendário para a estimativa sem datas e destino mais barato (**em uso desde a 0.29.0**) | 4 |
+| Passagens aéreas | Kiwi MCP (também a reserva do calendário do mês, 0.32.0) | Skiplagged MCP: reserva da Kiwi, calendário para a estimativa sem datas e destino mais barato (**em uso desde a 0.29.0**) | 4 |
 | Preço de hotel por mês (época mais barata) | Trivago MCP (`destination-price-trends`) | - | 2 |
 | Aeroportos (coordenadas) | `data/airport-coordinates.json` do travel-hacking-toolkit (MIT) | - | 3 |
 | Lugares curiosos | Atlas Obscura (raspador `atlas-obscura-api`) | - | 1 |

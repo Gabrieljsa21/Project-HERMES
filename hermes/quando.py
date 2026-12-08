@@ -21,7 +21,6 @@ import sqlite3
 from datetime import date, timedelta
 
 from hermes import banco, clima, edicoes, recomendacao
-from hermes.catalogo import distancia_km
 
 NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
              "outubro", "novembro", "dezembro"]

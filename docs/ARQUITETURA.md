@@ -100,7 +100,7 @@ Para cada evento curtido ou imperdível e cada janela dele (edição com datas o
 
 **Dia exato (0.31.0).** Temporada curta tem `datas` na config (`{"inicio": "04-29", "fim": "05-05"}`, que pode virar o ano como o ano-novo, ou `"carnaval"`, do sábado à quarta de cinzas pela Páscoa em `pascoa`). `periodos_da_temporada` dá os períodos no ano e no anterior; `temporadas_na_viagem` diz quais a janela da viagem pega e quais ela evita no mesmo mês. Plano com chegada passa por `_pelo_dia_exato`: tira o rótulo das listas do mês, desfaz o efeito que o mês inteiro carregava e põe de volta só se a viagem pega os dias, com a `justificativa` ("Pega:"/"Evita:"). O roteiro avisa do feriado ruim que cai nas datas dele. Os conflitos do mês continuam pelo mês.
 
-**Preço por mês (0.31.0).** `cotacoes.precos_por_mes` (`GET /api/viagens/{id}/precos-mes?meses=9,7,3`): a diária média prevista da Trivago na cidade base para os meses do ano da viagem que ainda não passaram (uma consulta) e, para até 4 meses pedidos, a ida mais barata do mês pelo calendário do Skiplagged em volta do dia 15. A tela pede os recomendados e o escolhido, depois de carregar o resto.
+**Preço por mês (0.31.0).** `cotacoes.precos_por_mes` (`GET /api/viagens/{id}/precos-mes?meses=9,7,3`): a diária média prevista da Trivago na cidade base para os meses do ano da viagem que ainda não passaram (uma consulta) e, para até 4 meses pedidos, a ida mais barata do mês pelo calendário do Skiplagged em volta do dia 15; se ele falha ou vem vazio, `ida_mais_barata_no_mes` busca na Kiwi com a janela do mês inteiro (`departureDate` a `departureDateTo`, cache `kiwi-mes:`). A tela pede os recomendados e o escolhido, depois de carregar o resto.
 
 ## Roteiro (`hermes/roteiro.py`)
 

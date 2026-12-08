@@ -295,6 +295,19 @@ def so_ida(conexao: sqlite3.Connection, origem: str, destino: str, dia: date, ad
     return resultado[:COMBINADOS], quando
 
 
+def ida_mais_barata_no_mes(conexao: sqlite3.Connection, origem: str, destino: str, primeiro: date, ultimo: date,
+                           buscar=chamar_mcp) -> int | None:
+    """Menor preço só de ida, em reais, saindo entre `primeiro` e `ultimo` (Kiwi, uma consulta com a
+    janela de datas): a reserva do calendário do Skiplagged em "Quando ir"."""
+    argumentos = {"flyFrom": origem, "flyTo": destino, "departureDate": primeiro.strftime("%d/%m/%Y"),
+                  "departureDateTo": ultimo.strftime("%d/%m/%Y"), "adults": 1, "currency": "BRL", "locale": "pt",
+                  "sort": "price"}
+    resposta, _ = _com_cache(conexao, "kiwi-mes:" + json.dumps(argumentos, sort_keys=True),
+                             lambda: buscar(URL_KIWI, "search-flight", argumentos))
+    precos = [round(p) for item in resposta.get("itineraries") or [] if (p := valor(item.get("price")))]
+    return min(precos) if precos else None
+
+
 def voos_volta_pela_ultima(conexao: sqlite3.Connection, consulta: dict, buscar=chamar_mcp) -> list[dict]:
     """Ida até a primeira base e volta saindo da última, em duas passagens só de ida. A Kiwi não
     busca ida e volta por cidades diferentes; aqui somam-se as mais baratas de cada trecho."""
@@ -383,7 +396,8 @@ def precos_por_mes(conexao: sqlite3.Connection, viagem_id: int, config_pais: dic
                    hoje: date | None = None, buscar=chamar_mcp) -> dict:
     """Para "Quando ir": a diária média prevista na cidade base em cada mês do ano da viagem que
     ainda não passou (Trivago, uma consulta) e a ida mais barata nos meses pedidos (calendário do
-    Skiplagged em volta do dia 15, só os dias daquele mês). Fonte que falha vira `erros`."""
+    Skiplagged em volta do dia 15, só os dias daquele mês; se ele falha ou vem vazio, a Kiwi com a
+    janela do mês inteiro). Fonte que falha vira `erros`."""
     hoje = hoje or date.today()
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
     saida = {"hotel": {}, "ida": {}, "erros": {}, "cidade": regiao["base_nome"]}
@@ -404,9 +418,19 @@ def precos_por_mes(conexao: sqlite3.Connection, viagem_id: int, config_pais: dic
         try:
             precos = [p for d, p in calendario_ida(conexao, consulta["origem"], consulta["destino"], dia, buscar).items()
                       if d[:7] == f"{dia:%Y-%m}"]
-        except Exception as erro:  # noqa: BLE001
-            saida["erros"]["ida"] = f"Calendário do Skiplagged indisponível agora ({type(erro).__name__})."
-            break
+        except Exception:  # noqa: BLE001
+            log.warning("Calendário do Skiplagged falhou para %s; tentando a Kiwi", f"{dia:%Y-%m}", exc_info=True)
+            precos = []
+        if not precos:
+            primeiro_dia = max(dia.replace(day=1), hoje)
+            ultimo_dia = (dia.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            try:
+                menor = ida_mais_barata_no_mes(conexao, consulta["origem"], consulta["destino"], primeiro_dia,
+                                               ultimo_dia, buscar)
+            except Exception as erro:  # noqa: BLE001
+                saida["erros"]["ida"] = f"Skiplagged e Kiwi indisponíveis agora ({type(erro).__name__})."
+                continue
+            precos = [menor] if menor else []
         if precos:
             saida["ida"][f"{dia:%Y-%m}"] = min(precos)
     return saida

@@ -4,6 +4,22 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-07
+
+### Adicionado
+
+- **Passagem do mês pela Kiwi** - a linha "Passagem (ida)" de "Quando ir" deixa de sumir quando o Skiplagged recusa a consulta ou não tem preço: a ida mais barata do mês sai da Kiwi, numa busca com a janela do mês inteiro (cache `kiwi-mes:`).
+- **Vigia no log** - cada passada diária grava uma linha INFO com o número de viagens futuras e de avisos novos, para saber pelo log se ela rodou.
+
+### Corrigido
+
+- **Python mínimo** - o `pyproject.toml` aceitava Python 3.11, mas `hermes/exportar.py` usa f-string que só existe no 3.12; agora exige 3.12, a versão do projeto.
+- Importação sem uso de `distancia_km` em `hermes/quando.py`.
+
+### Documentação
+
+- O `CLAUDE.md` explica como religar o HERMES de dentro de uma sessão sem cair na cópia privada do `%LOCALAPPDATA%` do app Claude.
+
 ## [0.31.0] - 2026-12-07
 
 ### Adicionado
