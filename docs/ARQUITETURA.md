@@ -41,7 +41,7 @@ O mesmo frontend roda na janela própria do HERMES (0.19.0+) e no celular pela r
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 20). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 21). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -122,7 +122,7 @@ O LLM pesquisa na web, em lotes de `LOTE` lugares curtidos, e devolve por lugar:
 
 ## Antes de ir (`hermes/antes.py`) e vigia (`hermes/vigia.py`)
 
-`antes.montar` junta os itens do roteiro com `reserva` (data: visita menos antecedência) e os itens gerais do país (`antes_de_ir`, data: chegada menos `dias_antes`), com a situação (`feito`, `agora`, `depois`). A vigia é uma thread do servidor (`main.py`), uma passada por dia: para cada viagem futura, `conferir_preco` (Kiwi, `preco_voo`, aviso quando o menor do dia fica abaixo de todos os dias anteriores da mesma consulta) e `conferir_prazos`. Avisos em `aviso`, únicos por (viagem, tipo, chave). `rodar_se_preciso` guarda o dia da última passada sob uma trava, e a thread e a rota `POST /api/vigia` passam por ela. A GAIA chama essa rota uma vez por dia (o que também sobe o HERMES), manda para o Discord os avisos de preço com `discord_em` nulo (`pendentes_discord`) e marca cada um em `POST /api/avisos/{id}/discord`.
+`antes.montar` junta os itens do roteiro com `reserva` (data: visita menos antecedência) e os itens gerais do país (`antes_de_ir`, data: chegada menos `dias_antes`), com a situação (`feito`, `agora`, `depois`). A vigia é uma thread do servidor (`main.py`), uma passada por dia: para cada viagem futura, `conferir_preco` (Kiwi, `preco_voo`, aviso quando o menor do dia fica abaixo de todos os dias anteriores da mesma consulta) e `conferir_prazos`. Avisos em `aviso`, únicos por (viagem, tipo, chave). `rodar_se_preciso` guarda o dia da última passada sob uma trava, e a thread e a rota `POST /api/vigia` passam por ela. A GAIA chama essa rota uma vez por dia (o que também sobe o HERMES), manda para a Caixa de Avisos os avisos com `discord_em` nulo (`pendentes_discord`) e marca cada um em `POST /api/avisos/{id}/discord`. Cada aviso leva também `fala` (esquema 21): a frase curta que a Gala fala, com o valor em "4.200 reais" (o "R$" a voz lê letra por letra), sem código de aeroporto e com a data por extenso; aviso antigo sem a frase devolve o texto. Quais tipos a Gala fala é escolha do card "Viagens" em Notificações, na GAIA.
 
 ## Destinos vigiados (`hermes/destinos.py`)
 
@@ -270,7 +270,7 @@ Frankfurter (Banco Central Europeu) como taxa de referência. O orçamento usa o
 | `GET /api/avisos`, `POST /api/avisos/{id}/lido` | Avisos não lidos (`viagem` opcional); dispensa um aviso |
 | `GET /api/mais-barato?origem=&ida=&dias=` | Destinos com a passagem mais barata (Skiplagged), sem país escolhido |
 | `GET /api/destinos`, `PUT /api/destinos/{id}` | Destinos vigiados sem data, com o preço do último dia e o recorde; liga ou desliga um (`{"ativo": bool}`) |
-| `POST /api/vigia`, `POST /api/avisos/{id}/discord` | Roda a vigia do dia, se ainda não rodou, e devolve os avisos de preço ainda não enviados ao Discord; marca um como enviado (usadas pela GAIA) |
+| `POST /api/vigia`, `POST /api/avisos/{id}/discord` | Roda a vigia do dia, se ainda não rodou, e devolve os avisos (com `texto`, `fala` e `link`) ainda não enviados à GAIA; marca um como enviado (usadas pela GAIA) |
 | `GET /api/endereco` | Endereço do HERMES na rede local |
 | `GET /api/viagens/{id}/hospedagem` | Fase 4: hotéis, passagens, custos locais e orçamento em faixa |
 | `PUT /api/viagens/{id}/escolha` | `{"tipo": "hotel"|"voo", "item": {...}|null, "base": 0}` (`base`: de qual base é o hotel) |

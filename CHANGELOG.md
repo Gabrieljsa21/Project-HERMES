@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-07
+
+### Adicionado
+
+- **Frase falada nos avisos** - cada aviso de passagem, de destino vigiado e de prazo leva `fala`, uma frase curta para a Gala falar ("A passagem da viagem Japão chegou ao menor preço já visto: 4.200 reais."), sem "R$", código de aeroporto nem data em número. A GAIA 0.202.0 fala o tipo que estiver com Falar ligado no card "Viagens" de Notificações. Esquema 21 (`aviso.fala`).
+
+### Corrigido
+
+- **Versão em `/api/saude`** - `hermes/__init__.py` guardava a versão à mão e parou na 0.31.0; agora ela sai do pacote instalado, que lê o `pyproject.toml`.
+
 ## [0.34.0] - 2026-12-07
 
 ### Adicionado

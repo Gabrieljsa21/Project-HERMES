@@ -204,6 +204,9 @@ def test_vigia_avisa_prazo_uma_vez_e_queda_de_preco(catalogo):
     pendentes = vigia.pendentes_discord(catalogo)
     assert [p["tipo"] for p in pendentes] == ["prazo", "preco", "preco"]
     assert "já visto, R$ 9.800" in pendentes[1]["texto"] and "já visto, R$ 9.000" in pendentes[2]["texto"]
+    # A frase que a Gala fala: sem "R$", código de aeroporto nem data em número.
+    assert "menor preço já visto: 9.800 reais." in pendentes[1]["fala"] and "R$" not in pendentes[1]["fala"]
+    assert pendentes[0]["fala"].endswith("Comprar a passagem até 20 de abril.")
     vigia.marcar_enviado_discord(catalogo, pendentes[0]["id"])
     assert len(vigia.pendentes_discord(catalogo)) == 2
     vigia.marcar_lido(catalogo, vigia.avisos(catalogo, 1)[0]["id"])

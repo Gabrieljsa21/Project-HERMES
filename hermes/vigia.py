@@ -35,7 +35,7 @@ _ultima_rodada: dict[str, date | None] = {"dia": None}
 
 
 def avisar(conexao: sqlite3.Connection, viagem_id: int | None, tipo: str, chave: str, texto: str,
-           link: str | None = None, alvo_id: int | None = None) -> bool:
+           link: str | None = None, alvo_id: int | None = None, fala: str | None = None) -> bool:
     """Cria o aviso; False se já existia um igual (mesma viagem ou destino vigiado, tipo e chave)."""
     with banco.trava:
         existe = conexao.execute(
@@ -44,15 +44,16 @@ def avisar(conexao: sqlite3.Connection, viagem_id: int | None, tipo: str, chave:
         if existe:
             return False
         conexao.execute(
-            "INSERT INTO aviso (viagem_id, alvo_id, tipo, chave, texto, link, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (viagem_id, alvo_id, tipo, chave, texto, link, datetime.now().isoformat(timespec="seconds")))
+            "INSERT INTO aviso (viagem_id, alvo_id, tipo, chave, texto, link, criado_em, fala) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (viagem_id, alvo_id, tipo, chave, texto, link, datetime.now().isoformat(timespec="seconds"), fala))
         conexao.commit()
         return True
 
 
 # Nome de quem gerou o aviso: a viagem ou o destino vigiado.
 _ORIGEM = ("SELECT a.id, a.viagem_id, a.alvo_id, COALESCE(v.nome, d.nome) AS viagem, a.tipo, a.texto, a.link, "
-           "a.criado_em FROM aviso a LEFT JOIN viagem v ON v.id = a.viagem_id LEFT JOIN alvo_preco d ON d.id = a.alvo_id ")
+           "a.criado_em, COALESCE(a.fala, a.texto) AS fala FROM aviso a LEFT JOIN viagem v ON v.id = a.viagem_id LEFT JOIN alvo_preco d ON d.id = a.alvo_id ")
 
 
 def avisos(conexao: sqlite3.Connection, viagem_id: int | None = None) -> list[dict]:
@@ -86,6 +87,10 @@ def _reais(valor: int) -> str:
     return f"R$ {valor:,.0f}".replace(",", ".")
 
 
+MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+         "novembro", "dezembro")
+
+
 def _viagens_futuras(conexao: sqlite3.Connection, hoje: date) -> list[dict]:
     with banco.trava:
         return [dict(l) for l in conexao.execute(
@@ -113,8 +118,10 @@ def conferir_preco(conexao: sqlite3.Connection, viagem: dict, config_pais: dict,
     ida, volta = consulta["ida"].strftime("%d/%m"), consulta["volta"].strftime("%d/%m")
     texto = (f"{viagem['nome']}: passagem de {consulta['origem']} para {consulta['destino']} ({ida} a {volta}) "
              f"no menor preço já visto, {_reais(atual)} (antes: {_reais(min(anteriores))}).")
+    fala = f"A passagem da viagem {viagem['nome']} chegou ao menor preço já visto: {destinos.reais_falados(atual)}."
     link = min(lista, key=lambda v: v["preco"]).get("link")
-    return texto if avisar(conexao, viagem["id"], "preco", f"{hoje.isoformat()}:{atual}", texto, link) else None
+    return texto if avisar(conexao, viagem["id"], "preco", f"{hoje.isoformat()}:{atual}", texto, link,
+                           fala=fala) else None
 
 
 def conferir_prazos(conexao: sqlite3.Connection, viagem: dict, config_pais: dict, hoje: date) -> list[str]:
@@ -128,7 +135,10 @@ def conferir_prazos(conexao: sqlite3.Connection, viagem: dict, config_pais: dict
                  else f"{viagem['nome']}: {item['nome']}, até {quando}.")
         if item["texto"]:
             texto += f" {item['texto']}"
-        if avisar(conexao, viagem["id"], "prazo", item["chave"], texto, item["url"]):
+        dia = f"{int(item['data'][8:10])} de {MESES[int(item['data'][5:7]) - 1]}"
+        fala = (f"Viagem {viagem['nome']}: já dá para reservar {item['nome']}." if item["tipo"] == "reserva"
+                else f"Viagem {viagem['nome']}: {item['nome']} até {dia}.")
+        if avisar(conexao, viagem["id"], "prazo", item["chave"], texto, item["url"], fala=fala):
             novos.append(texto)
     return novos
 
@@ -157,8 +167,8 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
             except Exception:  # noqa: BLE001  (Overpass fora do ar: tenta de novo amanhã)
                 log.warning("OSM da viagem %s não importado", viagem["id"], exc_info=True)
     # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
-    novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link: avisar(
-        conexao, None, "preco", chave, texto, link, alvo_id=alvo_id), buscar)
+    novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link, fala=None: avisar(
+        conexao, None, "preco", chave, texto, link, alvo_id=alvo_id, fala=fala), buscar)
     log.info("Vigia de %s: %s viagens futuras, %s avisos novos", hoje.isoformat(),
              len(_viagens_futuras(conexao, hoje)), len(novos))
     return novos
