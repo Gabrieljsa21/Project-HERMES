@@ -106,17 +106,15 @@ def test_rodada_respeita_o_teto(catalogo, groq_falso, monkeypatch):
     assert len(traducao.pendentes(catalogo, "JP")) == 1
 
 
-class _Resposta:
-    def __init__(self, status, texto="", retry_after="5"):
-        self.status_code, self.text, self.headers = status, texto, {"Retry-After": retry_after}
-
-
 def test_chamar_json_desiste_no_limite_diario_sem_esperar(monkeypatch):
+    from hermes import contas_groq
+
     chamadas = []
     monkeypatch.setattr(llm, "chaves", lambda: ["a", "b"])
-    monkeypatch.setattr(llm.time, "sleep", lambda s: chamadas.append(("dormiu", s)))
-    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: chamadas.append("post") or _Resposta(
-        429, "Rate limit reached ... on tokens per day (TPD)"))
+    monkeypatch.setattr(llm, "_contas", None)
+    monkeypatch.setattr(contas_groq.time, "sleep", lambda s: chamadas.append(("dormiu", s)))
+    monkeypatch.setattr(contas_groq, "enviar", lambda *a: chamadas.append("post") or contas_groq.Resposta(
+        429, "Rate limit reached ... on tokens per day (TPD)", {"retry-after": "5"}))
     with pytest.raises(llm.LimiteDiario):
         llm.chamar_json([], "openai/gpt-oss-120b")
     assert chamadas == ["post", "post"]
