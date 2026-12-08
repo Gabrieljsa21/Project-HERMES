@@ -13,7 +13,6 @@ Critério do MVP ainda não confirmado:
 
 - **JR Pass no orçamento** - o passe só entra no custo quando a soma dos trechos longos de trem (entre bases e bate-voltas, pela tabela `trens`) passa o preço dele; hoje `entre_bases` cobra por km. Complexidade: média. Status: não iniciado.
 - **Avisos falados pela Gala** - passagem e prazo já chegam à Caixa de Avisos da GAIA (GAIA 0.154.0); falta a Gala falar os importantes. Complexidade: média. Status: não iniciado.
-- **OSM como segundo provedor de lugares** - a pesquisa por tema já acha no Nominatim o que o Wikidata não tem (26 lugares hoje). Falta importar por região os lugares menos famosos, sem os 6 artigos na Wikipedia, nunca durante o swipe. Complexidade: média. Status: parcial.
 
 ## Prioridade baixa
 

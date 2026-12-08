@@ -6,7 +6,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 
 | Categoria | Principal | Complementar | Fase |
 |---|---|---|---|
-| Atrações | Wikidata (**em uso** desde a 0.2.0) | OpenStreetMap, OpenTripMap (a fazer) | 1 |
+| Atrações | Wikidata (**em uso** desde a 0.2.0) | OpenStreetMap / Overpass por região (**em uso** desde a 0.34.0); OpenTripMap (a fazer) | 1 |
 | Cidades e regiões | Wikidata (**em uso**) | - | 1 |
 | Resumos | Wikivoyage en e pt, resumido por IA (**em uso desde a 0.7.0**); Wikipedia pt, en, es, it, fr, de, nessa ordem (**em uso**) | Descrição curta do Wikidata (**em uso**) | 1 |
 | Fotos | Wikimedia Commons (**em uso**) | - | 1 |
@@ -32,7 +32,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 - **Open-Meteo (arquivo histórico):** em uso desde a 0.9.0 para o clima de cada mês (máxima e mínima médias, chuva do mês) na cidade base, média de 2015 a 2024. CC BY 4.0, sem chave, uma consulta por ponto, guardada em `clima_mensal`.
 - **Temporadas do Japão:** curadas à mão em `config/paises.json` a partir da JNTO (japan.travel): florada das cerejeiras, Golden Week, estação das chuvas, tufões, Obon, folhas de outono, ano-novo.
 
-- **OpenStreetMap / Overpass:** importar e guardar em cache por região. Nunca consultar o Overpass durante o swipe: os servidores públicos têm política de uso e não garantem disponibilidade.
+- **OpenStreetMap / Overpass:** importa por região, uma consulta por base da viagem (`hermes/osm.py`), guardada no catálogo e refeita a cada 60 dias. Nunca consultar o Overpass durante o swipe: os servidores públicos têm política de uso e não garantem disponibilidade. A consulta usa caixa (`bbox`) e um filtro por chave; com `around` e um filtro por etiqueta, Tóquio passava do tempo do servidor (120 s). Quando o servidor desiste, ele responde 200 com o erro em `remark`: isso conta como falha.
 - **Wikidata:** fonte da chave persistente (`wikidata:Q...`) sempre que o lugar tiver QID. Licença CC0. O serviço SPARQL corta consultas longas (cerca de 60 s) e devolve 429 para consultas seguidas; ver a estratégia de três passos em [ARQUITETURA.md](ARQUITETURA.md#provedor-de-lugares-do-wikidata). A cobertura de gastronomia é fraca (3 lugares no Japão).
 - **OpenStreetMap / Nominatim:** confirma e localiza lugares que o Wikidata não tem (lojas, fliperamas, cafés). Licença ODbL; política de uso pede User-Agent identificável e no máximo 1 consulta por segundo. Não traz foto nem descrição; o card usa a frase do LLM marcada como gerada por IA. Não diz se o lugar continua aberto (o J-World Tokyo, fechado, ainda aparece).
 - **Wikipedia:** resumo de 3 frases (`prop=extracts`), CC BY-SA 4.0, com o link do artigo nos créditos do card. No Japão (2026-11-03): 227 resumos em português, 406 em inglês, 8 em espanhol, francês, italiano ou alemão, 2 pela descrição curta do Wikidata e 1 lugar sem texto em fonte aberta nenhuma.

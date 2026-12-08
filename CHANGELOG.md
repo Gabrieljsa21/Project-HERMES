@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-07
+
+### Adicionado
+
+- **Lugares do OpenStreetMap por região** - ao escolher ou trocar as bases da viagem, o HERMES busca em segundo plano no Overpass, numa caixa de 25 km em volta de cada base, o que o Wikidata deixou de fora: museus pequenos, mirantes, jardins, castelos, onsen, zoológicos e aquários, e templos, santuários e ruínas com artigo na Wikipedia. Entram no deck depois dos famosos, até 200 por base, um tipo de cada vez; o que fica dentro de um parque temático conhecido (os brinquedos da Disney) e o que o catálogo já tem saem. A vigia diária refaz a região de cada viagem futura a cada 60 dias. Em Tóquio, 168 lugares novos. Ligado por país em `osm_regiao` (`config/paises.json`); rotas `POST` e `GET /api/viagens/{id}/osm`.
+
 ## [0.33.0] - 2026-12-07
 
 ### Adicionado
