@@ -90,6 +90,7 @@ export type ItemRoteiro = {
   travado: boolean
   data_fixa: boolean
   horario: string | null
+  hora?: string | null
   fecha: number[]
   melhor: number[]
   reserva: boolean

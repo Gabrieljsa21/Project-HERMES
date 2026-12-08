@@ -147,3 +147,49 @@ def test_sem_sugestao_quando_ja_esta_bom():
     bases = [_base("A", 3), _base("B", 3)]
     assert roteiro.sugerir_bases(bases, [_item(0, 6), _item(1, 6)], date(2027, 7, 10), 6) is None
     assert roteiro.sugerir_bases([_base("A", 6)], [_item(0, 6)], date(2027, 7, 10), 6) is None
+
+
+def _lugar(nome, lat, lon, horas=1.0, horario=None, tipo=None):
+    return {"nome": nome, "latitude": lat, "longitude": lon, "horas": horas, "horario": horario, "tipo": tipo}
+
+
+def test_ordem_do_dia_respeita_o_horario():
+    # O mercado só funciona de manhã e o bar só à tarde: mesmo mais longe, o mercado vai primeiro.
+    bar = _lugar("Bar", 35.0, 139.0, horario="15:00-23:00")
+    mercado = _lugar("Mercado", 35.05, 139.05, horario="05:00-11:00")
+    templo = _lugar("Templo", 35.01, 139.01)
+    ordem, chegadas, fora = roteiro.ordenar_dia([bar, templo, mercado], 9.0)
+    assert ordem[0]["nome"] == "Mercado" and ordem[-1]["nome"] == "Bar"
+    assert not fora and chegadas[0] == 9.0 and chegadas[-1] >= 15.0      # espera o bar abrir
+    _, _, fora = roteiro.ordenar_dia([_lugar("Museu", 35, 139, horas=3, horario="09:00-10:00")], 9.0)
+    assert not fora                                                        # visita encurta até fechar
+    _, _, fora = roteiro.ordenar_dia([_lugar("Museu", 35, 139, horario="09:00-10:00")], 11.0)
+    assert [i["nome"] for i in fora] == ["Museu"]
+
+
+def test_ordem_do_dia_com_muitos_lugares_usa_2_opt():
+    lugares = [_lugar(f"L{n}", 35 + (n % 2) * 0.1, 139 + n * 0.01) for n in range(9)]
+    ordem, _, _ = roteiro.ordenar_dia(lugares, 9.0)
+    assert sorted(i["nome"] for i in ordem) == sorted(i["nome"] for i in lugares)
+    assert roteiro._agenda(ordem, 9.0)[1] <= roteiro._agenda(lugares, 9.0)[1]
+
+
+def test_janela_e_minutos_de_trem():
+    assert roteiro._janela("10:00-17:30") == (10.0, 17.5)
+    assert roteiro._janela("18:00-02:00") == (18.0, 26.0)
+    assert roteiro._janela(None) is None and roteiro._janela("sempre") is None
+    config = {"trens": [["Tóquio", "Quioto", 135], ["Quioto", "Nara", 45]]}
+    assert roteiro.minutos_de_trem(config, "Quioto", "Tóquio") == 135
+    assert roteiro.minutos_de_trem(config, "quioto", "NARA") == 45
+    assert roteiro.minutos_de_trem(config, "Tóquio", "Nara") is None
+
+
+def test_mergulho_fica_longe_da_partida_e_da_altitude(catalogo):
+    _viagem(catalogo, dias=4)
+    catalogo.execute("INSERT INTO atracao_tema (chave, tema) VALUES ('exemplo:9', 'mergulho')")   # Shibuya
+    catalogo.commit()
+    rec.reagir(catalogo, 1, "exemplo:9", "curtir")
+    resultado = roteiro.montar(catalogo, 1, {})
+    dia = next(d["numero"] for d in resultado["dias"] if any(i["nome"] == "Cruzamento de Shibuya" for i in d["itens"]))
+    assert dia <= 2                                                         # 4 dias: nada no 3 nem no 4
+    assert all("hora" in i for d in resultado["dias"] for i in d["itens"])
