@@ -356,6 +356,7 @@ CREATE TABLE IF NOT EXISTS aviso (
     criado_em TEXT NOT NULL,
     lido INTEGER NOT NULL DEFAULT 0,
     discord_em TEXT,                      -- quando a GAIA mandou para o Discord (só avisos de preço)
+    fala TEXT,                            -- frase curta que a Gala fala (sem código de aeroporto nem data)
     UNIQUE (viagem_id, tipo, chave)
 );
 

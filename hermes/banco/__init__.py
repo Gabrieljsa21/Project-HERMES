@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hermes.config import CAMINHO_BANCO
 
-VERSAO_ESQUEMA = 20
+VERSAO_ESQUEMA = 21
 _ARQUIVO_ESQUEMA = Path(__file__).with_name("esquema.sql")
 
 # Passos para levar um banco da versão anterior até a chave do dicionário.
@@ -59,6 +59,8 @@ MIGRACOES = {
     19: [],  # tabela `traducao_falha`: nova, já criada pelo CREATE TABLE IF NOT EXISTS do esquema
     # Lugares do OpenStreetMap em volta das bases: quando a região da viagem foi importada.
     20: ["ALTER TABLE viagem ADD COLUMN osm_em TEXT"],
+    # A Gala fala o aviso: frase curta, sem código de aeroporto nem data em número.
+    21: ["ALTER TABLE aviso ADD COLUMN fala TEXT"],
 }
 
 # A API atende cada pedido numa thread e a importação roda em outra; todo

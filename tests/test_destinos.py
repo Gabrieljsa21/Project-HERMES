@@ -80,6 +80,7 @@ def test_avisa_so_abaixo_do_menor_total_ja_registrado(conexao, monkeypatch):
     assert sp["dias_acompanhados"] == 4
     pendentes = vigia.pendentes_discord(conexao)
     assert [(p["viagem"], p["alvo_id"], p["viagem_id"]) for p in pendentes] == [("São Paulo", 2, None)]
+    assert pendentes[0]["fala"] == "São Paulo chegou ao menor custo já visto: 620 reais, com a passagem."
     # Desligado, o destino não é mais buscado.
     destinos.ativar(conexao, 2, False)
     assert _dia(conexao, 5, {("CNF", "SAO"): 10}, monkeypatch) == []

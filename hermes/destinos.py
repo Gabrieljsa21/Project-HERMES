@@ -32,6 +32,12 @@ from hermes.config import CAMINHO_ORIGENS, CAMINHO_ORIGENS_EXEMPLO
 
 log = logging.getLogger(__name__)
 
+
+def reais_falados(valor: int) -> str:
+    """O valor como a Gala fala: "4.200 reais" (o "R$" a voz lê letra por letra)."""
+    return f"{valor:,.0f} reais".replace(",", ".")
+
+
 def carregar_origens(caminho: Path | None = None) -> dict:
     """IATA -> {nome, ida_volta (R$), horas (por trecho), como, trem?}. Origem sem dado custa 0.
     `trem` (BH): {por_trecho, como, ida_voo_entre, volta_chega_entre}, ver `_trajeto`."""
@@ -180,11 +186,12 @@ def conferir(conexao: sqlite3.Connection, alvo: dict, hoje: date, buscar=cotacoe
         conta += f" + {achado['terra_como'] or 'trajeto até o aeroporto'} {_reais(achado['terra'])}"
     texto = (f"{alvo['nome']}: {', '.join(partes)}. Menor custo já visto: {_reais(achado['total'])} "
              f"({conta}). Antes: {_reais(min(anteriores))}.")
-    return {"texto": texto, "link": achado["link"], "chave": f"{hoje.isoformat()}:{achado['total']}"}
+    fala = f"{alvo['nome']} chegou ao menor custo já visto: {reais_falados(achado['total'])}, com a passagem."
+    return {"texto": texto, "link": achado["link"], "chave": f"{hoje.isoformat()}:{achado['total']}", "fala": fala}
 
 
 def rodar(conexao: sqlite3.Connection, hoje: date, avisar, buscar=cotacoes.chamar_mcp) -> list[str]:
-    """Confere os destinos ativos. `avisar(alvo_id, chave, texto, link)` grava o aviso e devolve
+    """Confere os destinos ativos. `avisar(alvo_id, chave, texto, link, fala)` grava o aviso e devolve
     True se ele é novo. Devolve os textos dos avisos novos."""
     novos = []
     origens = carregar_origens()
@@ -194,6 +201,6 @@ def rodar(conexao: sqlite3.Connection, hoje: date, avisar, buscar=cotacoes.chama
         except Exception:  # noqa: BLE001  (Kiwi fora do ar num destino não para os outros)
             log.warning("Destino %s não conferido", alvo["nome"], exc_info=True)
             continue
-        if aviso and avisar(alvo["id"], aviso["chave"], aviso["texto"], aviso["link"]):
+        if aviso and avisar(alvo["id"], aviso["chave"], aviso["texto"], aviso["link"], aviso["fala"]):
             novos.append(aviso["texto"])
     return novos
