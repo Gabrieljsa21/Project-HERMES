@@ -41,7 +41,7 @@ O mesmo frontend roda na janela própria do HERMES (0.19.0+) e no celular pela r
 
 ## Banco (SQLite)
 
-Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 19). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
+Arquivo: `data/hermes.db` (fora do git). Esquema em `hermes/banco/esquema.sql`, versão em `versao_esquema` (hoje 20). `ALTER TABLE ... ADD COLUMN` de uma migração é pulado quando a coluna já existe (tabela que nasceu nova pelo esquema num banco antigo). Banco novo nasce na versão atual; banco antigo sobe pelos passos de `MIGRACOES` em `hermes/banco/__init__.py`. Toda leitura e escrita passa pela `banco.trava` (a API atende em várias threads e a importação roda em outra).
 
 Três camadas, para que atualizar uma fonte nunca destrua o que é do usuário:
 
@@ -212,6 +212,16 @@ Erros conhecidos: a confirmação descarta itens cuja classe desce de desastre, 
 
 `pesquisa_tema` marca o que já foi pesquisado por país; `pesquisar_pendentes` faz só o que falta. Roda como tarefa em segundo plano (`Importacoes.pesquisar_temas`, chave `<país>/temas`), disparada ao abrir o deck e ao salvar interesses. Para quando todas as contas batem o limite diário do Groq.
 
+## Lugares do OpenStreetMap por região (`hermes/osm.py`)
+
+O corte de `minimo_sitelinks` (6 artigos no Japão) deixa de fora o museu pequeno, o mirante e o onsen do bairro. Com `osm_regiao` no país, a viagem com bases ganha a tarefa `viagem/<id>/osm` ao ser criada ou quando a lista de bases muda (`osm_em` volta a nulo), e a vigia refaz a de cada viagem futura depois de `VALIDADE_DIAS` (60).
+
+- Uma consulta ao Overpass por base: caixa de `RAIO_KM` (25 km), um filtro por chave com os valores de `ETIQUETAS`. Atração genérica, sítio arqueológico, ruína, pico e templo só com a tag `wikipedia` (`SO_COM_WIKIPEDIA`): Tóquio tem 2.700 templos com Wikidata. Galeria ficou de fora (são lojas de arte).
+- Tudo o que está dentro de um parque temático com Wikidata sai na própria consulta (`map_to_area` e diferença de conjuntos), e o parque fica: sem isso, cada brinquedo da Disney virava um card.
+- Sai o que fechou (`fechado_no_osm`) e o que o catálogo já tem: o mesmo `wikidata:Q` da tag ou um nome contido no outro a menos de 300 m (`novos`).
+- Popularidade 1 com artigo e 0,3 sem (os do Wikidata têm a contagem de artigos), por isso entram no fim do deck. Até `MAXIMO_POR_BASE` (200), os com artigo primeiro e, em cada faixa, um de cada etiqueta por vez.
+- Grava por `catalogo.gravar_lugares` com fonte `openstreetmap` (ODbL) e marca `viagem.osm_em` (esquema 20). Resposta com erro em `remark` levanta `ErroOverpass` e não marca a data.
+
 ## Fluxo de extração de eventos (Fase 2)
 
 O LLM é extrator, nunca fonte de verdade:
@@ -253,6 +263,7 @@ Frankfurter (Banco Central Europeu) como taxa de referência. O orçamento usa o
 | `PUT /api/viagens/{id}/roteiro/{chave}` | `{"dia": n}` trava no dia, `0` tira, nulo volta ao automático |
 | `PUT /api/viagens/{id}/datas` | Data de chegada (define também o mês e o ano) e cidade de saída |
 | `POST`/`GET /api/viagens/{id}/praticos` | Começa e acompanha a pesquisa de dias de fechamento, horários e reservas |
+| `POST`/`GET /api/viagens/{id}/osm` | Refaz e acompanha a importação do OpenStreetMap em volta das bases (começa sozinha ao criar a viagem ou trocar as bases) |
 | `GET /api/viagens/{id}/antes`, `PUT /api/viagens/{id}/antes/{chave}` | Lista "Antes de ir"; marca um item (`{"feito": bool}`) |
 | `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml` ou `html` |
 | `PUT /api/viagens/{id}/alerta` | Liga ou desliga o alerta de preço (`{"ativo": bool}`) |

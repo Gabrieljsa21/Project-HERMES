@@ -129,7 +129,8 @@ CREATE TABLE IF NOT EXISTS viagem (
     hospedagem TEXT,                            -- JSON do hotel escolhido
     voo TEXT,                                   -- JSON da passagem escolhida
     noturno INTEGER NOT NULL DEFAULT 0,         -- "Sou da noite": o roteiro ganha um bloco da noite por dia
-    alerta_preco INTEGER NOT NULL DEFAULT 1     -- avisa quando a passagem das datas escolhidas cair
+    alerta_preco INTEGER NOT NULL DEFAULT 1,    -- avisa quando a passagem das datas escolhidas cair
+    osm_em TEXT                                 -- data da importação do OpenStreetMap em volta das bases
 );
 
 -- Outras bases da viagem, depois da cidade base (`viagem.cidade_base`, a primeira): a viagem

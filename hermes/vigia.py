@@ -23,7 +23,7 @@ import threading
 import time
 from datetime import date, datetime
 
-from hermes import antes, banco, cotacoes, destinos
+from hermes import antes, banco, cotacoes, destinos, osm
 
 log = logging.getLogger(__name__)
 
@@ -151,6 +151,11 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
             novos += conferir_prazos(conexao, viagem, config_pais, hoje)
         except Exception:  # noqa: BLE001
             log.warning("Prazos da viagem %s não conferidos", viagem["id"], exc_info=True)
+        if config_pais.get("osm_regiao") and osm.precisa(conexao, viagem["id"], hoje):
+            try:
+                osm.importar_regiao(conexao, viagem["id"])
+            except Exception:  # noqa: BLE001  (Overpass fora do ar: tenta de novo amanhã)
+                log.warning("OSM da viagem %s não importado", viagem["id"], exc_info=True)
     # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
     novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link: avisar(
         conexao, None, "preco", chave, texto, link, alvo_id=alvo_id), buscar)

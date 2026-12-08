@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import (__version__, antes, banco, cotacoes, destinos, edicoes, exportar, llm, pratico, quando,
+from hermes import (__version__, antes, banco, cotacoes, destinos, edicoes, exportar, llm, osm, pratico, quando,
                     recomendacao, roteiro, temas, vigia)
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, PORTA, carregar_paises
@@ -118,6 +118,13 @@ def criar_app(
             existe = conexao.execute("SELECT 1 FROM cidade WHERE chave = ? AND pais = ?", (chave, pais)).fetchone()
         if not existe:
             raise HTTPException(422, f"Cidade não encontrada no país: {chave}")
+
+    def importar_osm_se_preciso(viagem_id: int) -> None:
+        """Lugares do OpenStreetMap em volta das bases, em segundo plano, se o país usa o OSM
+        (`osm_regiao` em `config/paises.json`) e a região ainda não foi importada."""
+        regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
+        if regiao["bases"] and paises.get(regiao["pais"], {}).get("osm_regiao") and osm.precisa(conexao, viagem_id):
+            importacoes.conferir_osm(viagem_id)
 
     def gravar_bases(viagem_id: int, pais: str, corpo: Regiao) -> None:
         """Troca as bases extras da viagem pelas do pedido (dentro da trava de quem chama)."""
@@ -311,6 +318,7 @@ def criar_app(
             ).lastrowid
             gravar_bases(viagem_id, corpo.pais, corpo)
             conexao.commit()
+        importar_osm_se_preciso(viagem_id)
         return obter_viagem(viagem_id)
 
     @app.patch("/api/viagens/{viagem_id}")
@@ -318,6 +326,7 @@ def criar_app(
         """Troca dias, cidade base e raio. Cidade base vazia volta ao país todo."""
         viagem = exigir_viagem(viagem_id)
         exigir_cidade(viagem["pais"], corpo.cidade_base)
+        bases_antes = [b["cidade"] for b in recomendacao.regiao_da_viagem(conexao, viagem_id)["bases"]]
         with banco.trava:
             conexao.execute(
                 "UPDATE viagem SET dias = ?, cidade_base = ?, raio_km = ?, ano = ? WHERE id = ?",
@@ -328,6 +337,11 @@ def criar_app(
             else:
                 gravar_bases(viagem_id, viagem["pais"], corpo)
             conexao.commit()
+        if [b["cidade"] for b in recomendacao.regiao_da_viagem(conexao, viagem_id)["bases"]] != bases_antes:
+            with banco.trava:
+                conexao.execute("UPDATE viagem SET osm_em = NULL WHERE id = ?", (viagem_id,))
+                conexao.commit()
+        importar_osm_se_preciso(viagem_id)
         return obter_viagem(viagem_id)
 
     @app.delete("/api/viagens/{viagem_id}")
@@ -521,6 +535,19 @@ def criar_app(
     def estado_praticos(viagem_id: int):
         exigir_viagem(viagem_id)
         return importacoes.estado(f"viagem/{viagem_id}/praticos")
+
+    @app.post("/api/viagens/{viagem_id}/osm")
+    def conferir_osm(viagem_id: int):
+        """Refaz (em segundo plano) a importação do OpenStreetMap em volta das bases da viagem."""
+        exigir_viagem(viagem_id)
+        if recomendacao.regiao_da_viagem(conexao, viagem_id)["bases"]:
+            importacoes.conferir_osm(viagem_id)
+        return importacoes.estado(f"viagem/{viagem_id}/osm")
+
+    @app.get("/api/viagens/{viagem_id}/osm")
+    def estado_osm(viagem_id: int):
+        exigir_viagem(viagem_id)
+        return importacoes.estado(f"viagem/{viagem_id}/osm")
 
     @app.get("/api/viagens/{viagem_id}/antes")
     def antes_de_ir(viagem_id: int):

@@ -72,6 +72,13 @@ class Importacoes:
                                                                  progresso),
                              "Horários e reservas conferidos")
 
+    def conferir_osm(self, viagem_id: int) -> bool:
+        """Lugares do OpenStreetMap em volta de cada base da viagem (Overpass)."""
+        from hermes import osm
+        return self._iniciar(f"viagem/{viagem_id}/osm",
+                             lambda progresso: {"gravados": osm.importar_regiao(self.conexao, viagem_id, progresso)},
+                             "Lugares do OpenStreetMap importados")
+
     def pesquisar_temas(self, pais: str) -> bool:
         """Pesquisa dos principais pontos e dos temas de interesse que faltam no país."""
         return self._iniciar(f"{pais}/temas",
