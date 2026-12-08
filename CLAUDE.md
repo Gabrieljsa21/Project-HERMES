@@ -27,6 +27,6 @@ O padrão de texto, versão e git está em `../Project-GAIA/docs/PADRAO_PROJETOS
 
 ## Reiniciar depois de mesclar
 
-Python não recarrega código. Encerrar o processo `hermes.main` (servidor e vigia) e a janela, e abrir de novo por `iniciar_hermes.bat` ou pelo botão da GAIA. O `iniciar_hermes.bat` só recompila o frontend quando `frontend/dist` não existe: depois de mudar o frontend, rodar `npm run build` antes. Conferir com `GET /api/saude`.
+Python não recarrega código. Encerrar o servidor com `POST http://127.0.0.1:8790/api/encerrar` (desliga limpo, sem o aviso de processo morto no log; matar o processo `hermes.main` só se ele não responder) e fechar a janela, e abrir de novo por `iniciar_hermes.bat` ou pelo botão da GAIA. O `iniciar_hermes.bat` só recompila o frontend quando `frontend/dist` não existe: depois de mudar o frontend, rodar `npm run build` antes. Conferir com `GET /api/saude`.
 
 Religado por uma sessão do Claude, o processo herda a cópia privada de `%LOCALAPPDATA%` do app (pacote MSIX) e grava o log só nela. Subir por fora do pacote: `Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='"<repo>\.venv\Scripts\pythonw.exe" -m hermes.main'; CurrentDirectory='<repo>'}`.

@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-07
+
+### Adicionado
+
+- **Cards do OpenStreetMap completos** - os lugares que o OSM traz com a etiqueta `wikidata` (quase todos) ganham nome em português ou inglês, resumo, foto com autoria, cidade e região, pela mesma montagem do catálogo, e passam pela tradução. Em Tóquio, os lugares só com nome em japonês caíram de 62 para 15, e 132 dos 193 ganharam resumo.
+- **Desligar limpo** - `POST /api/encerrar` (só da própria máquina) desliga o servidor sem deixar o aviso de processo morto no log; o reinício passa a usar essa rota.
+
+### Corrigido
+
+- **Vigia repetida a cada reinício** - o dia da passada ficava só na memória, e todo reinício refazia as consultas à Kiwi; agora fica no banco (`vigia_rodada`, esquema 22).
+
 ## [0.35.0] - 2026-12-07
 
 ### Adicionado

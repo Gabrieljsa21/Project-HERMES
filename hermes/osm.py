@@ -13,15 +13,17 @@ Roda em segundo plano (tarefa `viagem/<id>/osm`), nunca durante o swipe; a vigia
 a região de cada viagem futura depois de `VALIDADE_DIAS`.
 """
 
+import dataclasses
 import logging
 import math
 import sqlite3
 import unicodedata
 from datetime import date
 
-from hermes import banco, catalogo, recomendacao
+from hermes import banco, catalogo, recomendacao, traducao
 from hermes.provedores.base import Fonte, LugarImportado, Progresso
 from hermes.provedores.http import obter_json
+from hermes.provedores.lugares.wikidata import detalhar
 
 log = logging.getLogger(__name__)
 
@@ -139,7 +141,8 @@ def novos(lugares: list[LugarImportado], existentes: list[dict]) -> list[LugarIm
         nome = _sem_acento(lugar.nome)
         if lugar.chave in vistos or (qid and f"wikidata:{qid}" in chaves):
             continue
-        perto = [e for e in existentes if e["latitude"] is not None and catalogo.distancia_km(
+        # O próprio lugar já gravado (importação anterior da região) não conta: a nova o atualiza.
+        perto = [e for e in existentes if e["chave"] != lugar.chave and e["latitude"] is not None and catalogo.distancia_km(
             lugar.latitude, lugar.longitude, e["latitude"], e["longitude"]) * 1000 <= DISTANCIA_MESMO_M]
         if any(nome and (nome in _sem_acento(e["nome"]) or _sem_acento(e["nome"]) in nome) for e in perto):
             continue
@@ -148,8 +151,31 @@ def novos(lugares: list[LugarImportado], existentes: list[dict]) -> list[LugarIm
     return saida
 
 
+def completar_pelo_wikidata(lugares: list[LugarImportado], classe_regiao: str | None,
+                            progresso: Progresso = lambda m: None, detalhar=detalhar) -> list[LugarImportado]:
+    """Quem tem a tag `wikidata` (quase todos: templo e ruína só entram com artigo) ganha nome em
+    português ou inglês, resumo, foto com autoria, cidade e região pela mesma montagem do catálogo.
+    A chave, a categoria, o tipo e a popularidade continuam os do OSM."""
+    por_qid = {(l.conteudo_bruto.get("tags") or {}).get("wikidata"): l for l in lugares}
+    por_qid.pop(None, None)
+    if not por_qid:
+        return lugares
+    detalhados = {d.chave.removeprefix("wikidata:"): d for d in detalhar(
+        {qid: (l.popularidade, l.categoria, l.tipo) for qid, l in por_qid.items()}, progresso, classe_regiao)}
+    saida = []
+    for lugar in lugares:
+        qid = (lugar.conteudo_bruto.get("tags") or {}).get("wikidata")
+        extra = detalhados.get(qid)
+        saida.append(dataclasses.replace(
+            extra, chave=lugar.chave, fonte=lugar.fonte, categoria=lugar.categoria, tipo=lugar.tipo,
+            popularidade=lugar.popularidade, latitude=lugar.latitude, longitude=lugar.longitude,
+            conteudo_bruto={**lugar.conteudo_bruto, "wikidata": extra.conteudo_bruto},
+        ) if extra else lugar)
+    return saida
+
+
 def importar_regiao(conexao: sqlite3.Connection, viagem_id: int, progresso: Progresso = lambda m: None,
-                    buscar=obter_json) -> int:
+                    buscar=obter_json, config_pais: dict | None = None, detalhar=detalhar) -> int:
     """Importa do OSM os lugares em volta de cada base da viagem. Devolve quantos gravou."""
     regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
     pais = regiao["pais"]
@@ -162,7 +188,8 @@ def importar_regiao(conexao: sqlite3.Connection, viagem_id: int, progresso: Prog
         resposta = buscar(URL_OVERPASS, {"data": consulta(base["lat"], base["lon"])}, timeout=200)
         if "error" in (resposta.get("remark") or ""):
             raise ErroOverpass(resposta["remark"])
-        lista = novos(lugares_da_resposta(resposta), existentes)
+        lista = completar_pelo_wikidata(novos(lugares_da_resposta(resposta), existentes),
+                                        (config_pais or {}).get("classe_regiao"), progresso, detalhar)
         gravados += catalogo.gravar_lugares(conexao, pais, "openstreetmap", lista)
         existentes += [{"chave": l.chave, "nome": l.nome, "latitude": l.latitude, "longitude": l.longitude}
                        for l in lista]
@@ -170,6 +197,8 @@ def importar_regiao(conexao: sqlite3.Connection, viagem_id: int, progresso: Prog
     with banco.trava:
         conexao.execute("UPDATE viagem SET osm_em = ? WHERE id = ?", (date.today().isoformat(), viagem_id))
         conexao.commit()
+    if gravados:
+        traducao.traduzir_catalogo(conexao, pais, progresso)   # sem chave do Groq, não faz nada
     return gravados
 
 

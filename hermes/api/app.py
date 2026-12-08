@@ -5,12 +5,13 @@ GAIA via WebEngine: o FastAPI entrega `frontend/dist` na raiz e a API em `/api`.
 """
 
 import json
+import logging
 import socket
 import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -22,6 +23,8 @@ from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, PORTA, carregar_paises
 from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
 from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS, perguntas, texto_da_pergunta
+
+log = logging.getLogger(__name__)
 
 
 class BaseExtra(BaseModel):
@@ -124,7 +127,7 @@ def criar_app(
         (`osm_regiao` em `config/paises.json`) e a região ainda não foi importada."""
         regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
         if regiao["bases"] and paises.get(regiao["pais"], {}).get("osm_regiao") and osm.precisa(conexao, viagem_id):
-            importacoes.conferir_osm(viagem_id)
+            importacoes.conferir_osm(viagem_id, regiao["pais"])
 
     def gravar_bases(viagem_id: int, pais: str, corpo: Regiao) -> None:
         """Troca as bases extras da viagem pelas do pedido (dentro da trava de quem chama)."""
@@ -159,6 +162,19 @@ def criar_app(
         with banco.trava:
             esquema = banco.versao(conexao)
         return {"status": "ok", "versao": __version__, "esquema": esquema}
+
+    @app.post("/api/encerrar")
+    def encerrar(pedido: Request):
+        """Desliga o servidor do jeito limpo (o reinício usa esta rota em vez de matar o processo).
+        Só da própria máquina: o servidor escuta na rede de casa por causa do celular."""
+        if pedido.client is None or pedido.client.host not in ("127.0.0.1", "::1", "localhost"):
+            raise HTTPException(403, "Só da própria máquina")
+        desligar = getattr(app.state, "encerrar", None)
+        if desligar is None:
+            raise HTTPException(409, "Servidor sem desligamento (rodando fora do hermes.main)")
+        log.info("Encerrando a pedido de %s", pedido.client.host)
+        desligar()
+        return {"ok": True}
 
     @app.get("/api/endereco")
     def endereco():
@@ -540,8 +556,9 @@ def criar_app(
     def conferir_osm(viagem_id: int):
         """Refaz (em segundo plano) a importação do OpenStreetMap em volta das bases da viagem."""
         exigir_viagem(viagem_id)
-        if recomendacao.regiao_da_viagem(conexao, viagem_id)["bases"]:
-            importacoes.conferir_osm(viagem_id)
+        regiao = recomendacao.regiao_da_viagem(conexao, viagem_id)
+        if regiao["bases"]:
+            importacoes.conferir_osm(viagem_id, regiao["pais"])
         return importacoes.estado(f"viagem/{viagem_id}/osm")
 
     @app.get("/api/viagens/{viagem_id}/osm")
