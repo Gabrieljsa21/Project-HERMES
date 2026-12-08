@@ -154,6 +154,8 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
     # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
     novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link: avisar(
         conexao, None, "preco", chave, texto, link, alvo_id=alvo_id), buscar)
+    log.info("Vigia de %s: %s viagens futuras, %s avisos novos", hoje.isoformat(),
+             len(_viagens_futuras(conexao, hoje)), len(novos))
     return novos
 
 

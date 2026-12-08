@@ -206,3 +206,24 @@ def test_precos_por_mes(catalogo):
     assert precos["ida"] == {"2027-07": 4878}       # agosto do calendário não conta para julho
     # Janeiro de 2027 já passou: sem consulta. A Trivago começa no mês de hoje.
     assert pedidos == [("trivago-destination-price-trends", "2027-03"), ("sk_flex_departure_calendar", "2027-07-15")]
+
+
+def test_precos_por_mes_cai_para_a_kiwi(catalogo, monkeypatch):
+    """Skiplagged fora do ar: a ida do mês sai da Kiwi, com a janela do mês inteiro."""
+    monkeypatch.setattr(cotacoes, "PAUSA_MCP_S", 0)
+    catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = 150, dias = 7 WHERE id = 1")
+    catalogo.commit()
+    janelas = []
+
+    def buscar(url, ferramenta, argumentos):
+        if ferramenta == "trivago-destination-price-trends":
+            return TENDENCIA
+        if ferramenta == "sk_flex_departure_calendar":
+            raise RuntimeError("-32603")
+        janelas.append((argumentos["departureDate"], argumentos["departureDateTo"]))
+        return {"itineraries": [{"price": 5100}, {"price": 4300}]}
+
+    precos = cotacoes.precos_por_mes(catalogo, 1, {}, 2027, [7], hoje=date(2027, 3, 10), buscar=buscar)
+    assert precos["ida"] == {"2027-07": 4300}
+    assert janelas == [("01/07/2027", "31/07/2027")]
+    assert "ida" not in precos["erros"]
