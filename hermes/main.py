@@ -45,7 +45,9 @@ def main() -> None:
     vigia.iniciar(app.state.conexao, app.state.paises)
     log.info("HERMES em http://%s:%s", HOST, PORTA)
     # `log_config=None`: o uvicorn usa o log do HERMES, no mesmo arquivo e formato.
-    uvicorn.run(app, host=HOST, port=PORTA, log_config=None)
+    servidor = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORTA, log_config=None))
+    app.state.encerrar = lambda: setattr(servidor, "should_exit", True)   # `POST /api/encerrar`
+    servidor.run()
 
 
 if __name__ == "__main__":

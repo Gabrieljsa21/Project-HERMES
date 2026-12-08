@@ -12,7 +12,7 @@ Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou
 - **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações. "Excluir" apaga a viagem e as reações dela depois de um segundo clique em "Excluir de vez" ("Cancelar" desiste). O perfil de viagem e os interesses continuam.
 - **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
 
-Ao escolher as bases da viagem, o HERMES também traz do OpenStreetMap, em segundo plano, os lugares menos famosos em volta de cada uma (museus pequenos, mirantes, jardins, onsen, castelos, templos com artigo na Wikipedia). Eles aparecem no fim do deck, depois dos famosos.
+Ao escolher as bases da viagem, o HERMES também traz do OpenStreetMap, em segundo plano, os lugares menos famosos em volta de cada uma (museus pequenos, mirantes, jardins, onsen, castelos, templos com artigo na Wikipedia). Eles aparecem no fim do deck, depois dos famosos, com nome, resumo e foto do Wikidata quando o lugar tem um.
 
 ### Pergunta inicial e interesses
 

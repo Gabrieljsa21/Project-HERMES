@@ -366,3 +366,9 @@ CREATE TABLE IF NOT EXISTS cotacao (
     resposta TEXT NOT NULL,               -- JSON
     consultado_em TEXT NOT NULL
 );
+
+-- Um registro por dia em que a vigia rodou: reiniciar o servidor não repete a passada do dia.
+CREATE TABLE IF NOT EXISTS vigia_rodada (
+    dia TEXT PRIMARY KEY,                 -- AAAA-MM-DD
+    fim TEXT NOT NULL                     -- quando a passada terminou
+);

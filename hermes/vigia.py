@@ -31,7 +31,6 @@ INTERVALO_S = 3600
 ESPERA_INICIAL_S = 90
 
 _trava_rodada = threading.Lock()
-_ultima_rodada: dict[str, date | None] = {"dia": None}
 
 
 def avisar(conexao: sqlite3.Connection, viagem_id: int | None, tipo: str, chave: str, texto: str,
@@ -163,7 +162,7 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
             log.warning("Prazos da viagem %s não conferidos", viagem["id"], exc_info=True)
         if config_pais.get("osm_regiao") and osm.precisa(conexao, viagem["id"], hoje):
             try:
-                osm.importar_regiao(conexao, viagem["id"])
+                osm.importar_regiao(conexao, viagem["id"], config_pais=config_pais)
             except Exception:  # noqa: BLE001  (Overpass fora do ar: tenta de novo amanhã)
                 log.warning("OSM da viagem %s não importado", viagem["id"], exc_info=True)
     # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
@@ -175,12 +174,18 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
 
 
 def rodar_se_preciso(conexao: sqlite3.Connection, paises: dict) -> bool:
-    """A passada de hoje, se ainda não rodou. Devolve True se rodou agora."""
+    """A passada de hoje, se ainda não rodou (o dia fica em `vigia_rodada`, para o reinício do
+    servidor não repetir as consultas). Devolve True se rodou agora."""
+    hoje = date.today().isoformat()
     with _trava_rodada:
-        if _ultima_rodada["dia"] == date.today():
-            return False
+        with banco.trava:
+            if conexao.execute("SELECT 1 FROM vigia_rodada WHERE dia = ?", (hoje,)).fetchone():
+                return False
         rodar(conexao, paises)
-        _ultima_rodada["dia"] = date.today()
+        with banco.trava:
+            conexao.execute("INSERT OR REPLACE INTO vigia_rodada (dia, fim) VALUES (?, ?)",
+                            (hoje, datetime.now().isoformat(timespec="seconds")))
+            conexao.commit()
         return True
 
 

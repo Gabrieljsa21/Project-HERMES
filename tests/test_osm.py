@@ -1,6 +1,7 @@
 from datetime import date
 
 from hermes import osm
+from hermes.provedores.base import Fonte, LugarImportado
 
 
 def _elemento(ident, tags, lat=35.70, lon=139.77, tipo="node"):
@@ -66,7 +67,17 @@ def test_novos_tira_o_que_o_catalogo_ja_tem():
     assert chaves == {"osm:node/1", "osm:way/6"}   # Akihabara pelo nome perto, o santuário pelo Wikidata
 
 
-def test_importar_regiao_grava_em_volta_das_bases(catalogo):
+def _detalhar_falso(escolhidos, progresso, classe_regiao=None):
+    """O que o Wikidata devolveria para o santuário Q9: nome em português e resumo."""
+    fonte = Fonte(provedor="wikidata", tipo="aberta", confianca="alta")
+    return [LugarImportado(chave=f"wikidata:{qid}", nome="Santuário Nove", categoria="natureza", tipo=None,
+                           fonte=fonte, conteudo_bruto={"item": qid}, descricao="Santuário xintoísta do bairro.",
+                           fonte_descricao=fonte, latitude=1.0, longitude=1.0, popularidade=99)
+            for qid in escolhidos if qid == "Q9"]
+
+
+def test_importar_regiao_grava_em_volta_das_bases(catalogo, monkeypatch):
+    monkeypatch.setattr(osm.traducao, "traduzir_catalogo", lambda *a, **k: {})
     catalogo.execute("UPDATE viagem SET cidade_base = 'exemplo:cidade-1', raio_km = 50 WHERE id = 1")
     catalogo.commit()
     pedidos = []
@@ -76,11 +87,17 @@ def test_importar_regiao_grava_em_volta_das_bases(catalogo):
         return RESPOSTA
 
     assert osm.precisa(catalogo, 1)
-    assert osm.importar_regiao(catalogo, 1, buscar=buscar) == 3
+    assert osm.importar_regiao(catalogo, 1, buscar=buscar, detalhar=_detalhar_falso) == 3
     assert len(pedidos) == 1 and "[bbox:35.4643,139.4144,35.9147,139.9690]" in pedidos[0]
     linha = catalogo.execute("SELECT nome, tipo, categoria FROM atracao WHERE chave = 'osm:node/1'").fetchone()
     assert dict(linha) == {"nome": "Small Museum", "tipo": "museu", "categoria": "cultura"}
+    # Com a tag `wikidata`: nome e resumo do Wikidata; chave, tipo, popularidade e ponto do OSM.
+    santuario = dict(catalogo.execute("SELECT nome, descricao, tipo, popularidade, latitude FROM atracao "
+                                      "WHERE chave = 'osm:node/2'").fetchone())
+    assert santuario == {"nome": "Santuário Nove", "descricao": "Santuário xintoísta do bairro.",
+                         "tipo": "santuario", "popularidade": osm.POPULARIDADE_COM_WIKI, "latitude": 35.70}
     assert not osm.precisa(catalogo, 1)
     assert osm.precisa(catalogo, 1, date.today().replace(year=date.today().year + 1))
-    # Rodar de novo não duplica: o que já foi gravado sai pelo nome.
-    assert osm.importar_regiao(catalogo, 1, buscar=buscar) == 0
+    # Rodar de novo atualiza os mesmos lugares, sem duplicar.
+    osm.importar_regiao(catalogo, 1, buscar=buscar, detalhar=_detalhar_falso)
+    assert catalogo.execute("SELECT count(*) FROM atracao WHERE chave LIKE 'osm:%'").fetchone()[0] == 3

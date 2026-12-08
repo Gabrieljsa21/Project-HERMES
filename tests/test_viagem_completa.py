@@ -220,10 +220,21 @@ def test_vigia_avisa_prazo_uma_vez_e_queda_de_preco(catalogo):
 def test_rota_da_vigia_roda_uma_vez_por_dia(tmp_path, monkeypatch):
     rodadas = []
     monkeypatch.setattr(vigia, "rodar", lambda conexao, paises: rodadas.append(1) or [])
-    monkeypatch.setitem(vigia._ultima_rodada, "dia", None)
     cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
     assert cliente.post("/api/vigia").json() == [] and cliente.post("/api/vigia").json() == []
     assert len(rodadas) == 1
+    # O dia fica no banco: o servidor reiniciado não roda de novo.
+    reiniciado = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    assert reiniciado.post("/api/vigia").json() == [] and len(rodadas) == 1
+
+
+def test_encerrar_so_da_propria_maquina(tmp_path):
+    app = criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend")
+    pedidos = []
+    app.state.encerrar = lambda: pedidos.append(1)
+    assert TestClient(app).post("/api/encerrar").status_code == 403      # o TestClient vem de "testclient"
+    assert TestClient(app, client=("127.0.0.1", 50000)).post("/api/encerrar").json() == {"ok": True}
+    assert pedidos == [1]
 
 
 def test_hotel_por_base_e_transporte_entre_bases(catalogo, monkeypatch):
