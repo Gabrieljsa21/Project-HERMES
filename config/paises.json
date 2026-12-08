@@ -190,6 +190,15 @@
         40
       ]
     },
+    "passe_trem": {
+      "nome": "JR Pass",
+      "precos": {
+        "7": 50000,
+        "14": 80000,
+        "21": 100000
+      },
+      "fonte": "JR Pass comum (classe ordinária), preços oficiais desde outubro de 2023; confira em japanrailpass.net antes de comprar."
+    },
     "fonte_trens": "Tempo aproximado por trecho no trem mais rápido usual (Shinkansen ou expresso limitado, horários da JR de 2025), estação a estação; confira no Jorudan ou no Google Maps.",
     "trens": [
       ["Tóquio", "Yokohama", 30],

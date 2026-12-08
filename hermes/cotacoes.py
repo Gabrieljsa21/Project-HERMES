@@ -524,8 +524,46 @@ def entre_bases(conexao: sqlite3.Connection, config_pais: dict, bases: list[dict
     return [round(km * por_km[0] * taxa), round(km * por_km[1] * taxa)]
 
 
+def passe_de_trem(conexao: sqlite3.Connection, config_pais: dict, bases: list[dict], dias_roteiro: list[dict],
+                  voltar_a_primeira: bool = True) -> dict | None:
+    """Trens longos do roteiro (trocas de base, volta à primeira e bate-voltas, ida e volta) pelo custo
+    por km do país, e o passe (`passe_trem`) quando ele sai mais barato que o mínimo disso. O passe
+    é o menor que cobre do primeiro ao último dia com trem longo. None sem custo por km ou sem trem longo."""
+    por_km = (config_pais.get("custos") or {}).get("entre_bases_km")
+    if not por_km:
+        return None
+    km, dias_com_trem = 0.0, []
+    if len(bases) >= 2:
+        pernas = list(zip(bases, bases[1:] + (bases[:1] if voltar_a_primeira else [])))
+        km += sum(distancia_km(a["lat"], a["lon"], b["lat"], b["lon"]) for a, b in pernas)
+        dias_com_trem += [d["numero"] for d in dias_roteiro if d["tipo"] == "troca"]
+        if voltar_a_primeira and dias_roteiro:
+            dias_com_trem.append(dias_roteiro[-1]["numero"])
+    for dia in dias_roteiro:
+        destino = next((i for i in dia.get("itens", []) if i.get("latitude") is not None), None)
+        if dia["tipo"] == "bate-volta" and destino and bases:
+            base = bases[min(dia.get("base_indice", 0), len(bases) - 1)]
+            km += 2 * distancia_km(base["lat"], base["lon"], destino["latitude"], destino["longitude"])
+            dias_com_trem.append(dia["numero"])
+    if not km:
+        return None
+    _, taxa = taxa_efetiva(conexao, config_pais["custos"]["moeda"])
+    avulso = [round(km * por_km[0] * taxa), round(km * por_km[1] * taxa)]
+    saida = {"avulso": avulso, "km": round(km), "passe": None}
+    passe = config_pais.get("passe_trem")
+    if passe and dias_com_trem:
+        dias = max(dias_com_trem) - min(dias_com_trem) + 1
+        opcoes = sorted((int(d), p) for d, p in passe["precos"].items() if int(d) >= dias)
+        if opcoes:
+            duracao, preco_local = opcoes[0]
+            preco = round(preco_local * taxa)
+            if preco < avulso[0]:
+                saida["passe"] = {"nome": f"{passe['nome']} de {duracao} dias", "preco": preco, "dias": duracao}
+    return saida
+
+
 def orcamento(voos_lista: list[dict], hospedagens: list[tuple[list[dict], dict | None]], locais: dict,
-              voo_escolhido: dict | None, trechos: list[int] | None = None) -> dict:
+              voo_escolhido: dict | None, trechos: list[int] | None = None, trem: dict | None = None) -> dict:
     """Faixa (mínimo, máximo) de cada parte e do total, em reais. `hospedagens`: de cada base,
     as opções de hotel e o escolhido."""
     partes = {}
@@ -546,13 +584,18 @@ def orcamento(voos_lista: list[dict], hospedagens: list[tuple[list[dict], dict |
         hospedagem = [hospedagem[0] + faixa[0], hospedagem[1] + faixa[1]]
     if hospedagem[1]:
         partes["hospedagem"] = hospedagem
-    if trechos:
+    passe = (trem or {}).get("passe")
+    if passe:
+        partes["passe_trem"] = [passe["preco"]] * 2
+    elif trem:
+        partes["trens"] = trem["avulso"]
+    elif trechos:
         partes["entre_bases"] = trechos
     for chave in ("comida", "transporte", "ingressos"):
         if locais.get(chave):
             partes[chave] = locais[chave]
     total = [sum(v[0] for v in partes.values()), sum(v[1] for v in partes.values())]
-    return {"partes": partes, "total": total}
+    return {"partes": partes, "total": total, "passe": passe, "trens_avulso": (trem or {}).get("avulso")}
 
 
 def consulta_do_voo(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict,
@@ -710,11 +753,11 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict, dias_
             saida["erros"]["volta_pela_ultima"] = f"Volta por {consulta['volta_por']} indisponível ({type(erro).__name__})."
     try:
         locais = custos_locais(conexao, config_pais, numero_dias, tipos_no_roteiro)
-        trechos = entre_bases(conexao, config_pais, bases,
-                              voltar_a_primeira=not (escolhidos["voo"] or {}).get("volta_por"))
+        trem = passe_de_trem(conexao, config_pais, bases, dias_roteiro,
+                             voltar_a_primeira=not (escolhidos["voo"] or {}).get("volta_por"))
     except Exception as erro:  # noqa: BLE001
-        locais, trechos, saida["erros"]["cambio"] = {}, [], f"Câmbio indisponível agora ({type(erro).__name__})."
+        locais, trem, saida["erros"]["cambio"] = {}, None, f"Câmbio indisponível agora ({type(erro).__name__})."
     saida["custos_locais"] = locais
     saida["orcamento"] = orcamento(saida["voos"], [(b["hoteis"], b["escolhido"]) for b in saida["bases"]], locais,
-                                   escolhidos["voo"], trechos)
+                                   escolhidos["voo"], trem=trem)
     return saida

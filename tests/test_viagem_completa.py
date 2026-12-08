@@ -259,7 +259,30 @@ def test_hotel_por_base_e_transporte_entre_bases(catalogo, monkeypatch):
     assert [(b["nome"], b["noites"]) for b in resultado["bases"]] == [("Tóquio", 4), ("Osaka", 2)]
     partes = resultado["orcamento"]["partes"]
     assert partes["hospedagem"] == [2000, 2000]
-    assert 700 < partes["entre_bases"][0] < 900 and partes["entre_bases"][1] > partes["entre_bases"][0]   # ~800 km
+    assert 700 < partes["trens"][0] < 900 and partes["trens"][1] > partes["trens"][0]   # ~800 km
+
+
+def test_passe_de_trem_so_quando_compensa(monkeypatch):
+    monkeypatch.setattr(cotacoes, "taxa_efetiva", lambda conexao, moeda: (0.04, 0.04))
+    config = {"custos": {"moeda": "JPY", "entre_bases_km": [25, 40]},
+              "passe_trem": {"nome": "JR Pass", "precos": {"7": 50000, "14": 80000}}}
+    toquio = {"cidade": "t", "nome": "Tóquio", "lat": 35.6895, "lon": 139.6917}
+    osaka = {"cidade": "o", "nome": "Osaka", "lat": 34.6937, "lon": 135.5023}
+    quioto = {"latitude": 35.0116, "longitude": 135.7681}
+    dias = [{"numero": 1, "tipo": "cidade", "itens": []}, {"numero": 4, "tipo": "troca", "itens": []},
+            {"numero": 7, "tipo": "cidade", "itens": []}]
+    # Só ida e volta a Osaka (~800 km, ¥20.000 no mínimo): o passe de ¥50.000 não compensa.
+    so_bases = cotacoes.passe_de_trem(None, config, [toquio, osaka], dias)
+    assert so_bases["passe"] is None and 700 < so_bases["avulso"][0] < 900
+    # Com três bate-voltas de Tóquio a Quioto (~370 km cada trecho), passa de ¥75.000: entra o de 7 dias.
+    bate_voltas = [{"numero": n, "tipo": "bate-volta", "base_indice": 0, "itens": [quioto]} for n in (2, 3, 5)]
+    com_passe = cotacoes.passe_de_trem(None, config, [toquio, osaka], sorted(dias + bate_voltas, key=lambda d: d["numero"]))
+    assert com_passe["passe"] == {"nome": "JR Pass de 7 dias", "preco": 2000, "dias": 7}
+    orcamento = cotacoes.orcamento([], [], {}, None, trem=com_passe)
+    assert orcamento["partes"] == {"passe_trem": [2000, 2000]} and orcamento["trens_avulso"] == com_passe["avulso"]
+    # Trem longo espalhado por mais dias que o maior passe: fica o avulso.
+    longe = [{"numero": 20, "tipo": "bate-volta", "base_indice": 0, "itens": [quioto]}]
+    assert cotacoes.passe_de_trem(None, config, [toquio, osaka], dias + bate_voltas + longe)["passe"] is None
 
 
 def test_volta_pela_ultima_base(catalogo, monkeypatch):
@@ -290,12 +313,12 @@ def test_volta_pela_ultima_base(catalogo, monkeypatch):
     assert [v["preco"] for v in voos] == [7000, 8500, 8500, 9000]   # 3000 + 4000 é a mais barata
     assert voos[0]["volta_por"] == "Osaka" and voos[0]["link_volta"] == "so-ida-Osaka"
     assert "volta_por" not in voos[3]
-    ida_e_volta = resultado["orcamento"]["partes"]["entre_bases"]
+    ida_e_volta = resultado["orcamento"]["partes"]["trens"]
 
     # Escolhida a volta por Osaka, o trem de volta a Tóquio sai do orçamento.
     catalogo.execute("UPDATE viagem SET voo = ? WHERE id = 1", (json.dumps(voos[0]),))
     catalogo.commit()
-    so_ida = cotacoes.montar(catalogo, 1, config, [], [], falso)["orcamento"]["partes"]["entre_bases"]
+    so_ida = cotacoes.montar(catalogo, 1, config, [], [], falso)["orcamento"]["partes"]["trens"]
     assert so_ida[0] < ida_e_volta[0] / 1.5
 
 

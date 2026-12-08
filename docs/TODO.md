@@ -9,10 +9,6 @@ Roadmap por fases. A Fase 1 (Descoberta) saiu na 0.2.0; o que ficou dela está l
 Critério do MVP ainda não confirmado:
 - [ ] Funcionar no celular de verdade (testado só com a tela simulada em 375 px).
 
-## Prioridade média
-
-- **JR Pass no orçamento** - o passe só entra no custo quando a soma dos trechos longos de trem (entre bases e bate-voltas, pela tabela `trens`) passa o preço dele; hoje `entre_bases` cobra por km. Complexidade: média. Status: não iniciado.
-
 ## Prioridade baixa
 
 - **Fase 5: Ecossistema** - comando de voz da Gala ("planeja uma viagem pro Japão"), resumo pelo ERIS no Discord, exportação em PDF pronto (hoje a página HTML imprime em PDF). Complexidade: média. Status: não iniciado.
