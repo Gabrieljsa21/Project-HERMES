@@ -1816,6 +1816,13 @@ button.perigo:hover {
   font-size: 0.75rem;
 }
 
+/* Hora prevista de chegada a cada lugar do dia */
+.hora-item {
+  color: var(--ouro);
+  font-variant-numeric: tabular-nums;
+  margin-right: 8px;
+}
+
 /* Sugestão de dias e ordem das bases, no resumo do roteiro */
 .sugestao-bases {
   display: flex;

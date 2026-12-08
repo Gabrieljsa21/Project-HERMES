@@ -79,6 +79,15 @@ PLURAL_SEMANA = ["às segundas", "às terças", "às quartas", "às quintas", "�
 FOLGA_AVISO_DIAS = 10        # evento que passa a até tantos dias das datas da viagem vira aviso
 MINIMO_DIAS_BASE = 2         # nenhuma base sugerida com menos de 2 dias (o dia da troca come metade)
 MAXIMO_BASES_ORDEM = 6       # acima disso, testar todas as ordens fica caro: só os dias são sugeridos
+HORA_INICIO_DIA = 9.0        # o dia sai do hotel às 9h
+HORA_INICIO_NOITE = 20.0
+MAXIMO_PERMUTAR = 7          # até tantos lugares no dia, testa todas as ordens; acima, 2-opt
+PESO_FORA_DO_HORARIO = 10    # horas de penalidade por lugar que a ordem deixa fora do horário
+MINUTOS_BASE_NOVA = 120      # acima de 2 h de trem por trecho, o bate-volta vira aviso de base nova
+HORAS_SEM_VOO_DEPOIS_MERGULHO = 24   # DAN/PADI: 18 a 24 h entre o último mergulho e o voo
+TIPOS_ALTITUDE = ("montanha",)
+PALAVRAS_ALTITUDE = ("fuji", "hakone", "nikko", "kusatsu", "takayama", "kamikochi")
+PALAVRAS_ESCOLA_MERGULHO = ("escola", "school", "dive center", "diving center", "centro de mergulho", "padi", "ssi")
 
 
 def _sem_acento(texto: str) -> str:
@@ -111,6 +120,84 @@ def _fecha_cedo(horario: str | None) -> bool:
 
 def _horas_de_deslocamento(km: float, longe: bool = False) -> float:
     return max(0.25, km / (VELOCIDADE_TREM_KMH if longe else VELOCIDADE_CIDADE_KMH))
+
+
+def minutos_de_trem(config_pais: dict, de: str | None, para: str | None) -> int | None:
+    """Minutos de trem por trecho entre duas cidades, pela tabela do país (`trens`: [cidade, cidade,
+    minutos], nos dois sentidos). None quando a tabela não tem o par."""
+    a, b = _sem_acento(de or ""), _sem_acento(para or "")
+    if not a or not b or a == b:
+        return None
+    return next((minutos for x, y, minutos in config_pais.get("trens", [])
+                 if {_sem_acento(x), _sem_acento(y)} == {a, b}), None)
+
+
+def _ida_bate_volta(item: dict) -> float:
+    """Horas de um trecho até o bate-volta: o trem da tabela, se tem; senão, a distância a 90 km/h."""
+    if item.get("trem_min"):
+        return item["trem_min"] / 60
+    return _horas_de_deslocamento(item["distancia_base_km"], longe=True)
+
+
+def _janela(horario: str | None) -> tuple[float, float] | None:
+    """"10:00-17:30" -> (10.0, 17.5); quem fecha de madrugada ("18:00-02:00") passa de 24."""
+    try:
+        abre, fecha = (int(p.strip()[:2]) + int(p.strip()[3:5]) / 60 for p in horario.split("-"))
+    except (AttributeError, ValueError):
+        return None
+    return abre, fecha + 24 if fecha <= abre else fecha
+
+
+def _agenda(ordem: list[dict], inicio_h: float) -> tuple[list[float], float, list[dict]]:
+    """Horas de chegada a cada lugar nessa ordem, o custo (deslocamento, espera pela abertura e
+    penalidade) e os lugares que ficam fora do horário de visita."""
+    hora, custo, chegadas, fora = inicio_h, 0.0, [], []
+    for anterior, item in zip([None] + ordem, ordem):
+        if anterior:
+            ida = _horas_de_deslocamento(_perto(anterior, item))
+            hora, custo = hora + ida, custo + ida
+        janela = _janela(item.get("horario"))
+        if janela and hora < janela[0]:
+            custo += janela[0] - hora
+            hora = janela[0]
+        chegadas.append(hora)
+        if janela and hora + min(item["horas"], janela[1] - janela[0]) > janela[1] + 0.01:
+            fora.append(item)
+        hora += item["horas"]
+    return chegadas, custo + PESO_FORA_DO_HORARIO * len(fora), fora
+
+
+def ordenar_dia(lista: list[dict], inicio_h: float) -> tuple[list[dict], list[float], list[dict]]:
+    """A ordem de visita do dia que respeita o horário de cada lugar e anda menos: todas as ordens
+    até `MAXIMO_PERMUTAR` lugares, 2-opt acima disso. Devolve (ordem, chegadas, fora do horário)."""
+    if len(lista) < 2:
+        chegadas, _, fora = _agenda(lista, inicio_h)
+        return list(lista), chegadas, fora
+    if len(lista) <= MAXIMO_PERMUTAR:
+        melhor = min(itertools.permutations(lista), key=lambda o: _agenda(list(o), inicio_h)[1])
+        ordem = list(melhor)
+    else:
+        ordem, custo, melhorou = list(lista), _agenda(lista, inicio_h)[1], True
+        while melhorou:
+            melhorou = False
+            for i in range(len(ordem) - 1):
+                for j in range(i + 1, len(ordem)):
+                    nova = ordem[:i] + ordem[i:j + 1][::-1] + ordem[j + 1:]
+                    custo_novo = _agenda(nova, inicio_h)[1]
+                    if custo_novo < custo - 1e-9:
+                        ordem, custo, melhorou = nova, custo_novo, True
+    chegadas, _, fora = _agenda(ordem, inicio_h)
+    return ordem, chegadas, fora
+
+
+def _hora_texto(hora: float) -> str:
+    minutos = round(hora * 60) % (24 * 60)
+    return f"{minutos // 60:02d}:{minutos % 60:02d}"
+
+
+def _altitude(item: dict) -> bool:
+    nome = _sem_acento(item.get("nome", ""))
+    return item.get("tipo") in TIPOS_ALTITUDE or any(p in nome for p in PALAVRAS_ALTITUDE)
 
 
 def _eventos_com_data(conexao: sqlite3.Connection, viagem_id: int) -> list[tuple[dict, list[tuple[str, str]]]]:
@@ -190,6 +277,7 @@ def _itens(conexao: sqlite3.Connection, viagem_id: int, regiao: dict, config_pai
             "horario": sabido.get("horario"), "reserva": sabido.get("reserva", False),
             "antecedencia_dias": sabido.get("antecedencia_dias"), "reserva_como": sabido.get("como"),
             "reserva_url": sabido.get("fonte_url"),
+            "mergulho": "mergulho" in (card.get("temas") or []),
         })
     return itens, quase
 
@@ -205,7 +293,7 @@ def _montar_dia(sementes: list[dict], livres: list[dict], capacidade: float, lon
     dia = list(sementes)
     horas = sum(i["horas"] for i in dia) + sum(_horas_de_deslocamento(_perto(a, b)) for a, b in zip(dia, dia[1:]))
     if longe and dia:
-        horas += 2 * _horas_de_deslocamento(dia[0]["distancia_base_km"], longe=True)
+        horas += 2 * _ida_bate_volta(dia[0])
     while livres and dia:
         ultimo = dia[-1]
         candidatos = [i for i in livres if numero in i["dias_ok"] and (not longe or _perto(i, dia[0]) <= RAIO_GRUPO_KM)]
@@ -269,7 +357,9 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
     capacidade = {d: HORAS_DIA for d in numeros}
     for d in troca:
         de, para = bases[base_do_dia[d - 1]], bases[base_do_dia[d]]
-        viagem_h = distancia_km(de["lat"], de["lon"], para["lat"], para["lon"]) / VELOCIDADE_ENTRE_BASES_KMH + HORAS_EMBARQUE
+        trem = minutos_de_trem(config_pais, de["nome"], para["nome"])
+        viagem_h = (trem / 60 if trem else
+                    distancia_km(de["lat"], de["lon"], para["lat"], para["lon"]) / VELOCIDADE_ENTRE_BASES_KMH) + HORAS_EMBARQUE
         capacidade[d] = max(HORAS_DIA_CURTO, round((HORAS_DIA - viagem_h) * 2) / 2)
     if numero_dias > 1:
         capacidade[1] = capacidade[numero_dias] = HORAS_DIA_CURTO
@@ -290,6 +380,23 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
             avisos.append(f"{item['nome']} funciona {quando.juntar([PLURAL_SEMANA[d] for d in item['melhor']])}, "
                           f"e a viagem não passa por {bases[item['base']]['nome'] if bases else 'lá'} nesses dias.")
         item["dias_ok"] = set(bons or abertos)
+        # Mergulho: nada de voo nas 24 h seguintes. O último dia de mergulho fica antes da véspera da partida.
+        if item["mergulho"] and numero_dias > 1:
+            item["dias_ok"] = {d for d in item["dias_ok"]
+                               if d <= numero_dias - 1 - math.ceil(HORAS_SEM_VOO_DEPOIS_MERGULHO / 24)}
+        # Trem até o bate-volta pela tabela do país; longe demais para ir e voltar no dia vira aviso.
+        if item["distancia_base_km"] > LIMITE_BATE_VOLTA_KM:
+            base_nome = bases[item["base"]]["nome"] if bases else regiao.get("base_nome")
+            # A cidade do card às vezes é a província ("Kusatsu Onsen", em "Nagano"): vale também a
+            # cidade da tabela que aparece no nome.
+            no_nome = next((c for par in config_pais.get("trens", []) for c in par[:2]
+                            if _sem_acento(c) in _sem_acento(item["nome"])), None)
+            pela_cidade = minutos_de_trem(config_pais, base_nome, item["cidade"])
+            item["trem_min"] = pela_cidade or minutos_de_trem(config_pais, base_nome, no_nome)
+            if item["trem_min"] and item["trem_min"] > MINUTOS_BASE_NOVA:
+                onde = item["cidade"] if pela_cidade else no_nome
+                avisos.append(f"{item['nome']} fica a {item['trem_min'] // 60}h{item['trem_min'] % 60:02d} de trem de "
+                              f"{base_nome} por trecho: vale dormir em {onde} (nova base em \"Destino\").")
 
     for indice, base in enumerate(bases[1:], start=1):
         if not any(i["base"] == indice for i in itens):
@@ -392,9 +499,19 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
 
     saida_dias = []
     for numero, lista in dias.items():
+        # Ordem de visita pelo horário de cada lugar, a partir da hora em que o dia começa: a chegada e
+        # o dia da troca começam mais tarde; o bate-volta, depois do trem.
+        ida = _ida_bate_volta(lista[0]) if tipo_dia[numero] == "bate-volta" and lista else 0
+        comeca = HORA_INICIO_DIA + ida + (HORAS_DIA - capacidade[numero] if numero == 1 or numero in troca else 0)
+        lista, chegadas, fora = ordenar_dia(lista, comeca)
+        lista = [{**i, "hora": _hora_texto(h)} for i, h in zip(lista, chegadas)]
+        avisos += [f"{i['nome']} abre {i['horario']}: no dia {numero} não coube no horário de visita; troque de dia "
+                   f"ou tire outro lugar." for i in fora]
+        noite, chegadas_noite, fora_noite = ordenar_dia(noites[numero], HORA_INICIO_NOITE)
+        noites[numero] = [{**i, "hora": _hora_texto(h)} for i, h in zip(noite, chegadas_noite)]
+        avisos += [f"{i['nome']} abre {i['horario']}: não coube no bloco da noite do dia {numero}." for i in fora_noite]
         horas = sum(i["horas"] for i in lista) + sum(_horas_de_deslocamento(_perto(a, b)) for a, b in zip(lista, lista[1:]))
-        if tipo_dia[numero] == "bate-volta" and lista:
-            horas += 2 * _horas_de_deslocamento(lista[0]["distancia_base_km"], longe=True)
+        horas += 2 * ida
         lugares = [i["bairro"] or i["cidade"] for i in lista if i["bairro"] or i["cidade"]]
         principal = max(set(lugares), key=lugares.count) if lugares else None
         rotulo = ("Chegada" if numero == 1 and numero_dias > 1 else
@@ -415,6 +532,16 @@ def montar(conexao: sqlite3.Connection, viagem_id: int, config_pais: dict) -> di
             "noite": [_publico(i) for i in noite], "horas_noite": round(horas_noite, 1),
         })
 
+    # Mergulho: nada de altitude (Fuji, Hakone) logo depois, e o curso de certificação ocupa dias.
+    dias_mergulho = {d for d, lista in dias.items() if any(i["mergulho"] for i in lista)}
+    for d in sorted(dias_mergulho):
+        avisos += [f"{i['nome']} (dia {d + 1}) fica em altitude logo depois do mergulho do dia {d}: espere 24 h "
+                   f"antes de subir." for i in dias.get(d + 1, []) if _altitude(i)]
+    if any(i["mergulho"] and any(p in _sem_acento(i["nome"]) for p in PALAVRAS_ESCOLA_MERGULHO) for i in itens):
+        avisos.append("O curso de certificação de mergulho (Open Water) ocupa 3 a 4 dias; a teoria pode ser feita "
+                      "online antes da viagem (eLearning da PADI ou SSI), e aí sobram 2 a 3 dias de mar.")
+    if len(bases) > 1 and config_pais.get("dica_troca_base"):
+        avisos.append(config_pais["dica_troca_base"])
     avisos += [dado["texto"] for chave, dado in config_pais.get("restricoes", {}).items()
                if mes not in dado["meses"] and any(i["chave"] == chave for i in itens)]
     # Feriado curto que cai nos dias da viagem (Golden Week, Obon, Carnaval), pelo dia exato.
@@ -503,7 +630,7 @@ def sugerir_bases(bases: list[dict], itens: list[dict], inicio: date, numero_dia
 def _publico(item: dict) -> dict:
     campos = ("chave", "nome", "tipo", "tipo_nome", "categoria_nome", "imagem", "cidade", "bairro",
               "distancia_base_km", "horas", "evento_periodos", "latitude", "longitude", "horario",
-              "antecedencia_dias", "reserva_como", "reserva_url")
+              "antecedencia_dias", "reserva_como", "reserva_url", "hora")
     return {**{c: item.get(c) for c in campos}, "travado": item.get("travado", False),
             "data_fixa": item.get("data_fixa", False), "reserva": bool(item.get("reserva")),
             "fecha": item.get("fecha") or [], "melhor": item.get("melhor") or []}

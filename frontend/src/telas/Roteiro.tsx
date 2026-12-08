@@ -127,7 +127,10 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
       <li key={item.chave} className={item.travado ? 'item-roteiro travado' : 'item-roteiro'}>
         {item.imagem ? <img src={item.imagem.url} alt="" loading="lazy" /> : <div className="miniatura-vazia" />}
         <div className="info-opcao">
-          <strong>{item.nome}{item.travado ? ' 🔒' : ''}{item.data_fixa ? ' 📌' : ''}</strong>
+          <strong>
+            {item.hora && diaAtual !== null && diaAtual > 0 && <span className="hora-item">{item.hora}</span>}
+            {item.nome}{item.travado ? ' 🔒' : ''}{item.data_fixa ? ' 📌' : ''}
+          </strong>
           <span className="estado">
             {[item.tipo_nome ?? item.categoria_nome, horas(item.horas), item.bairro ? `em ${item.bairro}` : item.cidade,
               item.distancia_base_km > 1 ? `${item.distancia_base_km} km da base` : null, datas && `dias ${datas}`]

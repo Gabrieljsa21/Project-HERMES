@@ -4,6 +4,19 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-07
+
+### Adicionado
+
+- **Ordem e hora de cada parada** - dentro de cada dia, os lugares saem na ordem que anda menos e respeita o horário de visita de cada um (todas as ordens até 7 lugares, 2-opt acima disso). Cada lugar mostra a hora prevista de chegada; o dia sai às 9h (mais tarde na chegada, na troca de cidade e depois do trem do bate-volta) e a noite começa às 20h. Lugar que não cabe no horário vira aviso.
+- **Tabela de trens do Japão** - `trens` no `config/paises.json` (Tóquio a Quioto, 2h15; Quioto a Nara, 45 min; e outros 22 pares) dá o tempo do bate-volta e do dia da troca de base. Bate-volta a mais de 2 horas por trecho vira aviso para dormir lá. A cidade da tabela também vale quando aparece no nome do lugar (a cidade do card às vezes é a província).
+- **Takkyūbin** - com mais de uma base, o roteiro lembra de mandar a mala de hotel em hotel (`dica_troca_base` do país).
+- **Regras de mergulho** - lugar com o tema mergulho não entra nos dois últimos dias (24 horas sem voo depois); montanha no dia seguinte a um mergulho vira aviso; escola de mergulho curtida traz o aviso do curso de certificação (3 a 4 dias, teoria online antes).
+
+### Removido do plano
+
+- OSRM para o tempo de deslocamento: o servidor público só calcula carro e a pé, sem trem. A tabela de trens ocupa o lugar.
+
 ## [0.32.0] - 2026-12-07
 
 ### Adicionado
