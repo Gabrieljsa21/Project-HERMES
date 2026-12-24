@@ -54,8 +54,12 @@
     if (titulo) balao.append(criar('b', titulo));
     if (corrido) balao.append(criar('div', corrido));
     if (escolhas.length) {
-      const campos = alvo.parentElement ? [...alvo.parentElement.querySelectorAll('select')] : [];
-      const caixa = alvo.matches('input[type=checkbox]') ? alvo : alvo.parentElement?.querySelector('input[type=checkbox]');
+      // o campo fica ao lado do ⓘ ou, com o ⓘ dentro do rótulo, um nível acima
+      const CAMPO = 'select, input[type=checkbox]';
+      const acima = alvo.parentElement?.parentElement;
+      const linha = !alvo.parentElement?.querySelector(CAMPO) && acima?.querySelectorAll(CAMPO).length === 1 ? acima : alvo.parentElement;
+      const campos = linha ? [...linha.querySelectorAll('select')] : [];
+      const caixa = alvo.matches('input[type=checkbox]') ? alvo : linha?.querySelector('input[type=checkbox]');
       const atuais = campos.length || !caixa ? campos.map((s) => s.selectedOptions[0]?.textContent.trim())
         : [caixa.checked ? 'Ligado' : 'Desligado'];
       const lista = document.createElement('dl');
