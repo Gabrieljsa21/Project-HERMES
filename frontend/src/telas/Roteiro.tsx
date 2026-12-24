@@ -190,7 +190,7 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
               <div className="sugestao-bases">
                 <span className="estado">
                   Sugestão: {dados.sugestao_bases.bases.map((b) => `${b.nome}: ${b.dias} ${b.dias === 1 ? 'dia' : 'dias'}`).join(' → ')}
-                  {' '}<span className="ajuda-titulo" title={dados.sugestao_bases.motivo}>ⓘ</span>
+                  {' '}<span className="ajuda-titulo" title={`Por que mudar\n${dados.sugestao_bases.motivo}`}>ⓘ</span>
                 </span>
                 <button className="secundario pequeno" onClick={aplicarBases}>Aplicar</button>
               </div>

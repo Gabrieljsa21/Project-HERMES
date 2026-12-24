@@ -78,9 +78,9 @@ export default function ListaTipos({ viagem, base }: Props) {
                   <div className="info-opcao">
                     <strong>{c.nome}</strong>
                     {c.omikuji && (
-                      <span className="selo-opcao" title="Omikuji tradicional, da grande sorte ao azar.">Omikuji</span>
+                      <span className="selo-opcao" title={'Omikuji\nPapel da sorte tradicional, da grande sorte ao azar.'}>Omikuji</span>
                     )}
-                    <span className="fama" title="Fama: quanto o lugar é conhecido (artigos na Wikipedia em várias línguas). Não é nota de visitante.">
+                    <span className="fama" title={'Fama\nQuanto o lugar é conhecido, pelos artigos na Wikipedia em várias línguas. Nota de visitante não entra.'}>
                       {'★'.repeat(c.fama_estrelas)}<span className="apagada">{'★'.repeat(5 - c.fama_estrelas)}</span>
                       <span className="estado"> fama</span>
                     </span>

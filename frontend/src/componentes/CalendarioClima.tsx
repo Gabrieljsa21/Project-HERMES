@@ -19,9 +19,9 @@ function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
-const INFO_HOTEL = 'Diária média prevista pela Trivago na cidade base (a categoria mais barata, em geral 3 estrelas). Previsão, não oferta: ' +
-  'serve para comparar os meses. O mais barato fica em dourado.'
-const INFO_IDA = 'Passagem só de ida mais barata do mês, pelo calendário do Skiplagged, nos meses recomendados e no escolhido.'
+const INFO_HOTEL = 'Hotel por noite\nDiária média prevista pela Trivago na cidade base, na categoria mais barata. ' +
+  'Serve para comparar os meses; o mais barato fica em dourado.'
+const INFO_IDA = 'Passagem de ida\nA mais barata do mês, só de ida, nos meses recomendados e no escolhido.'
 
 function milhar(valor: number): string {
   return valor >= 1000 ? `${(valor / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(valor)
@@ -38,7 +38,7 @@ function LinhaPreco({ rotulo, info, valores, dados }: { rotulo: string; info: st
         const valor = valores[chave(m.mes)]
         return (
           <td key={m.mes} className={valor === menor ? 'preco-menor' : undefined}
-            title={valor ? `R$ ${valor.toLocaleString('pt-BR')}` : undefined}>
+            title={valor ? `R$ ${valor.toLocaleString('pt-BR')}` : ''}>
             {valor ? milhar(valor) : ''}
           </td>
         )
@@ -75,7 +75,7 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
                   <th>Temperatura</th>
                   {meses.map((m) => (
                     <td key={m.mes} style={{ background: corTemperatura(m.clima?.tmax ?? null) }}
-                      title={m.clima ? `Mínima ${m.clima.tmin} °C, máxima ${m.clima.tmax} °C` : undefined}>
+                      title={m.clima ? `Temperatura\nMínima ${m.clima.tmin} °C, máxima ${m.clima.tmax} °C` : ''}>
                       {m.clima ? `${Math.round(m.clima.tmin ?? 0)}–${Math.round(m.clima.tmax ?? 0)}°` : ''}
                     </td>
                   ))}
@@ -83,7 +83,7 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
                 <tr>
                   <th>Chuva</th>
                   {meses.map((m) => (
-                    <td key={m.mes} title={m.clima ? `${m.clima.chuva_mm} mm no mês` : undefined}
+                    <td key={m.mes} title={m.clima ? `Chuva\n${m.clima.chuva_mm} mm no mês` : ''}
                       style={{ background: `rgba(122, 167, 217, ${0.55 * intensidade(m.clima?.chuva_mm ?? null, 250)})` }}>
                       {m.clima?.chuva_mm ?? ''}
                     </td>
@@ -95,7 +95,7 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
                     {meses.map((m) => {
                       const neve = m.clima?.neve_cm ?? 0
                       return (
-                        <td key={m.mes} title={`${neve} cm no mês`}
+                        <td key={m.mes} title={`Neve\n${neve} cm no mês`}
                           style={{ background: `rgba(241, 239, 233, ${0.45 * intensidade(neve, 30)})` }}>
                           {neve >= 0.5 ? Math.round(neve) : ''}
                         </td>
@@ -106,7 +106,7 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
               </>
             )}
             {dados.temporadas.map((t) => (
-              <tr key={t.nome} title={t.texto}>
+              <tr key={t.nome} className="com-dica" title={`# ${capitalizar(t.nome)}\n${t.texto}`}>
                 <th>{capitalizar(t.nome)}</th>
                 {meses.map((m) => {
                   const cheio = t.meses.includes(m.mes)
@@ -124,7 +124,7 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
                 const curtidos = m.eventos.filter((e) => e.reacao === 'curtir')
                 return (
                   <td key={m.mes} className={curtidos.length ? 'com-evento' : undefined}
-                    title={m.eventos.map((e) => e.nome).join(', ') || undefined}>
+                    title={m.eventos.length ? `Eventos do mês\n${m.eventos.map((e) => e.nome).join('\n')}` : ''}>
                     {curtidos.length || ''}
                   </td>
                 )

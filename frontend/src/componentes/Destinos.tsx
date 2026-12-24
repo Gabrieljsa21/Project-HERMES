@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, type Destino } from '../api'
 
-const INFO = 'Uma vez por dia o HERMES busca a viagem mais barata para cada destino, com ida de 1 a 6 meses à ' +
-  'frente. O preço é o total: passagem mais o ônibus ou app de casa até o aeroporto, ida e volta (estimativa). ' +
-  'Quando o total fica abaixo do menor já registrado, avisa aqui e no Discord.'
+const INFO = 'Vigia de preço\nO HERMES busca uma vez por dia a viagem mais barata para cada destino e avisa ' +
+  'quando sai um novo menor preço. O valor soma a passagem e o trajeto até o aeroporto.'
 
 function reais(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -48,7 +47,7 @@ export default function Destinos() {
                     {hoje.link ? <a href={hoje.link} target="_blank" rel="noreferrer">{reais(hoje.total)}</a>
                       : <strong>{reais(hoje.total)}</strong>}
                     <span className="estado"
-                      title={hoje.terra ? `Passagem ${reais(hoje.preco)} + trajeto até o aeroporto ${reais(hoje.terra)}` : undefined}>
+                      title={hoje.terra ? `Preço total\n- Passagem: ${reais(hoje.preco)}\n- Até o aeroporto: ${reais(hoje.terra)}` : ''}>
                       {hoje.origem_nome} · {data(hoje.ida)} a {data(hoje.volta)}
                     </span>
                     {d.recorde && d.recorde.total < hoje.total && (

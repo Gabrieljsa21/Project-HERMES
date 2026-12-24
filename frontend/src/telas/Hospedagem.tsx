@@ -39,8 +39,8 @@ function porcento(fracao: number): string {
   return `${(fracao * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
 }
 
-const INFO_ESTIMATIVA = 'Sem datas, o hotel sai da diária média prevista pela Trivago para o mês, e a passagem do ' +
-  'calendário do Skiplagged: ida e volta só de ida, da mais barata à mediana da semana antes e depois da chegada sugerida.'
+const INFO_ESTIMATIVA = 'Estimativa sem datas\nHotel pela diária média prevista para o mês. Passagem pela soma de ' +
+  'duas só de ida, perto da chegada sugerida. Com as datas, entram ofertas reais.'
 
 function paradas(n: number | null | undefined): string {
   return !n ? 'direto' : n === 1 ? '1 escala' : `${n} escalas`
@@ -187,7 +187,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
                 <span>
                   {parte === 'passe_trem' ? (dados.orcamento?.passe?.nome ?? 'Passe de trem') : (ROTULOS[parte] ?? parte)}
                   {parte === 'passe_trem' && dados.orcamento?.trens_avulso && (
-                    <span className="ajuda-titulo" title={`Mais barato que as passagens avulsas dos trens longos do roteiro (${faixa(dados.orcamento.trens_avulso)}).`}> ⓘ</span>
+                    <span className="ajuda-titulo" title={`Passe de trem\nMais barato que comprar avulsos os trens longos do roteiro: ${faixa(dados.orcamento.trens_avulso)}.`}> ⓘ</span>
                   )}
                 </span>
                 <span>{faixa(valores)}</span>
@@ -200,7 +200,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
             preço muda até a reserva. {dados.custos_locais?.fonte}
           </p>
           {dados.custos_locais?.cambio && (
-            <p className="estado" title={dados.custos_locais.cambio.fonte ?? undefined}>
+            <p className="estado" title={dados.custos_locais.cambio.fonte ? `Fonte do câmbio\n${dados.custos_locais.cambio.fonte}` : ''}>
               Câmbio: 1 {dados.custos_locais.moeda} = {reais4(dados.custos_locais.cambio.referencia)}, mais spread de{' '}
               {porcento(dados.custos_locais.cambio.spread)} e IOF de {porcento(dados.custos_locais.cambio.iof)}
               {' '}({reais4(dados.custos_locais.cambio.efetiva)}).

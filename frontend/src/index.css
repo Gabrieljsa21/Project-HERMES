@@ -1074,7 +1074,7 @@ button.perigo:hover {
   font-weight: 700;
 }
 
-.calendario tr[title] {
+.calendario tr.com-dica {
   cursor: help;
 }
 

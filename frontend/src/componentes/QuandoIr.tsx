@@ -152,7 +152,7 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
             {m.avisos.length > 0 && (
               <ul className="avisos-mes">
                 {m.avisos.map((a) => (
-                  <li key={a.texto} className={a.efeito > 0 ? 'bom' : a.efeito < 0 ? 'ruim' : 'parcial'} title={a.texto}>
+                  <li key={a.texto} className={a.efeito > 0 ? 'bom' : a.efeito < 0 ? 'ruim' : 'parcial'} title={`# ${capitalizar(a.rotulo)}\n${a.texto}`}>
                     {capitalizar(a.rotulo)}{a.parcial ? ' (parte do mês)' : ''}
                   </li>
                 ))}

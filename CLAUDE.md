@@ -12,6 +12,7 @@ Planejador de viagens pessoal: servidor FastAPI na porta 8790 (`hermes/`), front
 - Preço e hospedagem vêm de servidores MCP públicos (Kiwi, Skiplagged e Trivago, em `hermes/cotacoes.py`) e o câmbio do Frankfurter, com spread e IOF de `config/cambio.json` (ou `data/cambio.json`). Cada resposta fica em cache por `VALIDADE_HORAS`; não consultar de novo a cada clique.
 - Tradução e resumos usam o Groq (`hermes/llm.py`): `HERMES_GROQ_API_KEY` ou as contas extras da GAIA. A conta principal da GAIA nunca é usada.
 - Log em `%LOCALAPPDATA%\Ecossistema\HERMES\Logs\AAAA-MM-DD.log` (`hermes/registro.py`, padrão do ecossistema). Módulo novo usa `logging.getLogger(__name__)`; só os pontos de entrada (`hermes/main.py` e `hermes/janela.py`) chamam `registro.configurar`. Antes de perguntar ao usuário o que aconteceu, ler o log.
+- Dicas (`title`) no balão do componente `dica-web` (`frontend/src/dica.js`, cópia marcada; mudança só na fonte, em `Project-GAIA/componentes/`): primeira linha é o título, texto de até 180 letras e escolhas em linhas `- Nome: explicação`. O balão tira o `title` do elemento no hover: dica que pode sumir usa `''` no lugar de `undefined`, e CSS não seleciona por `[title]`. O `tests/test_dicas.py` confere os textos.
 - Testes do backend: `uv run pytest`. Frontend: `cd frontend; npm run build` (confere tipos com `tsc -b`) e `npm run lint`. Mudança de tela só vale depois de compilar e abrir a janela.
 
 ## Ao subir para o git

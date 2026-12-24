@@ -285,7 +285,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
-        <button className="secundario com-icone" onClick={aoEditarInteresses} title="Cultura otaku, anime, games, cosplay">
+        <button className="secundario com-icone" onClick={aoEditarInteresses} title={'Seus interesses\nOtaku, games, gastronomia, trilhas e outros temas que mudam os lugares sugeridos.'}>
           <svg className="icone" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
             <circle cx="16" cy="6" r="2" />
@@ -341,7 +341,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
         })}
       </div>
       <div className="dica">
-        <button className="link" onClick={desfazer} disabled={!historico.length} title="Desfazer (Z)">Desfazer</button>
+        <button className="link" onClick={desfazer} disabled={!historico.length} title={'Desfazer (Z)\nVolta a última reação.'}>Desfazer</button>
         <span>Arraste o card ou use as setas: → curtir, ← descartar, ↓ talvez, ↑ já conheço.</span>
       </div>
     </div>
