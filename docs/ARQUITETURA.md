@@ -130,7 +130,9 @@ O LLM pesquisa na web, em lotes de `LOTE` lugares curtidos, e devolve por lugar:
 
 ## Exportar (`hermes/exportar.py`)
 
-`ics` (um VEVENT de dia inteiro por dia, linhas dobradas em 75 octetos), `kml` (uma pasta por dia) e `html` (página sem scripts, com "Antes de ir"), a partir do dicionário do roteiro.
+`ics` (um VEVENT de dia inteiro por dia, linhas dobradas em 75 octetos), `kml` (uma pasta por dia) e `html` (página sem scripts, com "Antes de ir"), a partir do dicionário do roteiro, com a hora prevista (`hora`) de cada lugar.
+
+`pdf` (0.39.0) imprime essa mesma página com o Edge em modo `--headless=new --print-to-pdf`, sem console e num perfil temporário; a página e o PDF ficam numa pasta temporária apagada no fim. O Edge entrou no lugar de uma biblioteca de PDF porque já vem no Windows, aproveita o CSS da página (`@media print` e `@page`, com o número das páginas) e tem as fontes para nomes em japonês. Uma trava deixa um PDF por vez; sem Edge, ou passados 60 segundos, a rota responde 503 com o texto que a tela mostra. A tela busca o arquivo por `fetch` e o entrega como `blob`, para mostrar "Gerando..." e o erro; na janela própria, o `blob` passa pela mesma caixa de salvar dos outros downloads.
 
 ## Hospedagem e custo (`hermes/cotacoes.py`)
 
@@ -267,7 +269,7 @@ Frankfurter (Banco Central Europeu) como taxa de referência. O orçamento usa o
 | `POST`/`GET /api/viagens/{id}/praticos` | Começa e acompanha a pesquisa de dias de fechamento, horários e reservas |
 | `POST`/`GET /api/viagens/{id}/osm` | Refaz e acompanha a importação do OpenStreetMap em volta das bases (começa sozinha ao criar a viagem ou trocar as bases) |
 | `GET /api/viagens/{id}/antes`, `PUT /api/viagens/{id}/antes/{chave}` | Lista "Antes de ir"; marca um item (`{"feito": bool}`) |
-| `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml` ou `html` |
+| `GET /api/viagens/{id}/exportar/{formato}` | O roteiro em `ics`, `kml`, `html` ou `pdf` (503 sem o Edge) |
 | `PUT /api/viagens/{id}/alerta` | Liga ou desliga o alerta de preço (`{"ativo": bool}`) |
 | `GET /api/avisos`, `POST /api/avisos/{id}/lido` | Avisos não lidos (`viagem` opcional); dispensa um aviso |
 | `GET /api/mais-barato?origem=&ida=&dias=` | Destinos com a passagem mais barata (Skiplagged), sem país escolhido |

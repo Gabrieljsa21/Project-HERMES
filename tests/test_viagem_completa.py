@@ -1,8 +1,10 @@
 """Várias bases, eventos no dia, dias de fechamento, "Antes de ir", alerta de preço e exportação."""
 
 import json
+import subprocess
 import time
 from datetime import date
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -73,7 +75,7 @@ def test_api_grava_bases_e_recusa_dias_demais(tmp_path):
     cliente.put(f"/api/viagens/{viagem['id']}/mes", json={"mes": 3})
     assert cliente.get(f"/api/viagens/{viagem['id']}").json()["inicio"] is None
     assert cliente.get(f"/api/viagens/{viagem['id']}/exportar/ics").text.count("BEGIN:VEVENT") == 9
-    assert cliente.get(f"/api/viagens/{viagem['id']}/exportar/pdf").status_code == 404
+    assert cliente.get(f"/api/viagens/{viagem['id']}/exportar/docx").status_code == 404
 
 
 # --- Evento no dia exato -------------------------------------------------------------------
@@ -336,6 +338,11 @@ def test_exporta_calendario_mapa_e_pagina(catalogo):
     assert mapa.count("<Placemark>") == 2 and "Japão &amp; cia" in mapa and "139.700500,35.659500" in mapa
     pagina = exportar.html(dados, antes.montar(catalogo, 1, CONFIG, dados_roteiro=dados), "Japão <2027>")
     assert "Japão &lt;2027&gt;" in pagina and "Cruzamento de Shibuya" in pagina and "Antes de ir" in pagina
+    # A hora prevista de cada lugar vai nos três, como na tela; dia vazio diz só "Dia livre".
+    lugar = next(i for d in dados["dias"] for i in d["itens"] if i["nome"] == "Cruzamento de Shibuya")
+    assert f"{lugar['hora']} Cruzamento de Shibuya" in calendario.replace("\r\n ", "")
+    assert f"às {lugar['hora']}" in mapa and f"{lugar['hora']}</span> Cruzamento de Shibuya" in pagina
+    assert "Dia livre" in pagina and "0 h de passeio" not in pagina
 
 
 def test_exportar_html_baixa_e_janela_sobe_o_servidor(tmp_path, monkeypatch):
@@ -352,3 +359,35 @@ def test_exportar_html_baixa_e_janela_sobe_o_servidor(tmp_path, monkeypatch):
     monkeypatch.setattr(janela, "servidor_respondendo", lambda: False)
     janela.subir_servidor()
     assert len(chamadas) == 1 and chamadas[0][1:] == ["-m", "hermes.main"]
+
+
+def test_exportar_pdf_pelo_edge(tmp_path, monkeypatch):
+    """O Edge é trocado por um falso: a suíte não depende dele nem espera por ele."""
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Uma"}).json()
+    rota, comandos = f"/api/viagens/{viagem['id']}/exportar/pdf", []
+
+    def edge_falso(comando, **opcoes):
+        comandos.append(comando)
+        destino = next(a.split("=", 1)[1] for a in comando if a.startswith("--print-to-pdf="))
+        Path(destino).write_bytes(b"%PDF-1.4 teste")
+        return subprocess.CompletedProcess(comando, 0, stderr=b"")
+
+    monkeypatch.setattr(exportar, "_edge", lambda: Path("msedge.exe"))
+    monkeypatch.setattr(exportar.subprocess, "run", edge_falso)
+    resposta = cliente.get(rota)
+    assert resposta.content.startswith(b"%PDF") and resposta.headers["content-type"] == "application/pdf"
+    assert resposta.headers["content-disposition"].endswith('.pdf"')
+    perfil = next(a.split("=", 1)[1] for a in comandos[0] if a.startswith("--user-data-dir="))
+    assert not Path(perfil).parent.exists()          # a pasta temporária, com a página, some no fim
+
+    # Edge que sai sem gravar, que trava ou que não existe: erro com texto para a tela.
+    def travado(comando, **opcoes):
+        raise subprocess.TimeoutExpired(comando, 60)
+
+    monkeypatch.setattr(exportar.subprocess, "run", lambda c, **o: subprocess.CompletedProcess(c, 1, stderr=b"x"))
+    assert cliente.get(rota).status_code == 503
+    monkeypatch.setattr(exportar.subprocess, "run", travado)
+    assert "não ficou pronto" in cliente.get(rota).json()["detail"]
+    monkeypatch.setattr(exportar, "_edge", lambda: None)
+    assert "Edge" in cliente.get(rota).json()["detail"]

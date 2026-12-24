@@ -27,7 +27,7 @@ HERMES vem de Hermes (Ἑρμῆς), o deus grego dos viajantes, das estradas e 
 ## Instalação
 
 ```powershell
-uv sync --extra dev
+uv sync
 cd frontend; npm install; npm run build
 ```
 
