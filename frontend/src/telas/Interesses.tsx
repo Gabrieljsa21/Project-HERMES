@@ -101,7 +101,7 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
                 className={temasEscolhidos.has(t.codigo) ? 'chip escolhido' : 'chip'}
                 onClick={() => setTemasEscolhidos(alternado(temasEscolhidos, t.codigo))}
                 aria-pressed={temasEscolhidos.has(t.codigo)}
-                title={t.nome.split(':')[1]?.trim()}
+                title={t.nome.includes(':') ? `# ${t.nome.replace(/:\s*(.)/, (_, letra) => `\n${letra.toUpperCase()}`)}` : ''}
               >
                 {t.nome.split(':')[0]}
               </button>

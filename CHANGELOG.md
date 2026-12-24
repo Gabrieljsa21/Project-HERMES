@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-24
+
+### Alterado
+
+- **Dicas no balão do ecossistema** (componente `dica-web` da GAIA, `frontend/src/dica.js`): fundo próprio com seta e título em dourado em todas, no lugar do balão preto do navegador. Abre também pelo teclado.
+- **Textos das dicas revistos um a um:** todas têm título e até 180 letras corridas. O preço do destino separa passagem e trajeto em lista, e os eventos do mês saem um por linha.
+
+### Adicionado
+
+- `tests/test_dicas.py`: acusa dica sem título ou com texto longo demais nas telas.
+
 ## [0.37.1] - 2026-12-08
 
 ### Alterado

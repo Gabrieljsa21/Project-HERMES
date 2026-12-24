@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { api, type MaisBarato as Dados } from '../api'
 
-const INFO = 'Os destinos com a passagem de ida e volta mais barata saindo de São Paulo, daqui a dois meses e por ' +
-  'duas semanas, pelo Skiplagged. Serve para quando o país ainda não está decidido. Sem voo de "cidade escondida".'
+const INFO = 'Para onde ir\nDestinos com ida e volta mais barata saindo de São Paulo, daqui a dois meses e por ' +
+  'duas semanas. Para quando o país ainda não está decidido.'
 
 function reais(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })

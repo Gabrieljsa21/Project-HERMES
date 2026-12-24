@@ -39,7 +39,7 @@ export default function SeusEventos({ viagem, eventos, raio, conferindo, aoMudar
                 className="estrela"
                 onClick={() => alternar(e)}
                 aria-pressed={e.imperdivel}
-                title={e.imperdivel ? 'Tirar dos imperdíveis' : 'Marcar como imperdível'}
+                title={e.imperdivel ? 'Tirar dos imperdíveis' : 'Marcar como imperdível\nO evento pesa mais na escolha do mês e no roteiro.'}
               >
                 {e.imperdivel ? '★' : '☆'}
               </button>

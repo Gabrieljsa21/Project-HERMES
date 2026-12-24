@@ -128,7 +128,7 @@ export default function Inicio({ paises, aoAtualizarPaises, aoAbrirViagem }: Pro
                     <button className="secundario pequeno" onClick={() => setConfirmando(null)}>Cancelar</button>
                   </span>
                 ) : (
-                  <button className="secundario pequeno" onClick={() => excluir(v)} title="Excluir a viagem e as reações dela">
+                  <button className="secundario pequeno" onClick={() => excluir(v)} title={'Excluir a viagem\nApaga também as reações e o roteiro dela. Pede confirmação.'}>
                     Excluir
                   </button>
                 )}
