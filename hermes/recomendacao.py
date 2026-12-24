@@ -60,6 +60,9 @@ REACAO_DA_RESPOSTA = {"sim": "curtir", "talvez": "talvez", "nao": "descartar"}
 # (loja ou fliperama achado só no OpenStreetMap tem popularidade 0).
 BONUS_TEMA_DE_INTERESSE = 1.3
 FAMA_MINIMA_TEMA = 0.8
+# Os curiosos são centenas (101 em volta de Tóquio): sobem pelo bônus, sem a fama mínima, que
+# poria todos na frente dos lugares mais famosos.
+TEMAS_SEM_FAMA_MINIMA = {"curiosos"}
 
 
 def _agora() -> str:
@@ -187,6 +190,8 @@ def registrar_detalhes(conexao: sqlite3.Connection, viagem_id: int, chave: str) 
 _CONSULTA_CARDS = """
 SELECT a.chave, a.nome, a.descricao, a.categoria, a.tipo, a.latitude, a.longitude, a.popularidade, a.meses,
        (SELECT GROUP_CONCAT(tema) FROM atracao_tema WHERE chave = a.chave) AS temas,
+       (SELECT ft.url FROM atracao_tema t JOIN fonte ft ON ft.id = t.fonte_id
+        WHERE t.chave = a.chave AND t.tema = 'curiosos') AS curioso_url,
        c.nome AS cidade, r.nome AS regiao,
        f.provedor AS fonte_provedor, f.url AS fonte_url, f.licenca AS fonte_licenca,
        fd.provedor AS descricao_provedor, fd.url AS descricao_url, fd.licenca AS descricao_licenca,
@@ -230,6 +235,7 @@ def _card(linha: sqlite3.Row) -> dict:
         "tipo": dados["tipo"],
         "tipo_nome": TIPOS[dados["tipo"]].nome if dados["tipo"] in TIPOS else None,
         "temas": sorted(dados["temas"].split(",")) if dados["temas"] else [],
+        "curioso_url": dados["curioso_url"],
         "descricao": dados["traducao_texto"] if traduzida else _cortar(dados["descricao"]),
         "traducao": {"modelo": dados["traducao_modelo"]} if traduzida else None,
         "categoria": dados["categoria"],
@@ -555,8 +561,9 @@ def _ordenar_lugares(conexao: sqlite3.Connection, viagem_id: int, candidatos: li
 
     def nota_base(card: dict) -> float:
         fama = 0.35 + 0.65 * math.log1p(card["popularidade"]) / maior
-        if temas_de_interesse.intersection(card["temas"]):
-            fama = max(fama, FAMA_MINIMA_TEMA) * BONUS_TEMA_DE_INTERESSE
+        if do_interesse := temas_de_interesse.intersection(card["temas"]):
+            minima = FAMA_MINIMA_TEMA if do_interesse - TEMAS_SEM_FAMA_MINIMA else 0.0
+            fama = max(fama, minima) * BONUS_TEMA_DE_INTERESSE
         nota = perfil[card["categoria"]] * fama
         if card["imagem"] is None:
             nota *= 0.85

@@ -9,7 +9,7 @@ export type TipoReacao = 'curtir' | 'descartar' | 'talvez' | 'ja_conheco'
 export type Importacao = {
   situacao: 'parada' | 'importando' | 'concluida' | 'erro'
   mensagem?: string
-  resultado?: { cidades: number; atracoes: number }
+  resultado?: { cidades?: number; atracoes?: number; aviso?: string | null }
 }
 
 export type Perfil = { definido: boolean; pesos: Record<string, number>; temas: string[] }
@@ -321,6 +321,7 @@ export type Card = {
   tipo: string | null
   tipo_nome?: string | null
   temas?: string[]
+  curioso_url?: string | null      // página do lugar no Atlas Obscura
   pergunta?: string
   opcoes?: Opcao[]
   total?: number

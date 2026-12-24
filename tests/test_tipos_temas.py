@@ -222,7 +222,8 @@ def test_todo_tema_tem_grupo_categoria_e_pedido():
     from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS
 
     assert set(DETALHES_TEMA) == set(TEMAS)
-    assert set(temas.PEDIDOS) == set(TEMAS) | {temas.TEMA_PRINCIPAIS}
+    # Os curiosos saem do Wikidata, sem pedido ao LLM.
+    assert set(temas.PEDIDOS) == set(TEMAS) - {temas.TEMA_CURIOSOS} | {temas.TEMA_PRINCIPAIS}
     assert set(eventos.PEDIDOS) <= set(TEMAS) | {temas.TEMA_PRINCIPAIS}
     for info in DETALHES_TEMA.values():
         assert info.grupo in GRUPOS_TEMA and info.categoria in CATEGORIAS
@@ -238,7 +239,7 @@ def test_api_lista_temas_com_grupo(tmp_path):
 
     cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
     lista = cliente.get("/api/temas").json()
-    assert len(lista) == 18
+    assert len(lista) == 19
     assert {t["grupo_nome"] for t in lista} == {"Cultura pop", "Comida e noite", "Cultura, arte e história",
                                                "Cidade e passeios", "Esporte e aventura"}
 
@@ -258,3 +259,104 @@ def test_card_marca_o_omikuji_pela_config(catalogo, monkeypatch):
     monkeypatch.setattr(rec, "_config_pais", lambda pais: {"omikuji_classico": {"lugares": ["exemplo:1"]}})
     cards = {c["chave"]: c for c in rec.listar_cards(catalogo, 1)}
     assert cards["exemplo:1"]["omikuji"] and not cards["exemplo:5"]["omikuji"]
+
+
+# --- Lugares curiosos (P7772) --------------------------------------------------------------
+
+def _wikidata_dos_curiosos(monkeypatch):
+    """Wikidata falso: um lugar que o catálogo já tem, um que o OSM trouxe com a etiqueta, um que o OSM
+    trouxe sem ela, um festival, uma cidade e um novo de verdade. Devolve os QIDs pedidos em `detalhar`."""
+    from hermes.provedores.lugares import wikidata
+    from hermes.provedores.lugares.wikidata import Fonte, LugarImportado
+
+    base = "http://www.wikidata.org/entity/"
+    linhas = [("Q1", "ja-tenho", "78", "Q44539"), ("Q2", "do-osm", "5", ""), ("Q3", "osm-sem-etiqueta", "4", ""),
+              ("Q4", "festival", "29", "Q132241"), ("Q5", "cidade", "40", "Q515"), ("Q6", "orelhas & cia", "18", ""),
+              ("Q7", "orelhas & cia", "2", "")]                       # a mesma página em dois itens
+    monkeypatch.setattr(wikidata, "sparql", lambda consulta: [
+        {"item": base + q, "pagina": p, "sl": s, "tipos": base + t if t else ""} for q, p, s, t in linhas])
+    monkeypatch.setattr(temas, "sparql", lambda consulta: [{"item": base + "Q4"}])
+    monkeypatch.setattr(temas, "subclasses_de_interesse", lambda: {"Q515": {"Q515"}, "Q44539": {"Q44539"}})
+    pedidos, nomes = [], {"Q3": ("Funaoka Onsen", 35.0369, 135.7446), "Q6": ("Mimizuka", 34.9914, 135.7703)}
+
+    def detalhar(escolhidos, progresso, classe_regiao=None):
+        pedidos.extend(escolhidos)
+        return [LugarImportado(chave=f"wikidata:{q}", nome=nomes[q][0], categoria=c, tipo=t, conteudo_bruto={},
+                               fonte=Fonte("wikidata", "aberta", "alta"), latitude=nomes[q][1], longitude=nomes[q][2],
+                               popularidade=s) for q, (s, c, t) in escolhidos.items()]
+
+    monkeypatch.setattr(temas, "detalhar", detalhar)
+    return pedidos
+
+
+def _com_vizinhos(catalogo):
+    for chave, nome, lat, lon, bruto in (
+            ("wikidata:Q1", "Kiyomizu-dera (catálogo)", 34.9948, 135.785, None),
+            ("osm:node/2", "Do OSM", 35.01, 135.76, '{"tags": {"wikidata": "Q2"}}'),
+            ("osm:node/3", "Funaoka Onsen 船岡温泉", 35.037, 135.7447, '{"tags": {}}')):
+        catalogo.execute("INSERT INTO atracao (chave, pais, nome, categoria, tipo, latitude, longitude, popularidade, "
+                         "atualizado_em) VALUES (?, 'JP', ?, 'compras', 'mercado', ?, ?, 9, 'x')", (chave, nome, lat, lon))
+        if bruto:
+            catalogo.execute("INSERT INTO importacao_bruta (provedor, chave_externa, conteudo, importado_em) "
+                             "VALUES ('openstreetmap', ?, ?, 'x')", (chave, bruto))
+    catalogo.commit()
+
+
+def test_curiosos_ligam_o_que_ja_existe_e_gravam_so_o_novo(catalogo, monkeypatch):
+    pedidos = _wikidata_dos_curiosos(monkeypatch)
+    _com_vizinhos(catalogo)
+    antes = catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0]
+    config = {"nome": "Japão", "wikidata": "Q17"}
+    assert temas.pesquisar_tema(catalogo, "JP", config, "curiosos") == 4
+    assert sorted(pedidos) == ["Q3", "Q6"]                    # sem festival, cidade, repetido nem o que já existe
+    ligados = {l["chave"]: l["url"] for l in catalogo.execute(
+        "SELECT t.chave, f.url FROM atracao_tema t JOIN fonte f ON f.id = t.fonte_id WHERE t.tema = 'curiosos'")}
+    assert set(ligados) == {"wikidata:Q1", "osm:node/2", "osm:node/3", "wikidata:Q6"}
+    assert ligados["wikidata:Q6"] == "https://www.atlasobscura.com/places/orelhas%20%26%20cia"
+    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == antes + 1
+    # O lugar que já existia continua como estava.
+    assert tuple(catalogo.execute("SELECT nome, tipo FROM atracao WHERE chave = 'wikidata:Q1'").fetchone()) == (
+        "Kiyomizu-dera (catálogo)", "mercado")
+    cards = {c["chave"]: c for c in rec.listar_cards(catalogo, 1)}
+    assert cards["osm:node/2"]["curioso_url"].endswith("/do-osm") and cards["exemplo:7"]["curioso_url"] is None
+    # De novo (reimportação): nada duplica.
+    assert temas.pesquisar_tema(catalogo, "JP", config, "curiosos") == 4
+    assert catalogo.execute("SELECT COUNT(*) FROM atracao").fetchone()[0] == antes + 1
+
+
+def test_wikidata_fora_do_ar_deixa_os_curiosos_para_depois(catalogo, monkeypatch):
+    import httpx
+
+    temas.definir_interesses(catalogo, ["curiosos", "otaku"])
+    feitos = []
+
+    def pesquisar(conexao, pais, config, tema, progresso):
+        if tema == "curiosos":
+            raise httpx.ReadTimeout("lento")
+        feitos.append(tema)
+        return 0
+
+    monkeypatch.setattr(temas.llm, "disponivel", lambda: True)
+    monkeypatch.setattr(temas, "pesquisar_tema", pesquisar)
+    monkeypatch.setattr(temas, "ocultar", lambda *a: 0)
+    monkeypatch.setattr(temas, "traduzir_catalogo", lambda *a: {})
+    assert temas.pendentes(catalogo, "JP")[-1] == "curiosos"              # por último: não segura os outros
+    resultado = temas.pesquisar_pendentes(catalogo, "JP", {})
+    assert "otaku" in feitos and "não respondeu" in resultado["aviso"]
+    assert "curiosos" in temas.pendentes(catalogo, "JP")
+    # Sem chave do Groq, só os curiosos rodam.
+    feitos.clear()
+    monkeypatch.setattr(temas.llm, "disponivel", lambda: False)
+    assert temas.pesquisar_pendentes(catalogo, "JP", {})["aviso"] and feitos == []
+
+
+def test_curiosos_nao_passam_na_frente_dos_famosos(catalogo):
+    catalogo.execute("UPDATE atracao SET popularidade = 1 WHERE chave = 'exemplo:7'")
+    catalogo.execute("INSERT INTO atracao_tema (chave, tema) VALUES ('exemplo:7', 'curiosos')")
+    catalogo.commit()
+
+    def lugares():
+        return [c["chave"] for c in rec.montar_deck(catalogo, 1, 40) if c["especie"] == "lugar"]
+
+    temas.definir_interesses(catalogo, ["curiosos"])
+    assert "exemplo:7" in lugares() and lugares()[0] != "exemplo:7"

@@ -132,19 +132,30 @@ def lugares_da_resposta(resposta: dict) -> list[LugarImportado]:
     return sorted(lugares, key=posicao)[:MAXIMO_POR_BASE]
 
 
+def mesmo_lugar(lugar: LugarImportado, existentes: list[dict]) -> dict | None:
+    """O lugar já gravado com o mesmo nome (ou um dentro do outro) a menos de `DISTANCIA_MESMO_M`."""
+    nome = _sem_acento(lugar.nome)
+    if not nome or lugar.latitude is None:
+        return None
+    for e in existentes:
+        if e["chave"] == lugar.chave or e["latitude"] is None or not (outro := _sem_acento(e["nome"])):
+            continue
+        if (nome in outro or outro in nome) and catalogo.distancia_km(
+                lugar.latitude, lugar.longitude, e["latitude"], e["longitude"]) * 1000 <= DISTANCIA_MESMO_M:
+            return e
+    return None
+
+
 def novos(lugares: list[LugarImportado], existentes: list[dict]) -> list[LugarImportado]:
     """Tira o que o catálogo já tem: o mesmo Wikidata, ou o mesmo nome a menos de `DISTANCIA_MESMO_M`."""
     chaves = {e["chave"] for e in existentes}
     saida, vistos = [], set()
     for lugar in lugares:
         qid = (lugar.conteudo_bruto.get("tags") or {}).get("wikidata")
-        nome = _sem_acento(lugar.nome)
         if lugar.chave in vistos or (qid and f"wikidata:{qid}" in chaves):
             continue
         # O próprio lugar já gravado (importação anterior da região) não conta: a nova o atualiza.
-        perto = [e for e in existentes if e["chave"] != lugar.chave and e["latitude"] is not None and catalogo.distancia_km(
-            lugar.latitude, lugar.longitude, e["latitude"], e["longitude"]) * 1000 <= DISTANCIA_MESMO_M]
-        if any(nome and (nome in _sem_acento(e["nome"]) or _sem_acento(e["nome"]) in nome) for e in perto):
+        if mesmo_lugar(lugar, existentes):
             continue
         vistos.add(lugar.chave)
         saida.append(lugar)

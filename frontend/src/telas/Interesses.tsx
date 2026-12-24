@@ -89,7 +89,7 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
 
       <h3>Interesses específicos</h3>
       <p className="estado">
-        O HERMES pesquisa lugares de cada tema no país (sugestões de IA conferidas no Wikidata) e mostra todos como cards.
+        O HERMES pesquisa lugares de cada tema no país (conferidos no Wikidata ou no OpenStreetMap) e mostra todos como cards.
       </p>
       {grupos.map(([grupo, nome]) => (
         <div key={grupo} className="grupo-temas">

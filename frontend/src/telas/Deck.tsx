@@ -270,7 +270,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
         <div className="aviso-pesquisa">
           {pesquisa.situacao === 'importando' ? `${pesquisa.mensagem ?? 'Pesquisando'}...`
             : pesquisa.situacao === 'erro' ? `Pesquisa por tema falhou: ${pesquisa.mensagem}`
-              : 'Pesquisa por tema concluída; cards atualizados.'}
+              : pesquisa.resultado?.aviso ?? 'Pesquisa por tema concluída; cards atualizados.'}
         </div>
       )}
 

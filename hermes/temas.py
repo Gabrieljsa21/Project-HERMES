@@ -23,31 +23,44 @@ Cada destino de viagem do país também ganha uma pesquisa dos principais pontos
 dele ("destino:<chave da cidade>"): a pesquisa do país inteiro lista o que é
 famoso nacionalmente e deixa de fora destinos pequenos (as praias de Fernando
 de Noronha). Os lugares achados entram como "principais".
+
+O tema "curiosos" não passa pelo LLM: a lista sai do Wikidata, dos lugares que
+guardam o identificador da página no Atlas Obscura, e o resto do caminho é o mesmo.
 """
 
+import json
+import logging
 import re
 import sqlite3
 import time
 from datetime import datetime
 
-from hermes import banco, eventos, llm
-from hermes.catalogo import fechado_no_osm, gravar_lugares, ocultar
+import httpx
+
+from hermes import banco, eventos, llm, osm
+from hermes.catalogo import _Fontes, fechado_no_osm, gravar_lugares, ocultar
 from hermes.provedores.base import Fonte, LugarImportado, Progresso
 from hermes.provedores.http import obter_json
-from hermes.provedores.lugares.wikidata import classificar, detalhar, subclasses_de_interesse
+from hermes.provedores.lugares.wikidata import EXCLUIDAS, classificar, curiosos, detalhar, subclasses_de_interesse
 from hermes.provedores.wikimedia import qid, sparql
 from hermes.tipos import DETALHES_TEMA, TEMAS
 from hermes.traducao import MODELO, traduzir_catalogo
+
+log = logging.getLogger(__name__)
 
 URL_WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 URL_NOMINATIM = "https://nominatim.openstreetmap.org/search"
 PAUSA_NOMINATIM = 1.1  # a política de uso do Nominatim pede no máximo 1 consulta por segundo
 TEMA_PRINCIPAIS = "principais"
+TEMA_CURIOSOS = "curiosos"
 MINIMO_SITELINKS = 3   # menos que isso costuma ser item duplicado ou sem conteúdo
 # Acontecimentos que o LLM às vezes sugere como "lugar" (o incêndio de um prédio
 # em Kabukichō entrou como lugar de cosplay). Não dá para excluir "acontecimento"
 # inteiro: no Wikidata, mercado também é um.
 ACONTECIMENTOS_EXCLUIDOS = ["Q3839081", "Q83267", "Q171558", "Q3196"]  # desastre, crime, acidente, incêndio
+
+# Festival e desfile também têm página no Atlas Obscura: evento recorrente.
+EVENTOS_EXCLUIDOS = ["Q15275719"]
 
 # O que pedir ao LLM em cada tema, e quantos candidatos.
 PEDIDOS = {
@@ -154,6 +167,12 @@ def _buscar_ids(texto: str, idioma: str) -> list[str]:
     return [item["id"] for item in resposta.get("search", [])]
 
 
+def _que_descendem_de(itens: str, classes: list[str]) -> set[str]:
+    """Os itens ("wd:Q1 wd:Q2") cuja classe desce de alguma de `classes`."""
+    raizes = " ".join(f"wd:{c}" for c in classes)
+    return {qid(l["item"]) for l in sparql(CONSULTA_ACONTECIMENTOS.format(itens=itens, raizes=raizes))}
+
+
 def confirmar(candidatos: list[dict], pais_qid: str, idioma_local: str,
               cidades_excluidas: set[str]) -> tuple[dict[str, tuple[float, set[str]]], list[dict]]:
     """QID confirmado de cada candidato -> (sitelinks, classes), e os candidatos
@@ -171,9 +190,8 @@ def confirmar(candidatos: list[dict], pais_qid: str, idioma_local: str,
         for linha in sparql(CONSULTA_CONFIRMACAO.format(itens=itens, pais=pais_qid)):
             validos[qid(linha["item"])] = (float(linha["sitelinks"]),
                                            {qid(t) for t in linha.get("tipos", "").split()})
-        raizes = " ".join(f"wd:{r}" for r in ACONTECIMENTOS_EXCLUIDOS)
-        for linha in sparql(CONSULTA_ACONTECIMENTOS.format(itens=itens, raizes=raizes)):
-            validos.pop(qid(linha["item"]), None)
+        for codigo in _que_descendem_de(itens, ACONTECIMENTOS_EXCLUIDOS):
+            validos.pop(codigo, None)
     # Entre os resultados válidos de cada candidato fica o mais citado: a busca
     # às vezes devolve antes um item duplicado e quase vazio ("Kiyomizu-dera
     # Temple", 2 artigos) do que o principal (Kiyomizu-dera, 77).
@@ -258,18 +276,21 @@ def pendentes(conexao: sqlite3.Connection, pais: str) -> list[str]:
             "SELECT DISTINCT cidade_base FROM viagem WHERE pais = ? AND cidade_base IS NOT NULL ORDER BY cidade_base",
             (pais,))]
     todas = temas + destinos + [eventos.chave(t) for t in temas if t in eventos.PEDIDOS]
-    return [t for t in todas if t not in feitos]
+    # Os curiosos por último: são centenas, e um Wikidata lento não segura os outros temas.
+    return sorted((t for t in todas if t not in feitos), key=lambda t: t == TEMA_CURIOSOS)
 
 
 def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, tema: str,
                    progresso: Progresso = lambda mensagem: None) -> int:
     """Pesquisa um tema (ou os eventos dele, "eventos:<tema>") no país e grava o
     que foi confirmado. Devolve quantos encontrou."""
+    if tema == TEMA_CURIOSOS:
+        return pesquisar_curiosos(conexao, pais, config_pais, progresso)
     if eventos.eh_pesquisa_de_eventos(tema):
         tema_base = tema.removeprefix(eventos.PREFIXO)
         achados = eventos.pesquisar(conexao, pais, config_pais, tema_base, progresso)
-        _ligar_ao_tema(conexao, pais, tema, tema_base, achados,
-                       f"Evento sugerido por {MODELO} e confirmado no Wikidata (país).")
+        fonte = _fonte_do_llm(tema_base, f"Evento sugerido por {MODELO} e confirmado no Wikidata (país).")
+        _ligar_ao_tema(conexao, pais, tema, tema_base, [(l.chave, fonte) for l in achados])
         return len(achados)
     pesquisa, pedido_livre = tema, None
     if tema.startswith(PREFIXO_DESTINO):
@@ -299,50 +320,119 @@ def pesquisar_tema(conexao: sqlite3.Connection, pais: str, config_pais: dict, te
         progresso(f"Procurando {len(sem_wikidata)} lugares no OpenStreetMap ({rotulo})")
         lugares += localizar_no_osm(sem_wikidata, pais, tema)
     gravar_lugares(conexao, pais, f"tema:{tema}", lugares)
-    _ligar_ao_tema(conexao, pais, pesquisa, tema, lugares,
-                   f"Sugerido por {MODELO} para o tema e confirmado no Wikidata (país e coordenada).")
+    fonte = _fonte_do_llm(tema, f"Sugerido por {MODELO} para o tema e confirmado no Wikidata (país e coordenada).")
+    _ligar_ao_tema(conexao, pais, pesquisa, tema, [(l.chave, fonte) for l in lugares])
     return len(lugares)
 
 
-def _ligar_ao_tema(conexao: sqlite3.Connection, pais: str, pesquisa: str, tema: str,
-                   lugares: list[LugarImportado], trecho: str) -> None:
-    """Liga os lugares ao tema e registra a pesquisa como feita."""
-    agora = datetime.now().isoformat(timespec="seconds")
-    fonte = Fonte(provedor=f"tema:{tema}", tipo="extraido_llm", confianca="media", trecho=trecho)
+def _ja_no_catalogo(conexao: sqlite3.Connection, pais: str) -> tuple[dict[str, str], list[dict]]:
+    """Chave gravada de cada QID (a do Wikidata ou a do OSM que aponta para ele) e os lugares do OSM."""
     with banco.trava:
-        fonte_id = conexao.execute(
-            "INSERT INTO fonte (provedor, url, licenca, autor, trecho, tipo, confianca, verificado_em) "
-            "VALUES (?, NULL, NULL, NULL, ?, ?, ?, ?)",
-            (fonte.provedor, fonte.trecho, fonte.tipo, fonte.confianca, fonte.verificado_em),
-        ).lastrowid
+        linhas = [dict(l) for l in conexao.execute(
+            "SELECT a.chave, a.nome, a.latitude, a.longitude, b.conteudo FROM atracao a "
+            "LEFT JOIN importacao_bruta b ON b.chave_externa = a.chave AND a.chave LIKE 'osm:%' "
+            "WHERE a.pais = ?", (pais,))]
+    por_qid = {}
+    for linha in linhas:
+        if linha["conteudo"]:
+            bruto = json.loads(linha["conteudo"])
+            etiquetas = bruto.get("tags") or (bruto.get("nominatim") or {}).get("extratags") or {}
+            if etiquetas.get("wikidata"):
+                por_qid[etiquetas["wikidata"]] = linha["chave"]
+    por_qid.update({l["chave"].removeprefix("wikidata:"): l["chave"] for l in linhas
+                    if l["chave"].startswith("wikidata:")})
+    return por_qid, [l for l in linhas if l["chave"].startswith("osm:")]
+
+
+def pesquisar_curiosos(conexao: sqlite3.Connection, pais: str, config_pais: dict,
+                       progresso: Progresso = lambda mensagem: None) -> int:
+    """Lugares do país com página no Atlas Obscura. O que o catálogo já tem (de qualquer fonte)
+    só é ligado ao tema; o resto passa pela montagem do Wikidata. Devolve quantos ligou."""
+    progresso("Procurando lugares curiosos no Wikidata")
+    achados = curiosos(config_pais["wikidata"])
+    with banco.trava:
+        cidades = {l["chave"] for l in conexao.execute("SELECT chave FROM cidade WHERE pais = ?", (pais,))}
+    por_qid, do_osm = _ja_no_catalogo(conexao, pais)
+    novos = [c for c in sorted(achados) if c not in por_qid and f"wikidata:{c}" not in cidades]
+    descartados: set[str] = set()
+    for inicio in range(0, len(novos), 150):
+        itens = " ".join(f"wd:{c}" for c in novos[inicio:inicio + 150])
+        descartados |= _que_descendem_de(itens, ACONTECIMENTOS_EXCLUIDOS + EVENTOS_EXCLUIDOS)
+    subclasses = subclasses_de_interesse()
+    excluidas = set().union(*(subclasses.get(c, set()) for c in EXCLUIDAS))      # cidades e municípios
+    escolhidos = {}
+    for codigo in novos:
+        curioso = achados[codigo]
+        classe = classificar(curioso.classes, subclasses)
+        # Mercado também é "evento recorrente" no Wikidata: quem tem tipo de lugar fica.
+        if curioso.classes & excluidas or (codigo in descartados and not classe):
+            continue
+        escolhidos[codigo] = (curioso.sitelinks, *(classe[1:] if classe else (categoria_padrao(TEMA_CURIOSOS), None)))
+    lugares = detalhar(escolhidos, progresso, config_pais.get("classe_regiao")) if escolhidos else []
+
+    chaves = {codigo: por_qid[codigo] for codigo in achados if codigo in por_qid}
+    gravar = []
+    for lugar in lugares:
+        repetido = osm.mesmo_lugar(lugar, do_osm)      # o OSM trouxe o mesmo lugar sem a etiqueta do Wikidata
+        chaves[lugar.chave.removeprefix("wikidata:")] = repetido["chave"] if repetido else lugar.chave
+        if not repetido:
+            gravar.append(lugar)
+    gravar_lugares(conexao, pais, f"tema:{TEMA_CURIOSOS}", gravar)
+    _ligar_ao_tema(conexao, pais, TEMA_CURIOSOS, TEMA_CURIOSOS, [
+        (chave, Fonte(provedor="atlas-obscura", tipo="aberta", confianca="alta", url=achados[codigo].url,
+                      licenca="CC0 1.0", trecho=f"Identificador do Atlas Obscura (P7772) no Wikidata ({codigo})."))
+        for codigo, chave in chaves.items()])
+    log.info("Lugares curiosos em %s: %d no Wikidata, %d novos, %d já no catálogo", pais, len(achados), len(gravar),
+             len(chaves) - len(gravar))
+    return len(chaves)
+
+
+def _fonte_do_llm(tema: str, trecho: str) -> Fonte:
+    return Fonte(provedor=f"tema:{tema}", tipo="extraido_llm", confianca="media", trecho=trecho)
+
+
+def _ligar_ao_tema(conexao: sqlite3.Connection, pais: str, pesquisa: str, tema: str,
+                   ligacoes: list[tuple[str, Fonte]]) -> None:
+    """Liga cada lugar ao tema, com a fonte da ligação, e registra a pesquisa como feita."""
+    agora = datetime.now().isoformat(timespec="seconds")
+    with banco.trava:
+        fontes = _Fontes(conexao)
         conexao.executemany(
             "INSERT INTO atracao_tema (chave, tema, fonte_id) VALUES (?, ?, ?) "
             "ON CONFLICT(chave, tema) DO UPDATE SET fonte_id = excluded.fonte_id",
-            [(lugar.chave, tema, fonte_id) for lugar in lugares],
+            [(chave, tema, fontes.id(fonte)) for chave, fonte in ligacoes],
         )
         conexao.execute(
             "INSERT INTO pesquisa_tema (pais, tema, pesquisado_em, encontrados) VALUES (?, ?, ?, ?) "
             "ON CONFLICT(pais, tema) DO UPDATE SET pesquisado_em = excluded.pesquisado_em, "
             "encontrados = excluded.encontrados",
-            (pais, pesquisa, agora, len(lugares)),
+            (pais, pesquisa, agora, len(ligacoes)),
         )
         conexao.commit()
 
 
 def pesquisar_pendentes(conexao: sqlite3.Connection, pais: str, config_pais: dict,
                         progresso: Progresso = lambda mensagem: None) -> dict:
-    """Pesquisa os temas que faltam e traduz as descrições novas."""
-    if not llm.disponivel():
+    """Pesquisa os temas que faltam e traduz as descrições novas. `aviso` diz o que ficou para depois."""
+    com_llm, aviso = llm.disponivel(), None
+    if not com_llm:
         progresso("Pesquisa por tema pulada: nenhuma chave do Groq configurada")
-        return {"temas": {}}
     resultado = {}
     for tema in pendentes(conexao, pais):
+        if tema != TEMA_CURIOSOS and not com_llm:
+            continue
         try:
             resultado[tema] = pesquisar_tema(conexao, pais, config_pais, tema, progresso)
         except llm.LimiteDiario:
             progresso("Pesquisa pausada: limite diário do Groq; o resto fica para depois")
-            break
+            com_llm = False
+        except (httpx.HTTPError, ValueError):
+            if tema != TEMA_CURIOSOS:
+                raise
+            # Nada foi gravado, e o tema continua pendente: a próxima abertura do deck tenta de novo.
+            log.warning("Wikidata sem resposta para os lugares curiosos", exc_info=True)
+            aviso = "Lugares curiosos: o Wikidata não respondeu. Nova tentativa ao reabrir o deck."
     if resultado:
         ocultar(conexao, pais, progresso)
     traduzir_catalogo(conexao, pais, progresso)
-    return {"temas": resultado}
+    return {"temas": resultado, "aviso": aviso}

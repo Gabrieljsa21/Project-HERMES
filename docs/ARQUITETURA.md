@@ -201,7 +201,7 @@ Groq, API compatível com OpenAI, resposta em JSON. Usos: traduzir descrições,
 
 ## Pesquisa por tema (`hermes/temas.py`)
 
-Interesses de nicho (16 em `TEMAS`, de `hermes/tipos.py`, cada um com grupo e categoria padrão em `DETALHES_TEMA`; pedido ao LLM em `PEDIDOS` de `temas.py` e, para 8 deles, de eventos em `eventos.PEDIDOS`) e os "principais pontos turísticos" não saem das classes do Wikidata. Por tema e país:
+Interesses de nicho (19 em `TEMAS`, de `hermes/tipos.py`, cada um com grupo e categoria padrão em `DETALHES_TEMA`; pedido ao LLM em `PEDIDOS` de `temas.py` e, para 8 deles, de eventos em `eventos.PEDIDOS`) e os "principais pontos turísticos" não saem das classes do Wikidata. Por tema e país:
 
 1. O LLM (`gpt-oss-120b`, contas extras do Groq) sugere até 20 a 60 lugares, com nome em inglês, nome local, cidade e uma frase do que é. Os comentários entre parênteses que ele às vezes põe no nome são retirados (`limpar_nome`).
 2. Cada nome é buscado no Wikidata (`wbsearchentities`, inglês e língua local); vale o resultado que está no país, tem coordenada, não é uma das cidades importadas, tem pelo menos 3 artigos e é o mais citado (a busca às vezes devolve antes um item duplicado e vazio).
@@ -209,6 +209,8 @@ Interesses de nicho (16 em `TEMAS`, de `hermes/tipos.py`, cada um com grupo e ca
 4. Os lugares do Wikidata passam pela mesma montagem da importação (`detalhar`: resumo, foto, autoria) e todos são gravados por `catalogo.gravar_lugares` e ligados ao tema em `atracao_tema`. A tradução roda no fim.
 
 Cada destino de viagem do país ganha a pesquisa `destino:<chave da cidade>`: o mesmo fluxo com o pedido "principais pontos turísticos de <destino> e arredores" (até 30), e os achados ficam ligados ao tema "principais". Cada tema também tem a pesquisa de eventos (`eventos:<tema>`, ver "Eventos"), feita depois dos lugares; os eventos ficam ligados ao mesmo tema em `atracao_tema`.
+
+**Lugares curiosos (0.40.0).** O tema `curiosos` não passa pelo LLM: `curiosos` (`hermes/provedores/lugares/wikidata.py`) lista os itens do país com `P7772`, o identificador do Atlas Obscura, sem os extintos (`P576`) que não são tombados, e fica com um item por página. `pesquisar_curiosos` liga ao tema, sem regravar, o que o catálogo já tem (mesmo QID, etiqueta `wikidata` do OSM ou, pelo `osm.mesmo_lugar`, mesmo nome a menos de 300 m) e passa só o resto por `detalhar`, sem cidades nem eventos recorrentes. A fonte de cada ligação em `atracao_tema` guarda a URL da página, que o card devolve em `curioso_url`. O site nunca é acessado: ele responde 403 a acesso automático. O tema vai por último na fila; falha de rede ali vira `aviso` no resultado da tarefa e deixa o tema pendente. No motor, ele fica em `TEMAS_SEM_FAMA_MINIMA`: tem o bônus de interesse, sem a fama mínima dos outros temas, porque são centenas de lugares. Medida em 2026-12-24, num raio de 25 km: Quioto 32 no Wikidata, 20 deles fora do catálogo; Tóquio 101 e 93; Osaka 19 e 15; São Paulo 28 e 20; Rio 15 e 10; Curitiba 3 e 1.
 
 Erros conhecidos: a confirmação descarta itens cuja classe desce de desastre, crime, acidente ou incêndio (`ACONTECIMENTOS_EXCLUIDOS`, consulta com `hint:gearing "forward"` para o `P279*` não varrer a árvore toda). O que o Wikidata não marca vai em `ignorar` de `config/paises.json` (chave e motivo), filtrado em `listar_cards`.
 
