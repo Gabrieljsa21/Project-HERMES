@@ -4,6 +4,23 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-24
+
+### Adicionado
+
+- **Roteiro em PDF pronto** - "Levar no celular" ganha o botão PDF: os dias, os links das rotas e a lista "Antes de ir" em A4, com fundo claro e páginas numeradas. O Edge do Windows gera o arquivo sem abrir janela, em cerca de 3 segundos.
+- **Hora de cada lugar nos arquivos** - o PDF, a página, o calendário e o mapa levam a hora prevista de chegada, que antes só aparecia na tela.
+
+### Alterado
+
+- **"Levar no celular" com textos curtos** - PDF, Página, Calendário e Mapa, cada um com o ⓘ dele, no lugar dos parágrafos. O botão mostra "Gerando..." enquanto o arquivo não fica pronto, e uma falha aparece na própria seção.
+
+### Corrigido
+
+- Dia vazio saía na página como "0 h de passeioDia livre."; agora diz só "Dia livre".
+- A identificação enviada à Wikimedia e às outras fontes estava parada na versão 0.31.0; agora sai do pacote.
+- O README mandava instalar com `uv sync --extra dev`, que não existe mais; o comando é `uv sync`.
+
 ## [0.38.0] - 2026-12-24
 
 ### Alterado

@@ -96,6 +96,8 @@ export type ItemRoteiro = {
   reserva: boolean
 }
 
+export type FormatoExportar = 'pdf' | 'html' | 'ics' | 'kml'
+
 export type Roteiro = {
   dias: { numero: number; tipo: string; titulo: string; horas: number; capacidade: number; itens: ItemRoteiro[];
     mapa: string | null; noite: ItemRoteiro[]; horas_noite: number; data: string; semana: string;
@@ -365,6 +367,22 @@ async function pedir<T>(caminho: string, metodo = 'GET', corpo?: unknown): Promi
   return resposta.json() as Promise<T>
 }
 
+// Gera o arquivo no servidor e entrega ao navegador para salvar: a tela sabe quando ficou pronto.
+async function baixar(caminho: string): Promise<void> {
+  const resposta = await fetch(caminho)
+  if (!resposta.ok) {
+    const corpo = await resposta.json().catch(() => null) as { detail?: string } | null
+    throw new Error(corpo?.detail || `GET ${caminho}: ${resposta.status}`)
+  }
+  const nome = /filename="([^"]+)"/.exec(resposta.headers.get('Content-Disposition') ?? '')?.[1] ?? 'roteiro'
+  const url = URL.createObjectURL(await resposta.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = nome
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)      // a janela de salvar pode demorar
+}
+
 function consulta(parametros: Record<string, string | number | undefined>): string {
   const busca = new URLSearchParams()
   for (const [nome, valor] of Object.entries(parametros)) {
@@ -412,6 +430,7 @@ export const api = {
   endereco: () => pedir<{ url: string | null }>('/api/endereco'),
   escolherMes: (id: number, mes: number | null) => pedir<{ ok: boolean }>(`/api/viagens/${id}/mes`, 'PUT', { mes }),
   roteiro: (id: number) => pedir<Roteiro>(`/api/viagens/${id}/roteiro`),
+  exportar: (id: number, formato: FormatoExportar) => baixar(`/api/viagens/${id}/exportar/${formato}`),
   modoNoite: (id: number, noturno: boolean) => pedir<{ ok: boolean }>(`/api/viagens/${id}/noturno`, 'PUT', { noturno }),
   ajustarRoteiro: (id: number, chave: string, dia: number | null) =>
     pedir<{ ok: boolean }>(`/api/viagens/${id}/roteiro/${encodeURIComponent(chave)}`, 'PUT', { dia }),

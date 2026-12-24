@@ -580,7 +580,7 @@ def criar_app(
 
     @app.get("/api/viagens/{viagem_id}/exportar/{formato}")
     def exportar_roteiro(viagem_id: int, formato: str):
-        """O roteiro num arquivo para o celular: `ics` (calendário), `kml` (Google My Maps) ou `html`."""
+        """O roteiro num arquivo para o celular: `ics` (calendário), `kml` (Google My Maps), `html` ou `pdf`."""
         viagem = exigir_viagem(viagem_id)
         config_pais = config_da_viagem(viagem_id)
         dados = roteiro.montar(conexao, viagem_id, config_pais)
@@ -590,9 +590,14 @@ def criar_app(
             corpo, tipo = exportar.ics(dados, nome, viagem_id), "text/calendar; charset=utf-8"
         elif formato == "kml":
             corpo, tipo = exportar.kml(dados, nome), "application/vnd.google-earth.kml+xml; charset=utf-8"
-        elif formato == "html":
+        elif formato in ("html", "pdf"):
             lista = antes.montar(conexao, viagem_id, config_pais, dados_roteiro=dados)
             corpo, tipo = exportar.html(dados, lista, nome), "text/html; charset=utf-8"
+            if formato == "pdf":
+                try:
+                    corpo, tipo = exportar.pdf(corpo), "application/pdf"
+                except exportar.SemPdf as erro:
+                    raise HTTPException(503, str(erro)) from erro
         else:
             raise HTTPException(404, f"Formato desconhecido: {formato}")
         return Response(corpo, media_type=tipo,

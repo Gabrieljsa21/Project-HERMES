@@ -11,7 +11,7 @@ Critério do MVP ainda não confirmado:
 
 ## Prioridade baixa
 
-- **Fase 5: Ecossistema** - comando de voz da Gala ("planeja uma viagem pro Japão"), resumo pelo ERIS no Discord, exportação em PDF pronto (hoje a página HTML imprime em PDF). Complexidade: média. Status: não iniciado.
+- **Fase 5: Ecossistema** - comando de voz da Gala ("planeja uma viagem pro Japão") e resumo pelo ERIS no Discord. Complexidade: média. Status: não iniciado.
 - **Importar links do Instagram e TikTok** - sem API aberta para isso; avaliar viabilidade antes. Complexidade: alta. Status: não iniciado.
-- **Atlas Obscura como fonte de lugares curiosos** - raspador `atlas-obscura-api` (npm), busca por coordenada; entraria como mais um provedor de lugares ou um tema "lugares curiosos". Complexidade: média. Status: não iniciado.
+- **Atlas Obscura como fonte de lugares curiosos** - o site recusa acesso automático (403 da Cloudflare, conferido em 2026-12-24), então o raspador `atlas-obscura-api` (npm) está fora. Caminho viável: o Wikidata guarda o identificador do Atlas Obscura (`P7772`) em 476 lugares do Japão e 122 do Brasil. Entraria como tema "lugares curiosos", marcando os lugares que têm o identificador e com o link para a página de lá; o texto do Atlas fica de fora. Complexidade: média. Status: não iniciado.
 - **Planejamento em grupo** - fora do MVP; exige sessões compartilhadas e resolução de preferências conflitantes. Complexidade: alta. Status: não iniciado.

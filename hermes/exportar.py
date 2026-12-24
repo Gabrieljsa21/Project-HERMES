@@ -5,12 +5,26 @@
 - `kml`: um ponto por lugar, em pastas por dia, para importar no Google My Maps (e ver no
   Google Maps do celular, inclusive com o mapa baixado);
 - `html`: uma página só, sem scripts nem imagens, com os dias, os links das rotas e a lista
-  "Antes de ir": dá para salvar no celular ou imprimir em PDF.
+  "Antes de ir";
+- `pdf`: a mesma página, em A4 com fundo claro, impressa pelo Edge do Windows sem abrir janela.
 """
 
+import logging
+import os
+import subprocess
+import tempfile
+import threading
+import time
 from datetime import date, datetime, timedelta
 from html import escape
+from pathlib import Path
 from xml.sax.saxutils import escape as escape_xml
+
+log = logging.getLogger(__name__)
+
+ESPERA_PDF_S = 60
+_SEM_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_um_pdf_por_vez = threading.Lock()      # cada PDF abre um Edge: dois cliques não abrem dois
 
 
 def _data_curta(iso: str) -> str:
@@ -19,6 +33,11 @@ def _data_curta(iso: str) -> str:
 
 def _horas(valor: float) -> str:
     return f"{valor:g} h".replace(".", ",")
+
+
+def _com_hora(item: dict) -> str:
+    """O nome com a hora prevista de chegada na frente, como na tela do roteiro."""
+    return f"{item['hora']} {item['nome']}" if item.get("hora") else item["nome"]
 
 
 def _detalhe(item: dict) -> str:
@@ -52,9 +71,9 @@ def ics(roteiro: dict, nome: str, viagem_id: int) -> str:
               f"X-WR-CALNAME:{_texto_ics(nome)}"]
     for dia in roteiro["dias"]:
         inicio = date.fromisoformat(dia["data"])
-        descricao = [f"{n}. {i['nome']} ({_detalhe(i)})" for n, i in enumerate(dia["itens"], start=1)]
+        descricao = [f"{n}. {_com_hora(i)} ({_detalhe(i)})" for n, i in enumerate(dia["itens"], start=1)]
         if dia["noite"]:
-            descricao += ["", "Noite:"] + [f"- {i['nome']} ({_detalhe(i)})" for i in dia["noite"]]
+            descricao += ["", "Noite:"] + [f"- {_com_hora(i)} ({_detalhe(i)})" for i in dia["noite"]]
         if dia["mapa"]:
             descricao += ["", f"Rota: {dia['mapa']}"]
         linhas += [
@@ -77,9 +96,11 @@ def kml(roteiro: dict, nome: str) -> str:
             if item.get("latitude") is None:
                 continue
             noite = " (noite)" if item in dia["noite"] else ""
+            quando = f"Dia {dia['numero']}, {_data_curta(dia['data'])} ({dia['semana']})" + (
+                f", às {item['hora']}" if item.get("hora") else "")
             pontos.append(
                 f"<Placemark><name>{escape_xml(f'{dia['numero']}.{ordem} {item['nome']}{noite}')}</name>"
-                f"<description>{escape_xml(f'Dia {dia['numero']}, {_data_curta(dia['data'])} ({dia['semana']}) · {_detalhe(item)}')}"
+                f"<description>{escape_xml(f'{quando} · {_detalhe(item)}')}"
                 f"</description><Point><coordinates>{item['longitude']:.6f},{item['latitude']:.6f},0</coordinates></Point>"
                 "</Placemark>")
         if pontos:
@@ -98,26 +119,33 @@ section{background:#171c2e;border:1px solid #262c44;border-radius:12px;padding:1
 ol,ul{margin:6px 0 0;padding-left:22px}li{margin:4px 0}
 small{color:#9aa3b8}a{color:#8fb4ff}
 .noite{margin-top:8px;padding-top:8px;border-top:1px dashed #33395a}
-.aviso{color:#ffb86b}
-@media print{body{background:#fff;color:#111}section{background:#fff;border-color:#bbb}h2{color:#111}small,p.sub{color:#444}a{color:#114}}
+.aviso{color:#ffb86b}.hora{color:#e3c46a}
+@page{size:A4;margin:14mm 14mm 16mm;@bottom-right{content:counter(page) " de " counter(pages);font:9pt "Segoe UI",sans-serif;color:#555}}
+@media print{
+body{background:#fff;color:#111;padding:0;font-size:10.5pt}main{max-width:none}
+section{background:#fff;border-color:#bbb;break-inside:avoid}h2{color:#111;break-after:avoid}li{break-inside:avoid}
+small,p.sub{color:#444}a{color:#1a3f8f}.hora{color:#7a5a00}.aviso{color:#8a4b00}.noite{border-color:#999}
+}
 """
 
 
 def html(roteiro: dict, antes: dict, nome: str) -> str:
     def item_html(item: dict) -> str:
-        return f"<li><strong>{escape(item['nome'])}</strong><br><small>{escape(_detalhe(item))}</small></li>"
+        hora = f"<span class=\"hora\">{escape(item['hora'])}</span> " if item.get("hora") else ""
+        return f"<li><strong>{hora}{escape(item['nome'])}</strong><br><small>{escape(_detalhe(item))}</small></li>"
 
     blocos = []
     for dia in roteiro["dias"]:
         corpo = (f"<ol>{''.join(item_html(i) for i in dia['itens'])}</ol>" if dia["itens"]
-                 else "<small>Dia livre.</small>")
+                 else "")
         if dia["noite"]:
             corpo += f"<div class=\"noite\"><small>Noite</small><ul>{''.join(item_html(i) for i in dia['noite'])}</ul></div>"
         if dia["mapa"]:
             corpo += f"<p><a href=\"{escape(dia['mapa'])}\">Abrir a rota do dia no Google Maps</a></p>"
-        base = f" · {escape(dia['base'])}" if dia.get("base") else ""
+        resumo = " · ".join(p for p in (f"{_horas(dia['horas'])} de passeio" if dia["horas"] else "Dia livre",
+                                        escape(dia["base"]) if dia.get("base") else None) if p)
         blocos.append(f"<section><h2>Dia {dia['numero']} · {_data_curta(dia['data'])} ({dia['semana']}) · "
-                      f"{escape(dia['titulo'])}</h2><small>{_horas(dia['horas'])} de passeio{base}</small>{corpo}</section>")
+                      f"{escape(dia['titulo'])}</h2><small>{resumo}</small>{corpo}</section>")
     pendencias = [i for i in antes["itens"] if i["situacao"] != "feito"]
     if pendencias:
         linhas = "".join(
@@ -135,3 +163,42 @@ def html(roteiro: dict, antes: dict, nome: str) -> str:
         f"{_data_curta(roteiro['fim'])}{sugestao}" + (f", a partir de {escape(roteiro['cidade'])}" if roteiro["cidade"] else "")
         + f"</p>{avisos}{''.join(blocos)}<p class=\"sub\">Feito pelo HERMES em {date.today().strftime('%d/%m/%Y')}.</p>"
         "</main></body></html>")
+
+
+class SemPdf(RuntimeError):
+    """O PDF não saiu; o texto é o que a tela mostra."""
+
+
+def _edge() -> Path | None:
+    pastas = (os.environ.get(v) for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"))
+    caminhos = (Path(p) / "Microsoft" / "Edge" / "Application" / "msedge.exe" for p in pastas if p)
+    return next((c for c in caminhos if c.exists()), None)
+
+
+def pdf(pagina: str) -> bytes:
+    """Imprime a página de `html` em PDF com o Edge sem janela, num perfil temporário (o do
+    usuário fica intocado). A página e o PDF ficam só na pasta temporária, apagada no fim."""
+    edge = _edge()
+    if edge is None:
+        raise SemPdf("O PDF precisa do Microsoft Edge instalado no PC. Baixe a página.")
+    with _um_pdf_por_vez, tempfile.TemporaryDirectory(prefix="hermes-pdf-", ignore_cleanup_errors=True) as pasta:
+        origem, destino = Path(pasta) / "roteiro.html", Path(pasta) / "roteiro.pdf"
+        origem.write_text(pagina, encoding="utf-8")
+        comeco = time.monotonic()
+        try:
+            saida = subprocess.run(
+                [str(edge), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
+                 "--no-pdf-header-footer", f"--user-data-dir={Path(pasta) / 'perfil'}",
+                 f"--print-to-pdf={destino}", origem.as_uri()],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                timeout=ESPERA_PDF_S, creationflags=_SEM_CONSOLE)
+        except (OSError, subprocess.TimeoutExpired) as erro:
+            log.exception("O Edge não gerou o PDF")
+            raise SemPdf("O PDF não ficou pronto. Tente de novo ou baixe a página.") from erro
+        dados = destino.read_bytes() if destino.exists() else b""
+        if not dados.startswith(b"%PDF"):
+            log.error("O Edge saiu com %s e sem PDF: %s", saida.returncode,
+                      saida.stderr.decode("utf-8", "replace")[-500:])
+            raise SemPdf("O PDF não ficou pronto. Tente de novo ou baixe a página.")
+        log.info("PDF do roteiro pronto em %.1f s (%d KB)", time.monotonic() - comeco, len(dados) // 1024)
+        return dados

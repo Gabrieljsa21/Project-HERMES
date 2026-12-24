@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type ItemRoteiro, type Roteiro as DadosRoteiro, type Viagem } from '../api'
+import { api, type FormatoExportar, type ItemRoteiro, type Roteiro as DadosRoteiro, type Viagem } from '../api'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
 import { usePraticos } from '../componentes/usePraticos'
 
@@ -32,6 +32,16 @@ function diasDaSemana(dias: number[]): string {
   return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes.join('')
 }
 
+const INFO_CELULAR = 'Levar no celular\nArquivos do roteiro que abrem sem o HERMES ligado e sem internet.'
+const INFO_PDF = 'PDF\nTodos os dias, com a hora de cada lugar, e a lista "Antes de ir", em A4. Leva alguns segundos.'
+const INFO_PAGINA = 'Página\nO mesmo conteúdo do PDF, no tamanho da tela do celular. Abre em qualquer navegador.'
+const INFO_CALENDARIO = 'Calendário\nUm compromisso por dia da viagem, para importar no Google Agenda.'
+const INFO_MAPA = 'Mapa\nUm ponto por lugar, separados por dia, para importar no Google My Maps.'
+
+const ARQUIVOS: [FormatoExportar, string, string][] = [
+  ['pdf', 'PDF', INFO_PDF], ['html', 'Página', INFO_PAGINA], ['ics', 'Calendário', INFO_CALENDARIO], ['kml', 'Mapa', INFO_MAPA],
+]
+
 // Etapa 4: os dias da viagem, com os lugares agrupados por proximidade.
 export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
   const [dados, setDados] = useState<DadosRoteiro | null>(null)
@@ -48,6 +58,20 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
   useEffect(() => {
     api.endereco().then((e) => setEndereco(e.url)).catch(() => undefined)
   }, [])
+
+  const [baixando, setBaixando] = useState<FormatoExportar | null>(null)
+  const [erroArquivo, setErroArquivo] = useState<string | null>(null)
+  async function baixar(formato: FormatoExportar) {
+    setBaixando(formato)
+    setErroArquivo(null)
+    try {
+      await api.exportar(viagem.id, formato)
+    } catch (e) {
+      setErroArquivo((e as Error).message)
+    } finally {
+      setBaixando(null)
+    }
+  }
 
   async function mudarChegada(valor: string) {
     if (!valor) return
@@ -266,18 +290,21 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
           )}
 
           <section className="resumo-quando exportar">
-            <span className="categoria">Levar no celular</span>
-            <p className="estado">O roteiro em arquivos que funcionam sem o HERMES ligado, inclusive sem internet.</p>
+            <span className="categoria">
+              Levar no celular<span className="ajuda-titulo" title={INFO_CELULAR}>ⓘ</span>
+            </span>
             <div className="links-exportar">
-              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/html`}>Página (.html)</a>
-              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/ics`}>Calendário (.ics)</a>
-              <a className="botao-link" href={`/api/viagens/${viagem.id}/exportar/kml`}>Mapa (.kml)</a>
+              {ARQUIVOS.map(([formato, rotulo, info]) => (
+                <span key={formato}>
+                  <button className="secundario" disabled={baixando !== null} onClick={() => baixar(formato)}>
+                    {baixando === formato ? 'Gerando...' : rotulo}
+                  </button>
+                  <span className="ajuda-titulo" title={info}>ⓘ</span>
+                </span>
+              ))}
             </div>
-            <p className="estado">
-              Os três são baixados. A página abre em qualquer navegador e imprime em PDF. O calendário entra no Google Agenda; o
-              mapa, no Google My Maps (os pontos aparecem no Google Maps do celular).
-              {endereco ? ` No mesmo Wi-Fi, abra ${endereco} no celular e baixe por lá.` : ''}
-            </p>
+            {erroArquivo && <p className="alerta-evento">{erroArquivo}</p>}
+            {endereco && <p className="estado">No mesmo Wi-Fi, abra {endereco} no celular.</p>}
           </section>
         </div>
       )}
