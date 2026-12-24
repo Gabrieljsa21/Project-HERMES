@@ -28,6 +28,7 @@
     .eco-dica b { display: block; color: #d4af6a; font-weight: 600; }
     .eco-dica dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; white-space: normal; }
     .eco-dica dl > *, .eco-dica * + dl > * { margin: 0; }
+    .eco-dica * + dl { margin-top: 8px; }
     .eco-dica dt { font-weight: 600; } .eco-dica dt.atual { color: #d4af6a; }
     .eco-dica dd { margin: 0; color: #c9c7c2; }
     @keyframes eco-dica { from { opacity: 0; } }
