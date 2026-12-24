@@ -18,7 +18,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Passagens aéreas | Kiwi MCP (também a reserva do calendário do mês, 0.32.0) | Skiplagged MCP: reserva da Kiwi, calendário para a estimativa sem datas e destino mais barato (**em uso desde a 0.29.0**) | 4 |
 | Preço de hotel por mês (época mais barata) | Trivago MCP (`destination-price-trends`) | - | 2 |
 | Aeroportos (coordenadas) | `data/airport-coordinates.json` do travel-hacking-toolkit (MIT) | - | 3 |
-| Lugares curiosos (não iniciado) | Identificador do Atlas Obscura no Wikidata (`P7772`); o site recusa acesso automático | - | 1 |
+| Lugares curiosos | Identificador do Atlas Obscura no Wikidata (`P7772`, CC0), com link para a página (**em uso desde a 0.40.0**); o site recusa acesso automático, e o texto dele fica de fora | - | 1 |
 | Câmbio | Frankfurter (em uso), com spread e IOF de `config/cambio.json` | PTAX (Banco Central) | 4 |
 | Tradução das descrições | Groq `gpt-oss-120b` (**em uso**, contas extras da GAIA, nunca a principal) | - | 1 |
 | Lugares por tema (otaku, games...) e principais pontos | Sugestão do LLM conferida no Wikidata (**em uso**) | OpenStreetMap / Nominatim (**em uso**) | 1 |

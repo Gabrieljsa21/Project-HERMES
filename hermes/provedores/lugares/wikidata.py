@@ -13,6 +13,9 @@ Quando um lugar cabe em mais de uma classe, vale a primeira da lista, por
 isso as classes mais específicas vêm antes.
 """
 
+from dataclasses import dataclass
+from urllib.parse import quote
+
 from hermes.provedores.base import Fonte, ImagemImportada, LugarImportado, Progresso, registrar
 from hermes.provedores.wikimedia import (
     arquivo_commons, metadados_commons, ponto, qid, resumos_wikipedia, sparql, texto_wikivoyage, url_imagem,
@@ -87,6 +90,19 @@ SELECT ?subclasse ?classe WHERE {{
   ?subclasse wdt:P279* ?classe.
 }}
 """
+
+# Lugares com página no Atlas Obscura (P7772). Só o identificador, que é dado do Wikidata: o
+# site recusa acesso automático, e o texto dele fica de fora. Demolido ou extinto (P576) sai,
+# a menos que seja tombado (P1435), a mesma regra dos fechados em `catalogo.ocultar`.
+CONSULTA_CURIOSOS = """
+SELECT ?item (MAX(?s) AS ?sl) (MIN(?p) AS ?pagina) (GROUP_CONCAT(DISTINCT ?tipo) AS ?tipos) WHERE {{
+  ?item wdt:P7772 ?p; wdt:P17 wd:{pais}; wikibase:sitelinks ?s.
+  ?item wdt:P625 [].
+  OPTIONAL {{ ?item wdt:P31 ?tipo }}
+  FILTER(!EXISTS {{ ?item wdt:P576 [] }} || EXISTS {{ ?item wdt:P1435 [] }})
+}} GROUP BY ?item
+"""
+URL_ATLAS_OBSCURA = "https://www.atlasobscura.com/places/"
 
 # Ordem de preferência do resumo. Depois do português e do inglês vêm as
 # línguas que um leitor brasileiro entende melhor: muitos lugares só têm
@@ -218,6 +234,26 @@ def populares_por_categoria(config_pais: dict, subclasses: dict[str, set[str]]) 
             achados += sparql(CONSULTA_POPULARES_TIPOS.format(
                 tipos=" ".join(f"wd:{t}" for t in tipos), pais=config_pais["wikidata"], minimo=minimo))
     return achados
+
+
+@dataclass(frozen=True)
+class Curioso:
+    sitelinks: float
+    classes: set[str]
+    url: str             # página no Atlas Obscura, para o usuário abrir
+
+
+def curiosos(pais_qid: str) -> dict[str, Curioso]:
+    """Lugares do país com página no Atlas Obscura, por QID. Página repetida em dois itens (o
+    navio e o museu dele) fica só com o mais citado."""
+    por_pagina: dict[str, tuple[float, str, set[str]]] = {}
+    for linha in sparql(CONSULTA_CURIOSOS.format(pais=pais_qid)):
+        item = (float(linha["sl"]), qid(linha["item"]), {qid(t) for t in linha.get("tipos", "").split()})
+        atual = por_pagina.get(linha["pagina"])
+        if atual is None or item[:2] > atual[:2]:
+            por_pagina[linha["pagina"]] = item
+    return {codigo: Curioso(sitelinks, classes, URL_ATLAS_OBSCURA + quote(pagina))
+            for pagina, (sitelinks, codigo, classes) in por_pagina.items()}
 
 
 @registrar("lugares", "wikidata")

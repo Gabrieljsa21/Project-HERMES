@@ -67,7 +67,13 @@ export default function Creditos({ card }: { card: Card }) {
           {card.fonte.licenca && ` · ${card.fonte.licenca}`}
         </div>
       )}
-      {card.temas?.length ? (
+      {card.curioso_url && (
+        <div>
+          Lugar curioso:{' '}
+          <a href={card.curioso_url} target="_blank" rel="noreferrer">ver no Atlas Obscura</a> · indicado pelo Wikidata
+        </div>
+      )}
+      {card.temas?.some((t) => t !== 'curiosos') ? (
         <div>Encontrado na pesquisa por tema (sugerido por IA, conferido no Wikidata)</div>
       ) : null}
     </div>

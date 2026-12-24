@@ -95,6 +95,7 @@ TEMAS = {
     "compras": "Moda e compras: ruas de moda, lojas de departamento e outlets",
     "mirantes": "Mirantes e fotografia: vistas da cidade e paisagens famosas",
     "esportes": "Esportes: sumô, beisebol, artes marciais e estádios",
+    "curiosos": "Lugares curiosos: lugares incomuns, com página no Atlas Obscura",
     "trilhas": "Trilhas e natureza: caminhadas, florestas e montanhas acessíveis",
     "mergulho": "Mergulho: escolas com curso de certificação e pontos de mergulho",
 }
@@ -116,6 +117,7 @@ DETALHES_TEMA = {
     "compras": InfoTema("passeios", "compras"),
     "mirantes": InfoTema("passeios", "arquitetura"),
     "esportes": InfoTema("aventura", "cultura"),
+    "curiosos": InfoTema("passeios", "cultura"),
     "trilhas": InfoTema("aventura", "natureza"),
     "mergulho": InfoTema("aventura", "natureza"),
 }

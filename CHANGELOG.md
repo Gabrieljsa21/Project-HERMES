@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-24
+
+### Adicionado
+
+- **Interesse "Lugares curiosos"** - lugares incomuns com página no Atlas Obscura, listados pelo identificador que o Wikidata guarda (`P7772`). Numa região de 25 km, Quioto ganhou 21 lugares (o Mimizuka, o Otagi Nenbutsu-ji) e ficou com 33 curiosos; Tóquio ganhou 87 e ficou com 99. "Ver mais" mostra a origem e o link da página de lá; o HERMES não acessa o site.
+- O que o catálogo já tem, do Wikidata ou do OpenStreetMap, só ganha a marca de curioso, sem card repetido. Ficam de fora festivais, cidades e lugares demolidos que não são tombados.
+
+### Alterado
+
+- Wikidata fora do ar ou lento não segura a pesquisa: os curiosos vão por último, e uma falha avisa no deck e fica para a próxima abertura. Eles funcionam também sem chave do Groq.
+- Os curiosos sobem no deck pela própria fama, sem passar na frente dos lugares mais famosos.
+
 ## [0.39.0] - 2026-12-24
 
 ### Adicionado
