@@ -30,6 +30,13 @@ const TELA_DA_ETAPA: Partial<Record<Etapa, 'deck' | 'selecao' | 'quando' | 'rote
   antes: 'antes',
 }
 
+declare global {
+  interface Window {
+    // Chamada pela janela do Windows (`hermes/janela.py`): "viagem/<id>" ou "inicio".
+    irPara?: (destino: string) => boolean
+  }
+}
+
 function App() {
   const [saude, setSaude] = useState<Saude | null>(null)
   const [paises, setPaises] = useState<Pais[]>([])
@@ -59,14 +66,31 @@ function App() {
     }
   }
 
-  async function abrirViagem(viagem: Viagem) {
+  const abrirViagem = useCallback(async (viagem: Viagem) => {
     try {
       const perfil = await api.perfil()
       setTela(perfil.definido ? { nome: 'deck', viagem } : { nome: 'interesses', viagem })
     } catch (e) {
       setErro((e as Error).message)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    window.irPara = (destino) => {
+      const id = Number(/^viagem\/(\d+)$/.exec(destino)?.[1])
+      if (!id) {
+        setTela({ nome: 'inicio' })
+      } else {
+        api.viagem(id).then(abrirViagem).catch((e: Error) => {
+          setTela({ nome: 'inicio' })
+          setErro(e.message)
+        })
+      }
+      window.scrollTo(0, 0)
+      return true
+    }
+    return () => { delete window.irPara }
+  }, [abrirViagem])
 
   return (
     <main className="app">
@@ -84,6 +108,7 @@ function App() {
       )}
       {tela.nome === 'interesses' && (
         <Interesses
+          key={tela.viagem.id}
           categorias={categorias}
           pais={tela.viagem.pais}
           aoConcluir={() => setTela({ nome: 'deck', viagem: tela.viagem })}
@@ -91,6 +116,7 @@ function App() {
       )}
       {tela.nome === 'deck' && (
         <Deck
+          key={tela.viagem.id}
           viagem={tela.viagem}
           categorias={categorias}
           aoVoltar={() => setTela({ nome: 'inicio' })}

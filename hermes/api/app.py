@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import (__version__, antes, banco, cotacoes, destinos, edicoes, exportar, llm, osm, pratico, quando,
+from hermes import (__version__, antes, banco, cotacoes, destinos, edicoes, exportar, llm, osm, planejar, pratico, quando,
                     recomendacao, roteiro, temas, vigia)
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, PORTA, carregar_paises
@@ -25,6 +25,8 @@ from hermes.provedores import provedores_registrados
 from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS, perguntas, texto_da_pergunta
 
 log = logging.getLogger(__name__)
+
+RAIO_PADRAO = 150      # km em volta da cidade base, o mesmo padrão do formulário (`CamposRegiao.tsx`)
 
 
 class BaseExtra(BaseModel):
@@ -78,6 +80,15 @@ class AjusteRoteiro(BaseModel):
 class NovaViagem(Regiao):
     pais: str
     nome: str
+
+
+class PedidoViagem(BaseModel):
+    """O que o usuário disse à Gala. Dia, mês e ano só quando ele os disse."""
+    destino: str = Field(min_length=1, max_length=120)
+    dias: int | None = Field(default=None, ge=1, le=90)
+    mes: int | None = Field(default=None, ge=1, le=12)
+    ano: int | None = Field(default=None, ge=2024, le=2100)
+    nova: bool = False      # já respondeu que quer outra viagem no mesmo país
 
 
 class Interesses(BaseModel):
@@ -336,6 +347,39 @@ def criar_app(
             conexao.commit()
         importar_osm_se_preciso(viagem_id)
         return obter_viagem(viagem_id)
+
+    @app.post("/api/planejar")
+    def planejar_viagem(corpo: PedidoViagem):
+        """Pedido da Gala ("planeja uma viagem pro Japão"): acha a viagem que já existe para o
+        destino ou cria uma, só com o que foi dito. Viagem existente nunca muda nem se repete.
+
+        `situacao`: "existente" ou "criada" (com `viagem`); "varias" (qual delas?);
+        "outra_cidade" (há viagem no país, mas não nessa cidade: só cria com `nova`);
+        "sem_catalogo" (falta importar o país) e "sem_destino" (fora do catálogo)."""
+        with banco.trava:      # dois pedidos iguais seguidos não criam duas viagens
+            achadas = planejar.viagens_com_nome(conexao, corpo.destino)
+            destino = planejar.achar_destino(conexao, paises, corpo.destino)
+            if not achadas and destino is None:
+                return {"situacao": "sem_destino", "paises": [dados["nome"] for dados in paises.values()]}
+            if not achadas:
+                achadas = planejar.viagens_do_destino(conexao, destino["pais"], destino["cidade"])
+            if len(achadas) == 1:
+                return {"situacao": "existente", "viagem": achadas[0]}
+            if achadas:
+                return {"situacao": "varias", "viagens": achadas}
+            pais, nome = destino["pais"], destino["nome"]
+            no_pais = planejar.viagens_do_destino(conexao, pais, None)
+            if no_pais and not corpo.nova:
+                return {"situacao": "outra_cidade", "destino": nome, "viagens": no_pais}
+            if not conexao.execute("SELECT 1 FROM atracao WHERE pais = ? LIMIT 1", (pais,)).fetchone():
+                return {"situacao": "sem_catalogo", "destino": nome, "pais": paises[pais]["nome"]}
+            viagem = criar_viagem(NovaViagem(
+                pais=pais, nome=nome, dias=corpo.dias, ano=corpo.ano, cidade_base=destino["cidade"],
+                raio_km=RAIO_PADRAO if destino["cidade"] else None))
+            if corpo.mes:
+                escolher_mes(viagem["id"], MesDaViagem(mes=corpo.mes))
+        log.info("Viagem %s criada a pedido da Gala", viagem["id"])
+        return {"situacao": "criada", "viagem": {"id": viagem["id"], "nome": viagem["nome"]}}
 
     @app.patch("/api/viagens/{viagem_id}")
     def ajustar_viagem(viagem_id: int, corpo: Regiao):

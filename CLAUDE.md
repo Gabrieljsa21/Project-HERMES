@@ -4,7 +4,7 @@ Planejador de viagens pessoal: servidor FastAPI na porta 8790 (`hermes/`), front
 
 ## Ao mudar o código
 
-- Contrato HTTP com a GAIA (`/api/vigia`, `/api/avisos`, `/api/avisos/{id}/discord`, `/api/saude`) mudou: a PR da GAIA que acompanha sobe junto (`integrations/hermes_app.py` lá), e os dois processos são reiniciados juntos.
+- Contrato HTTP com a GAIA (`/api/planejar`, `/api/vigia`, `/api/avisos`, `/api/avisos/{id}/discord`, `/api/saude`) mudou: a PR da GAIA que acompanha sobe junto (`integrations/hermes_app.py` lá), e os dois processos são reiniciados juntos.
 - Repositório público: nunca escrever cidade, endereço, conta ou qualquer dado do usuário em código, testes, docs ou CHANGELOG. O custo de casa até cada aeroporto fica em `data/origens.json` (fora do git); o exemplo com valores fictícios é `config/origens.exemplo.json`. Teste e texto de tela usam esse exemplo.
 - `data/` (banco `hermes.db`, `origens.json`, `janela/`) fica fora do git. O esquema do banco está em `hermes/banco/esquema.sql`; mudança de esquema ganha passo em `MIGRACOES` (`hermes/banco/__init__.py`) e sobe a `versao_esquema`. Leitura e escrita passam pela `banco.trava`.
 - Países e provedores saem de `config/paises.json`: país novo ou fonte nova é editar esse arquivo e registrar o provedor, sem mexer nos motores.

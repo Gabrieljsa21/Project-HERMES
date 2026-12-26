@@ -4,6 +4,14 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-26
+
+### Adicionado
+
+- **Planejar pela Gala** - "planeja uma viagem pro Japão", por voz ou texto na GAIA (0.278.0 ou mais nova), começa a viagem e abre a janela do HERMES nela. Vale país, cidade ("10 dias em Quioto em maio") ou o nome de uma viagem.
+- Viagem que já existe para o destino é aberta sem mudança. O que não foi dito fica em branco, e outra cidade de um país que já tem viagem só ganha viagem nova depois de confirmada.
+- Rota `POST /api/planejar` e janela com destino (`python -m hermes.janela viagem/3`), que vale também para a janela já aberta.
+
 ## [0.40.1] - 2026-12-26
 
 ### Corrigido

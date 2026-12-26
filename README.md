@@ -60,7 +60,7 @@ cd frontend; npm run dev      # frontend com recarga automática, repassa /api a
 
 ## Integrações
 
-- **GAIA:** o botão "Viagens" do Painel abre a janela do HERMES, e a GAIA chama a vigia uma vez por dia e leva os avisos de preço para o Discord. Sem a GAIA, o HERMES funciona normalmente: abre pelo `iniciar_hermes.bat` e mostra os avisos na própria tela. As contas extras do Groq da GAIA servem de reserva para a tradução.
+- **GAIA:** o botão "Viagens" do Painel abre a janela do HERMES, "planeja uma viagem pro Japão" pela Gala começa ou abre a viagem, e a GAIA chama a vigia uma vez por dia e leva os avisos de preço para o Discord. Sem a GAIA, o HERMES funciona normalmente: abre pelo `iniciar_hermes.bat` e mostra os avisos na própria tela. As contas extras do Groq da GAIA servem de reserva para a tradução.
 - **Fontes abertas:** Wikidata, Wikipedia, Wikivoyage, Wikimedia Commons, OpenStreetMap e Open-Meteo alimentam o catálogo, os resumos e o clima. Sem rede, o que já foi importado continua disponível.
 - **Preços:** servidores MCP públicos da Kiwi (passagens) e da Trivago (hotéis), mais o câmbio do Frankfurter. Sem eles, o custo da viagem fica só com as estimativas diárias.
 - **Groq:** traduz descrições e escreve resumos curtos. Sem chave, o deck mostra o texto na língua original.
