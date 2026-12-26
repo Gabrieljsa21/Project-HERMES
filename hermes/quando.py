@@ -20,7 +20,7 @@ Monte Fuji, em `restricoes`).
 import sqlite3
 from datetime import date, timedelta
 
-from hermes import banco, clima, edicoes, recomendacao
+from hermes import banco, clima, edicoes, formato, recomendacao
 
 NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
              "outubro", "novembro", "dezembro"]
@@ -110,7 +110,7 @@ def _avisos_de_clima(normais: list[tuple[str | None, dict | None]], chuva_explic
                 if n["chuva_mm"] is not None and n["chuva_mm"] >= CHUVA_FORTE_MM]
     if not chuva_explicada and chuvosos:
         chuva, nome = max(chuvosos)
-        avisos.append({"texto": f"Mês chuvoso{em(nome)}: {chuva:.0f} mm de chuva no mês.", "efeito": -1,
+        avisos.append({"texto": f"Mês chuvoso{em(nome)}: {formato.numero(chuva)} mm de chuva no mês.", "efeito": -1,
                        "origem": "clima", "rotulo": "mês chuvoso"})
     return avisos
 
@@ -329,7 +329,7 @@ def _conflitos(eventos: list[dict], meses: list[dict], restricoes: dict, recomen
         if edicao and edicao["fora"]:
             onde = ", ".join(filter(None, [edicao["local"], edicao["cidade"]]))
             conflitos.append({"tipo": "fora_da_regiao", "texto": (
-                f"{evento['nome']} ({_datas(edicao)}) é em {onde}, a {edicao['distancia_km']} km de "
+                f"{evento['nome']} ({_datas(edicao)}) é em {onde}, a {formato.numero(edicao['distancia_km'])} km de "
                 f"{edicao['base_nome']}: fora do raio de {edicao['raio_km']} km. Dá para incluir "
                 f"{edicao['cidade'] or 'essa cidade'} como mais uma base da viagem, em \"Destino\".")})
 

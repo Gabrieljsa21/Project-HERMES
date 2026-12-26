@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type PrecosMes, type QuandoIr as Avaliacao, type Viagem } from '../api'
+import { numero, reais } from '../formato'
 import CalendarioClima from './CalendarioClima'
 import Planos from './Planos'
 import SeusEventos from './SeusEventos'
 
 function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
-}
-
-function reais(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 }
 
 function chaveMes(ano: number, mes: number): string {
@@ -133,7 +130,7 @@ export default function QuandoIr({ viagem }: { viagem: Viagem }) {
             </header>
             {m.clima && (
               <span className="estado">
-                {Math.round(m.clima.tmin ?? 0)} a {Math.round(m.clima.tmax ?? 0)} °C · {m.clima.chuva_mm} mm de chuva
+                {Math.round(m.clima.tmin ?? 0)} a {Math.round(m.clima.tmax ?? 0)} °C · {numero(m.clima.chuva_mm ?? 0)} mm de chuva
               </span>
             )}
             {m.eventos.length > 0 && (

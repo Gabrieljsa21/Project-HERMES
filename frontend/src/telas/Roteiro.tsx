@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type FormatoExportar, type ItemRoteiro, type Roteiro as DadosRoteiro, type Viagem } from '../api'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
+import { numero } from '../formato'
 import { usePraticos } from '../componentes/usePraticos'
 
 type Props = {
@@ -10,7 +11,7 @@ type Props = {
 }
 
 function horas(valor: number): string {
-  return `${String(valor).replace('.', ',')} h`
+  return `${numero(valor, 2)} h`
 }
 
 function datasEvento(item: ItemRoteiro): string | null {

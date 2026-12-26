@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type BaseHospedagem, type Hospedagem as Dados, type Hotel, type Viagem, type Voo } from '../api'
 import Avisos from '../componentes/Avisos'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
+import { numero, reais } from '../formato'
 
 type Props = {
   viagem: Viagem
@@ -19,10 +20,6 @@ const ROTULOS: Record<string, string> = {
   ingressos: 'Ingressos do roteiro (estimativa)',
 }
 
-function reais(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-}
-
 function reais4(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumSignificantDigits: 3 })
 }
@@ -36,7 +33,7 @@ function dataCurta(iso: string | null | undefined): string {
 }
 
 function porcento(fracao: number): string {
-  return `${(fracao * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+  return `${numero(fracao * 100, 1)}%`
 }
 
 const INFO_ESTIMATIVA = 'Estimativa sem datas\nHotel pela diária média prevista para o mês. Passagem pela soma de ' +
@@ -107,7 +104,7 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
         <div className="info-opcao">
           <strong>{h.nome}</strong>
           <span className="fama">{'★'.repeat(h.estrelas ?? 0)}
-            <span className="estado"> {h.nota ? `nota ${String(h.nota).replace('.', ',')} (${h.avaliacoes} avaliações)` : ''}</span>
+            <span className="estado"> {h.nota ? `nota ${numero(h.nota, 1)} (${numero(h.avaliacoes)} avaliações)` : ''}</span>
           </span>
           <span className="estado">{h.local}</span>
           <span>

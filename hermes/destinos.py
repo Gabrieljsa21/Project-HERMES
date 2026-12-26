@@ -29,13 +29,14 @@ from pathlib import Path
 
 from hermes import banco, cotacoes
 from hermes.config import CAMINHO_ORIGENS, CAMINHO_ORIGENS_EXEMPLO
+from hermes.formato import numero, reais
 
 log = logging.getLogger(__name__)
 
 
 def reais_falados(valor: int) -> str:
     """O valor como a Gala fala: "4.200 reais" (o "R$" a voz lê letra por letra)."""
-    return f"{valor:,.0f} reais".replace(",", ".")
+    return f"{numero(valor)} reais"
 
 
 def carregar_origens(caminho: Path | None = None) -> dict:
@@ -52,10 +53,6 @@ def carregar_origens(caminho: Path | None = None) -> dict:
 
 def _data(valor: str | None) -> str:
     return f"{valor[8:10]}/{valor[5:7]}" if valor else "?"
-
-
-def _reais(valor: int) -> str:
-    return f"R$ {valor:,.0f}".replace(",", ".")
 
 
 def listar(conexao: sqlite3.Connection, so_ativos: bool = False) -> list[dict]:
@@ -181,11 +178,11 @@ def conferir(conexao: sqlite3.Connection, alvo: dict, hoje: date, buscar=cotacoe
     if achado["rota"]:
         escalas = max(len(achado["rota"]) - 2, 0)
         partes.append("direto" if not escalas else f"{escalas} escala" + ("s" if escalas > 1 else ""))
-    conta = f"passagem {_reais(achado['preco'])}"
+    conta = f"passagem {reais(achado['preco'], 0)}"
     if achado["terra"]:
-        conta += f" + {achado['terra_como'] or 'trajeto até o aeroporto'} {_reais(achado['terra'])}"
-    texto = (f"{alvo['nome']}: {', '.join(partes)}. Menor custo já visto: {_reais(achado['total'])} "
-             f"({conta}). Antes: {_reais(min(anteriores))}.")
+        conta += f" + {achado['terra_como'] or 'trajeto até o aeroporto'} {reais(achado['terra'], 0)}"
+    texto = (f"{alvo['nome']}: {', '.join(partes)}. Menor custo já visto: {reais(achado['total'], 0)} "
+             f"({conta}). Antes: {reais(min(anteriores), 0)}.")
     fala = f"{alvo['nome']} chegou ao menor custo já visto: {reais_falados(achado['total'])}, com a passagem."
     return {"texto": texto, "link": achado["link"], "chave": f"{hoje.isoformat()}:{achado['total']}", "fala": fala}
 

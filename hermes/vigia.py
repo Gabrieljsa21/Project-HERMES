@@ -24,6 +24,7 @@ import time
 from datetime import date, datetime
 
 from hermes import antes, banco, cotacoes, destinos, osm
+from hermes.formato import reais
 
 log = logging.getLogger(__name__)
 
@@ -82,10 +83,6 @@ def marcar_enviado_discord(conexao: sqlite3.Connection, aviso_id: int) -> None:
         conexao.commit()
 
 
-def _reais(valor: int) -> str:
-    return f"R$ {valor:,.0f}".replace(",", ".")
-
-
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro")
 
@@ -116,7 +113,7 @@ def conferir_preco(conexao: sqlite3.Connection, viagem: dict, config_pais: dict,
         return None
     ida, volta = consulta["ida"].strftime("%d/%m"), consulta["volta"].strftime("%d/%m")
     texto = (f"{viagem['nome']}: passagem de {consulta['origem']} para {consulta['destino']} ({ida} a {volta}) "
-             f"no menor preço já visto, {_reais(atual)} (antes: {_reais(min(anteriores))}).")
+             f"no menor preço já visto, {reais(atual, 0)} (antes: {reais(min(anteriores), 0)}).")
     fala = f"A passagem da viagem {viagem['nome']} chegou ao menor preço já visto: {destinos.reais_falados(atual)}."
     link = min(lista, key=lambda v: v["preco"]).get("link")
     return texto if avisar(conexao, viagem["id"], "preco", f"{hoje.isoformat()}:{atual}", texto, link,
