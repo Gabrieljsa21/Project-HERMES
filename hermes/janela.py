@@ -9,7 +9,9 @@ por dia), então a janela é um processo à parte: fechar a janela não para o
 servidor. Se o servidor não estiver de pé, a janela o sobe (`hermes.main`, sem
 console) e mostra "Abrindo o HERMES..." até a API responder.
 
-Uma janela só: abrir de novo traz a que já está aberta para a frente. Links para
+Uma janela só: abrir de novo traz a que já está aberta para a frente. Com um destino
+(`python -m hermes.janela viagem/3`, ou `inicio`), a janela nova ou a já aberta vai para
+essa tela; é assim que a Gala abre a viagem que acabou de pedir. Links para
 outros sites (Kiwi, Trivago, Google Maps, fontes) abrem no navegador, onde o
 usuário tem a sessão desses sites; os arquivos de "Levar no celular" são baixados
 pela própria janela.
@@ -17,10 +19,12 @@ pela própria janela.
 
 import ctypes
 import html
+import json
 import logging
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -35,6 +39,8 @@ ID_APP_WINDOWS = "Nordware.Hermes"   # agrupa a janela na barra de tarefas com o
 URL = f"http://127.0.0.1:{PORTA}/"
 CAMINHO_ICO = RAIZ / "assets" / "icone_hermes.ico"
 CAMINHO_PNG = RAIZ / "assets" / "icone_hermes.png"
+# Tela pedida por quem abriu; a janela lê, navega e apaga (mesmo jeito do ARTEMIS).
+CAMINHO_DESTINO = PASTA_DADOS / "janela_destino.txt"
 ESPERA_MAXIMA_S = 60
 _FLAGS_SEM_CONSOLE = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
 
@@ -75,6 +81,33 @@ def trazer_para_frente(hwnd: int) -> None:
     user32.SetForegroundWindow(hwnd)
 
 
+def pedir_destino(destino: str | None) -> None:
+    """Grava a tela que a janela deve mostrar (`viagem/<id>` ou `inicio`)."""
+    if destino:
+        PASTA_DADOS.mkdir(parents=True, exist_ok=True)
+        CAMINHO_DESTINO.write_text(destino, encoding="utf-8")
+
+
+def ir_ao_destino(janela) -> None:
+    """Leva a página ao destino pedido, se houver um. A página responde True quando já carregou e
+    aceitou o pedido (`window.irPara`, em `App.tsx`); até lá, o pedido fica para a próxima volta."""
+    try:
+        destino = CAMINHO_DESTINO.read_text(encoding="utf-8").strip()
+    except OSError:
+        return
+    if janela.evaluate_js(f"typeof irPara === 'function' && irPara({json.dumps(destino)})"):
+        CAMINHO_DESTINO.unlink(missing_ok=True)
+
+
+def _seguir_destinos(janela) -> None:
+    while True:
+        time.sleep(0.4)
+        try:
+            ir_ao_destino(janela)
+        except Exception:  # noqa: BLE001  (página ainda carregando: tenta de novo)
+            log.debug("Destino ainda não aplicado", exc_info=True)
+
+
 def _garantir_ico() -> None:
     """O Windows pede `.ico` para o ícone da janela; gera do PNG do emblema, se houver."""
     if CAMINHO_ICO.exists() or not CAMINHO_PNG.exists():
@@ -100,8 +133,10 @@ def _definir_icone() -> None:
 
 
 def main() -> None:
+    destino = sys.argv[1] if len(sys.argv) > 1 else None
     hwnd = _janela_existente()
     if hwnd:
+        pedir_destino(destino)
         trazer_para_frente(hwnd)
         return
     import webview
@@ -109,6 +144,8 @@ def main() -> None:
     pasta_logs = registro.configurar("HERMES")
     os.chdir(RAIZ)
     PASTA_DADOS.mkdir(parents=True, exist_ok=True)
+    CAMINHO_DESTINO.unlink(missing_ok=True)      # pedido que sobrou de uma janela já fechada
+    pedir_destino(destino)
     subir_servidor()
     _garantir_ico()
     try:
@@ -127,6 +164,7 @@ def main() -> None:
             time.sleep(0.3)
         if servidor_respondendo():
             janela.load_url(URL)
+            threading.Thread(target=_seguir_destinos, args=(janela,), daemon=True).start()
         else:
             log.error("Servidor não respondeu em %s s", ESPERA_MAXIMA_S)
             janela.load_html(_CARREGANDO.replace(

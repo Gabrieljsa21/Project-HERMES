@@ -11,6 +11,6 @@ Critério do MVP ainda não confirmado:
 
 ## Prioridade baixa
 
-- **Fase 5: Ecossistema** - comando de voz da Gala ("planeja uma viagem pro Japão") e resumo pelo ERIS no Discord. Complexidade: média. Status: não iniciado.
+- **Fase 5: Ecossistema** - resumo da viagem pelo ERIS no Discord (o pedido pela Gala saiu na 0.41.0). Complexidade: média. Status: não iniciado.
 - **Importar links do Instagram e TikTok** - sem API aberta para isso; avaliar viabilidade antes. Complexidade: alta. Status: não iniciado.
 - **Planejamento em grupo** - fora do MVP; exige sessões compartilhadas e resolução de preferências conflitantes. Complexidade: alta. Status: não iniciado.
