@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, type Destino } from '../api'
+import { reais } from '../formato'
 
 const INFO = 'Vigia de preço\nO HERMES busca uma vez por dia a viagem mais barata para cada destino e avisa ' +
   'quando sai um novo menor preço. O valor soma a passagem e o trajeto até o aeroporto.'
-
-function reais(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-}
 
 function data(iso: string | null): string {
   return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '?'

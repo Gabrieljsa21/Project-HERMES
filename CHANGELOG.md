@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-26
+
+### Corrigido
+
+- **Números no formato brasileiro em todas as telas** - ponto a cada 3 casas e vírgula no decimal: avaliações dos hotéis ("1.234 avaliações"), temperaturas e chuva de "Quando ir", preços do calendário, horas do roteiro e distâncias dos avisos.
+
+### Alterado
+
+- As cópias da função de dinheiro viraram uma só na tela (`frontend/src/formato.ts`) e uma no servidor (`hermes/formato.py`, componente `formato` do ecossistema).
+
 ## [0.40.0] - 2026-12-24
 
 ### Adicionado

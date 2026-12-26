@@ -1,4 +1,5 @@
 import type { PrecosMes, QuandoIr } from '../api'
+import { numero } from '../formato'
 
 const SIGLAS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 
@@ -24,7 +25,7 @@ const INFO_HOTEL = 'Hotel por noite\nDiária média prevista pela Trivago na cid
 const INFO_IDA = 'Passagem de ida\nA mais barata do mês, só de ida, nos meses recomendados e no escolhido.'
 
 function milhar(valor: number): string {
-  return valor >= 1000 ? `${(valor / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(valor)
+  return valor >= 1000 ? `${numero(valor / 1000, 1)} mil` : String(valor)
 }
 
 // Linha de preço por mês, com o mais barato destacado.
@@ -38,7 +39,7 @@ function LinhaPreco({ rotulo, info, valores, dados }: { rotulo: string; info: st
         const valor = valores[chave(m.mes)]
         return (
           <td key={m.mes} className={valor === menor ? 'preco-menor' : undefined}
-            title={valor ? `R$ ${valor.toLocaleString('pt-BR')}` : ''}>
+            title={valor ? `R$ ${numero(valor)}` : ''}>
             {valor ? milhar(valor) : ''}
           </td>
         )
@@ -75,7 +76,7 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
                   <th>Temperatura</th>
                   {meses.map((m) => (
                     <td key={m.mes} style={{ background: corTemperatura(m.clima?.tmax ?? null) }}
-                      title={m.clima ? `Temperatura\nMínima ${m.clima.tmin} °C, máxima ${m.clima.tmax} °C` : ''}>
+                      title={m.clima ? `Temperatura\nMínima ${numero(m.clima.tmin ?? 0, 1)} °C, máxima ${numero(m.clima.tmax ?? 0, 1)} °C` : ''}>
                       {m.clima ? `${Math.round(m.clima.tmin ?? 0)}–${Math.round(m.clima.tmax ?? 0)}°` : ''}
                     </td>
                   ))}
@@ -83,9 +84,9 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
                 <tr>
                   <th>Chuva</th>
                   {meses.map((m) => (
-                    <td key={m.mes} title={m.clima ? `Chuva\n${m.clima.chuva_mm} mm no mês` : ''}
+                    <td key={m.mes} title={m.clima ? `Chuva\n${numero(m.clima.chuva_mm ?? 0)} mm no mês` : ''}
                       style={{ background: `rgba(122, 167, 217, ${0.55 * intensidade(m.clima?.chuva_mm ?? null, 250)})` }}>
-                      {m.clima?.chuva_mm ?? ''}
+                      {m.clima?.chuva_mm != null ? numero(m.clima.chuva_mm) : ''}
                     </td>
                   ))}
                 </tr>

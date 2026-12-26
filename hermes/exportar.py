@@ -20,6 +20,8 @@ from html import escape
 from pathlib import Path
 from xml.sax.saxutils import escape as escape_xml
 
+from hermes.formato import numero
+
 log = logging.getLogger(__name__)
 
 ESPERA_PDF_S = 60
@@ -32,7 +34,7 @@ def _data_curta(iso: str) -> str:
 
 
 def _horas(valor: float) -> str:
-    return f"{valor:g} h".replace(".", ",")
+    return f"{numero(valor, 2, zeros=False)} h"
 
 
 def _com_hora(item: dict) -> str:

@@ -298,6 +298,7 @@ Frankfurter (Banco Central Europeu) como taxa de referência. O orçamento usa o
 ## Decisões e referências
 
 - **Monólito modular, não microserviços:** uso pessoal, um usuário; microserviços só somariam complexidade.
+- **Números formatados só na exibição (0.40.1):** a API devolve o número cru e a tela o escreve com `frontend/src/formato.ts`; o texto que já sai pronto do servidor (avisos, vigia, exportações) usa `hermes/formato.py`, cópia marcada do componente `formato`.
 - **Porta 8790:** a faixa 8765-8780 já é usada pela GAIA e pelos satélites (a 8780 é o controle de música do ERIS).
 - **SQLite:** suficiente para um usuário local. PostgreSQL/PostGIS só se houver múltiplos usuários, hospedagem remota ou consultas geográficas pesadas.
 - **React + Vite:** o mapa e o roteiro com arrastar e soltar ficam bem mais simples com react-leaflet e dnd-kit. O custo é ter Node no build.

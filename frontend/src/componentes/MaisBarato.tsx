@@ -1,12 +1,9 @@
 import { useState } from 'react'
 import { api, type MaisBarato as Dados } from '../api'
+import { reais } from '../formato'
 
 const INFO = 'Para onde ir\nDestinos com ida e volta mais barata saindo de São Paulo, daqui a dois meses e por ' +
   'duas semanas. Para quando o país ainda não está decidido.'
-
-function reais(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-}
 
 function data(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
