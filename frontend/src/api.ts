@@ -185,7 +185,7 @@ export type AntesDeIr = {
   praticos_pendentes: number
 }
 
-export type Aviso = { id: number; viagem_id: number | null; viagem: string; tipo: string; texto: string; link: string | null }
+export type Aviso = { id: number; viagem_id: number | null; alvo_id: number | null; viagem: string; tipo: string; texto: string; link: string | null }
 
 // `total` = passagem (`preco`) + ida e volta de casa até o aeroporto (`terra`).
 type PrecoDestino = { dia: string; preco: number; terra: number; total: number; link: string | null;
@@ -198,6 +198,9 @@ export type MaisBarato = {
   volta: string
   destinos: { destino: string; aeroporto: string | null; regiao: string | null; preco: number; link: string }[]
 }
+
+// Foto do lugar mais conhecido do destino, com o crédito do Commons.
+export type FotoDestino = { lugar: string; url: string; autor: string | null; licenca: string | null; pagina: string | null }
 
 // Destino vigiado sem data: a passagem mais barata de 1 a 6 meses à frente.
 export type Destino = {
@@ -214,6 +217,10 @@ export type Destino = {
   ultimo: PrecoDestino | null
   recorde: PrecoDestino | null
   dias_acompanhados: number
+  // Onde o destino está no catálogo: país inteiro ou cidade.
+  pais: string | null
+  cidade: string | null
+  foto: FotoDestino | null
 }
 
 export type Hospedagem = {
@@ -303,6 +310,12 @@ export type Viagem = Regiao & {
   pais: string
   nome: string
   criado_em: string
+  mes?: number | null
+  inicio?: string | null
+  // Escolhas da etapa 5 (JSON); aqui só importa se existem.
+  voo?: string | null
+  hospedagem?: string | null
+  foto?: FotoDestino | null
   cidade_base_nome?: string | null
   bases?: BaseExtra[]
   curtidas?: number

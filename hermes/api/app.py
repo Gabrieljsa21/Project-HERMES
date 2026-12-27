@@ -205,8 +205,14 @@ def criar_app(
 
     @app.get("/api/destinos")
     def listar_destinos():
-        """Destinos vigiados sem data (Japão, SP, Florianópolis), com o menor preço do último dia e o recorde."""
-        return destinos.listar(conexao)
+        """Destinos vigiados sem data (Japão, SP, Florianópolis), com o menor preço do último dia e o recorde.
+        `pais` e `cidade` ligam o destino ao catálogo, para a foto e para começar uma viagem."""
+        lista = destinos.listar(conexao)
+        for destino in lista:
+            destino.update(destinos.no_catalogo(conexao, destino["nome"], paises))
+            destino["foto"] = (recomendacao.foto_destaque(conexao, destino["pais"], destino["cidade"])
+                               if destino["pais"] else None)
+        return lista
 
     @app.put("/api/destinos/{alvo_id}")
     def ativar_destino(alvo_id: int, corpo: Alerta):
@@ -426,7 +432,10 @@ def criar_app(
                 "(SELECT COUNT(*) FROM reacao r WHERE r.viagem_id = v.id) AS reacoes "
                 "FROM viagem v ORDER BY v.id DESC"
             ).fetchall()
-        return [dict(linha) for linha in linhas]
+        return [{**dict(linha), "foto": (
+            recomendacao.foto_destaque(conexao, linha["pais"], viagem_id=linha["id"])
+            or (linha["cidade_base"] and recomendacao.foto_destaque(conexao, linha["pais"], linha["cidade_base"]))
+            or recomendacao.foto_destaque(conexao, linha["pais"]))} for linha in linhas]
 
     @app.get("/api/viagens/{viagem_id}")
     def obter_viagem(viagem_id: int):

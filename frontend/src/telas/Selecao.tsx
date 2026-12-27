@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, ROTULOS_REACAO, type Card, type TipoReacao, type Viagem } from '../api'
+import { api, type Card, type TipoReacao, type Viagem } from '../api'
 import ListaTipos from '../componentes/ListaTipos'
 import Etapas, { RodapeEtapa, type Etapa } from '../componentes/Etapas'
 
@@ -109,15 +109,13 @@ export default function Selecao({ viagem, aoInicio, aoIrEtapa }: Props) {
                 <span className="categoria">{card.tipo_nome ?? card.categoria_nome}</span>
                 <strong>{card.nome}</strong>
                 <span className="estado">{[card.cidade, card.regiao].filter(Boolean).join(' · ')}</span>
-                <div className="trocas">
-                  {ABAS.filter((a) => a.tipo !== aba).map((a) => (
-                    <button key={a.tipo} className="secundario pequeno" onClick={() => trocar(card, a.tipo)}>
-                      {ROTULOS_REACAO[a.tipo]}
-                    </button>
-                  ))}
-                  <button className="secundario pequeno" onClick={() => devolver(card)}>Devolver ao deck</button>
-                </div>
               </div>
+              <select className="mover-item" value="" aria-label={`Mover ${card.nome}`}
+                onChange={(e) => (e.target.value === 'devolver' ? devolver(card) : trocar(card, e.target.value as TipoReacao))}>
+                <option value="" disabled>Mover para</option>
+                {ABAS.filter((a) => a.tipo !== aba).map((a) => <option key={a.tipo} value={a.tipo}>{a.nome}</option>)}
+                <option value="devolver">Descobrir</option>
+              </select>
             </li>
           ))}
         </ul>

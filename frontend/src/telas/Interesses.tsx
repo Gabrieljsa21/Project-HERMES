@@ -7,6 +7,7 @@ type Props = {
   aoConcluir: () => void
 }
 
+const INFO = 'Interesses\nO HERMES pesquisa lugares de cada tema no país, confere no Wikidata ou no OpenStreetMap e mostra todos como cards.'
 const CATEGORIA_DOS_TEMAS = 'cultura_pop'
 
 function alternado(conjunto: Set<string>, codigo: string): Set<string> {
@@ -87,10 +88,7 @@ export default function Interesses({ categorias, pais, aoConcluir }: Props) {
         </>
       )}
 
-      <h3>Interesses específicos</h3>
-      <p className="estado">
-        O HERMES pesquisa lugares de cada tema no país (conferidos no Wikidata ou no OpenStreetMap) e mostra todos como cards.
-      </p>
+      <h3>Interesses específicos <span className="ajuda-titulo" title={INFO}>ⓘ</span></h3>
       {grupos.map(([grupo, nome]) => (
         <div key={grupo} className="grupo-temas">
           <h4>{nome}</h4>

@@ -4,8 +4,8 @@ from pathlib import Path
 
 TELAS = Path(__file__).resolve().parents[1] / "frontend" / "src"
 MAXIMO = 180
-# Descrição cortada no card: a dica repete o texto inteiro e dispensa título. `info` vem de INFO_*.
-SEM_TITULO = {"c.descricao", "info"}
+# Descrição ou nome cortado na tela: a dica repete o texto inteiro e dispensa título. `info` vem de INFO_*.
+SEM_TITULO = {"c.descricao", "info", "d.nome", "v.nome", "viagem.nome"}
 TEXTO = r"""'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`"""
 
 

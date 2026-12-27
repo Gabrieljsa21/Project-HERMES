@@ -8,10 +8,13 @@ Abre numa janela própria do Windows: pela GAIA (Painel → "✈️ Viagens") ou
 
 ### Início
 
-- **Para onde vamos?** Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Destino" (a cidade onde a viagem começa, entre as 60 mais populosas, ou "Não definido", que usa o país todo) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Com destino definido, "+ Outra cidade na mesma viagem" inclui outra base, com o raio e os dias dela ("Dias" vira o total da viagem e a primeira base fica com o resto). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
-- **Suas viagens:** abre uma viagem já criada, com a contagem de curtidas e reações. "Excluir" apaga a viagem e as reações dela depois de um segundo clique em "Excluir de vez" ("Cancelar" desiste). O perfil de viagem e os interesses continuam.
+No PC (janela a partir de 760 px), o menu lateral fica à vista em todas as telas: Início, Mais baratos, as viagens, Nova viagem, Avisos e Ajustes. No celular e em janela estreita, o menu vira três abas embaixo (**Viagens**, **Passagens** e **Explorar**), com os avisos no sino e os ajustes na engrenagem.
+
+- **Próxima viagem:** a foto do lugar mais conhecido entre os que você curtiu, as datas, o que já foi escolhido e quantos dias faltam. "Continuar" volta para a etapa em que você parou. As outras viagens ficam no menu (no celular, embaixo da foto).
+- **Nova viagem:** no menu (no celular, embaixo da foto). Escolha o país, dê um nome à viagem (opcional) e, se quiser, a região: "Dias", "Destino" (a cidade onde a viagem começa, entre as 60 mais populosas, ou "Não definido", que usa o país todo) e "Até onde" (só a cidade, 30 km; arredores, 80 km; bate-voltas, 150 km; fins de semana fora, 300 km). Com destino definido, "+ Outra cidade na mesma viagem" inclui outra base, com o raio e os dias dela ("Dias" vira o total da viagem e a primeira base fica com o resto). Clique em "Começar". O botão só libera depois que o catálogo do país foi importado.
+- **Excluir viagem:** no "⋯" da viagem. Apaga a viagem, as reações e o roteiro dela depois de um segundo clique em "Excluir de vez" ("Cancelar" desiste). O perfil de viagem e os interesses continuam. O "⋯" também mostra o crédito da foto.
 - **Pela Gala (0.41.0):** peça à GAIA, por voz ou texto, "planeja uma viagem pro Japão" ou "10 dias em Quioto em maio". O HERMES abre a viagem que já existe para o destino, sem mudar nada nela, ou começa uma, e a janela vai direto para ela. Só entra o que você disse: dias, mês e ano que faltarem ficam em branco. Se já houver viagem no país, mas para outra cidade, ela pergunta se abre a que existe ou cria outra. Só valem os países da lista e as cidades deles.
-- **Catálogo:** "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
+- **Ajustes:** o catálogo de cada país e a versão do HERMES. "Importar" (ou "Atualizar") busca as atrações do país no Wikidata, Wikipedia e Commons, em segundo plano, com o andamento na tela, e no fim traduz até 120 descrições que ainda estejam em outra língua. Leva cerca de 2 minutos para o Japão, mais a tradução. Atualizar não apaga reações nem viagens.
 
 Ao escolher as bases da viagem, o HERMES também traz do OpenStreetMap, em segundo plano, os lugares menos famosos em volta de cada uma (museus pequenos, mirantes, jardins, onsen, castelos, templos com artigo na Wikipedia). Eles aparecem no fim do deck, depois dos famosos, com nome, resumo e foto do Wikidata quando o lugar tem um.
 
@@ -39,11 +42,11 @@ Para cada um dos outros interesses, sempre para os "principais pontos turístico
 
 ### Etapas da viagem
 
-Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro**, **5 Hospedagem e custo** e **6 Antes de ir**. A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". "Início" volta para a lista de viagens.
+Toda tela da viagem tem, no topo, a barra de etapas, como num checkout: **1 Descobrir** (o deck), **2 Revisar**, **3 Quando ir**, **4 Roteiro**, **5 Hospedagem e custo** e **6 Antes de ir**. A etapa atual fica dourada e as já passadas ganham ✓; clicar numa etapa pronta vai direto para ela. No deck, "Revisar →" avança; em Revisar e Quando ir, a barra fixa embaixo tem "← etapa anterior" e "Próximo: etapa seguinte →". No celular, "Início" volta para a lista de viagens; no PC, o menu lateral faz isso.
 
 ### Seleção (etapa Revisar)
 
-Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**, cada uma com a quantidade de itens; aba vazia não aparece, e a tela abre na primeira que tem algo. No ranking de cada tipo, cada opção mostra foto, a **fama** em estrelas (1 a 5, do menos ao mais conhecido daquele tipo na região, pelos artigos na Wikipedia; não é nota de visitante) e duas linhas do resumo. Em templo ou santuário, os de omikuji tradicional (da grande sorte ao azar) vêm antes e levam o selo "Omikuji". Nas quatro primeiras, em cada lugar: trocar para outra reação ou "Devolver ao deck". Em Tipos, uma fileira de subcategorias (uma por tipo, com ✓, ? ou ✕ conforme a resposta) mostra um tipo por vez: a resposta da pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
+Abas Curtidas, Talvez, Já conheço, Descartadas e **Tipos**, cada uma com a quantidade de itens; aba vazia não aparece, e a tela abre na primeira que tem algo. No ranking de cada tipo, cada opção mostra foto, a **fama** em estrelas (1 a 5, do menos ao mais conhecido daquele tipo na região, pelos artigos na Wikipedia; não é nota de visitante) e duas linhas do resumo. Em templo ou santuário, os de omikuji tradicional (da grande sorte ao azar) vêm antes e levam o selo "Omikuji". Nas quatro primeiras, em cada lugar: "Mover para" troca a reação ou devolve o lugar ao Descobrir. Em Tipos, uma fileira de subcategorias (uma por tipo, com ✓, ? ou ✕ conforme a resposta) mostra um tipo por vez: a resposta da pergunta (Sim, Talvez, Não; clicar na resposta marcada apaga) e, para Sim e Talvez, o ranking dos lugares do tipo na região, com "Escolher" para trocar ou somar opções. O roteiro com dias e cidades chega na Fase 3.
 
 ### Quando ir (Fase 2)
 
@@ -93,7 +96,7 @@ Etapa 5. Pede a **data de chegada** (com uma sugestão: a véspera do primeiro e
 - **Custo da viagem por pessoa:** o total em faixa e cada parte (passagem, hospedagem, trens entre as cidades e dos bate-voltas, ou o JR Pass quando ele sai mais barato que esses trens avulsos, comida, transporte local, ingressos do roteiro). Com hotel e passagem escolhidos, entra o preço deles; sem escolha, da opção mais barata à mais cara. Comida, transporte e ingressos são estimativas convertidas pelo câmbio do dia, já com spread e IOF (linha "Câmbio" embaixo do total).
 - **Sem datas:** antes de marcar a chegada, a etapa já mostra uma estimativa para a data sugerida: a diária média prevista pela Trivago para o mês e a passagem pelo calendário do Skiplagged, ao lado da comida, do transporte e dos ingressos.
 - **Passagens (Kiwi):** as 5 mais baratas de ida e volta, com companhias, duração, escalas, rota, link "Ver na Kiwi" e "Escolher". Com a Kiwi fora do ar ou sem opção, as passagens vêm do Skiplagged ("Ver na Skiplagged"), sem voo de "cidade escondida". Para o Japão, a ida sai um dia antes da chegada. A ida é pela primeira base. Com mais de uma base, em cidades de aeroportos diferentes, entram também até 3 opções de voltar pela última (selo "Volta por...", com um link para a ida e outro para a volta); escolhida uma delas, o trem de volta até a primeira base sai do custo.
-- **Avisar quando o preço cair:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço do dia é o menor já registrado para essas datas (abaixo de todos os dias anteriores). Esse aviso também chega à Caixa de Avisos da GAIA, uma vez por dia.
+- **Avisar queda:** ligado por padrão. Uma vez por dia o HERMES consulta a passagem das datas da viagem, mostra o menor preço de hoje e o menor já visto, e cria um aviso quando o preço do dia é o menor já registrado para essas datas (abaixo de todos os dias anteriores). Esse aviso também chega à Caixa de Avisos da GAIA, uma vez por dia.
 - **Hotéis (Trivago):** até 8 opções perto de onde a viagem passa mais tempo (o centro dos lugares dos dias na cidade), com foto, estrelas, nota e avaliações, distância, preço por noite e total, anunciante, cancelamento grátis e café incluso, link "Ver oferta" e "Escolher". Com mais de uma base, há uma lista por base, com as datas e as noites de cada uma.
 
 O HERMES não reserva nada: o link leva ao site da oferta. As consultas ficam guardadas por 12 horas; preço muda até a reserva.
@@ -106,23 +109,23 @@ Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em tr
 - **Itens do país:** passaporte e regras de entrada, passagem, hospedagem, seguro, internet no celular e cartão de transporte (Japão); passagem, hospedagem e a taxa de Noronha (Brasil), cada um com o prazo.
 - A caixa de cada item marca como resolvido.
 
-### Mais barato (tela inicial)
+### Mais baratos
 
 "Ver destinos" lista os 12 destinos com a passagem de ida e volta mais barata saindo de São Paulo, daqui a dois meses e por duas semanas (Skiplagged), cada um com a região, o aeroporto e o link da oferta. Serve para quando o país ainda não está decidido.
 
-### Passagens vigiadas (tela inicial)
+### Passagens vigiadas
 
 A seção "Passagens" acompanha a passagem mais barata para destinos sem data marcada: Japão (6 a 12 noites), São Paulo (2 a 5 noites) e Florianópolis (2 a 5 noites), cada um saindo dos aeroportos escolhidos, com ida de 1 a 6 meses à frente.
 
 - Uma vez por dia, o HERMES busca na Kiwi o voo de ida e volta mais barato de cada destino saindo de cada aeroporto, com todas as datas da janela.
 - **Custo total:** à passagem soma a ida e volta de casa até o aeroporto (`data/origens.json`, fora do git; sem ele, o exemplo `config/origens.exemplo.json`: ônibus até BH (Confins) R$ 320, ônibus até SP (Guarulhos) R$ 620). Vale o aeroporto de menor total: uma passagem mais barata por Guarulhos perde para Confins se o ônibus até São Paulo come a diferença.
 - **Trem até BH:** para os aeroportos com `trem` no arquivo de origens, o trecho em que o horário do voo combina com o trem (ida de madrugada, volta chegando à noite ou de madrugada) usa o preço do trem em vez do ônibus. Entre os voos de cada aeroporto, vale o de menor total, com o trajeto certo para o horário de cada um.
-- Cada linha mostra o total do dia (link para a Kiwi), o aeroporto de saída, as datas e o menor já visto, quando ele é de outro dia; passar o mouse mostra a conta (passagem + trajeto). O interruptor liga e desliga o destino.
+- Cada linha mostra as datas, o aeroporto de saída, o total do dia e o menor já visto; o interruptor liga e desliga o destino. Clicar na linha abre os detalhes: a conta (passagem + trajeto), "Ver voo" (link para a Kiwi) e "Planejar", que começa uma viagem já preenchida, ou "Abrir viagem", se ela já existe.
 - Quando o total do dia fica abaixo do menor já registrado para aquele destino, sai um aviso com a conta, que também vai para a Caixa de Avisos da GAIA. O primeiro dia só registra o ponto de partida; empatar ou subir não avisa.
 
 ### Avisos
 
-A tela inicial e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. "Ok" dispensa o aviso. Os dois tipos (passagem e prazo) também vão para a Caixa de Avisos da GAIA ("✈️ Passagens (HERMES)" no agendador diário dela), que decide se saem em toast ou no Discord.
+"Avisos" (menu ou sino) e as etapas 5 e 6 mostram os avisos novos: a passagem caiu, a data de um item de "Antes de ir" chegou. Quedas seguidas da mesma passagem viram um aviso só, com o menor preço já visto, e destino que você parou de vigiar não aparece. "Ok" dispensa o aviso; "Limpar tudo", todos. Os dois tipos (passagem e prazo) também vão para a Caixa de Avisos da GAIA ("✈️ Passagens (HERMES)" no agendador diário dela), que decide se saem em toast ou no Discord.
 
 ### Perfil de viagem
 

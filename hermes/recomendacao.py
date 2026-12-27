@@ -255,6 +255,27 @@ def _card(linha: sqlite3.Row) -> dict:
     }
 
 
+def foto_destaque(conexao: sqlite3.Connection, pais: str, cidade: str | None = None,
+                  viagem_id: int | None = None) -> dict | None:
+    """A foto que representa um destino na tela: o lugar mais conhecido com foto, entre os curtidos
+    da viagem, os da cidade ou os do país. Arranha-céu fica de fora: a foto mostra só o prédio."""
+    filtro, valores = "a.pais = ?", [pais]
+    if viagem_id is not None:
+        filtro += (" AND a.chave IN (SELECT chave FROM reacao WHERE viagem_id = ? "
+                   "AND entidade = 'atracao' AND tipo = 'curtir')")
+        valores.append(viagem_id)
+    if cidade is not None:
+        filtro += " AND a.cidade = ?"
+        valores.append(cidade)
+    with banco.trava:
+        linha = conexao.execute(
+            "SELECT a.nome AS lugar, i.url, i.autor, i.licenca, f.url AS pagina FROM atracao a "
+            "JOIN imagem i ON i.id = (SELECT MIN(id) FROM imagem WHERE entidade = 'atracao' AND chave = a.chave) "
+            f"LEFT JOIN fonte f ON f.id = i.fonte_id WHERE {filtro} AND a.oculto IS NULL "
+            "AND COALESCE(a.tipo, '') != 'arranha_ceu' ORDER BY a.popularidade DESC, a.chave LIMIT 1", valores).fetchone()
+    return dict(linha) if linha else None
+
+
 DIAS_PADRAO = 7
 
 
