@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { PrecosMes, QuandoIr } from '../api'
 import { numero } from '../formato'
 
@@ -29,13 +30,13 @@ function milhar(valor: number): string {
 }
 
 // Linha de preço por mês, com o mais barato destacado.
-function LinhaPreco({ rotulo, info, valores, dados }: { rotulo: string; info: string; valores: Record<string, number>; dados: QuandoIr }) {
-  const chave = (mes: number) => `${dados.ano}-${String(mes).padStart(2, '0')}`
+function LinhaPreco({ rotulo, info, valores, ano, meses }: { rotulo: string; info: string; valores: Record<string, number>; ano: number; meses: QuandoIr['meses'] }) {
+  const chave = (mes: number) => `${ano}-${String(mes).padStart(2, '0')}`
   const menor = Math.min(...Object.values(valores))
   return (
     <tr>
       <th>{rotulo} <span className="ajuda-titulo" title={info}>ⓘ</span></th>
-      {dados.meses.map((m) => {
+      {meses.map((m) => {
         const valor = valores[chave(m.mes)]
         return (
           <td key={m.mes} className={valor === menor ? 'preco-menor' : undefined}
@@ -48,17 +49,30 @@ function LinhaPreco({ rotulo, info, valores, dados }: { rotulo: string; info: st
   )
 }
 
+// Em janela estreita os 12 meses não cabem lado a lado: viram duas tabelas de seis.
+function useEstreito(): boolean {
+  const [estreito, setEstreito] = useState(() => window.matchMedia('(max-width: 640px)').matches)
+  useEffect(() => {
+    const consulta = window.matchMedia('(max-width: 640px)')
+    const mudar = () => setEstreito(consulta.matches)
+    consulta.addEventListener('change', mudar)
+    return () => consulta.removeEventListener('change', mudar)
+  }, [])
+  return estreito
+}
+
 // Calendário do ano: clima da cidade base, temporadas do país, os eventos curtidos e o preço por mês.
 export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; precos: PrecosMes | null }) {
-  const meses = dados.meses
-  const temClima = meses.some((m) => m.clima)
-  const temNeve = meses.some((m) => (m.clima?.neve_cm ?? 0) >= 0.5)
+  const estreito = useEstreito()
+  const metades = estreito ? [dados.meses.slice(0, 6), dados.meses.slice(6)] : [dados.meses]
+  const temClima = dados.meses.some((m) => m.clima)
+  const temNeve = dados.meses.some((m) => (m.clima?.neve_cm ?? 0) >= 0.5)
 
   return (
     <section className="calendario">
       <h3>Calendário do ano{dados.cidade ? ` em ${dados.cidade}` : ''}</h3>
-      <div className="rolagem-calendario">
-        <table>
+      {metades.map((meses) => (
+        <table key={meses[0]?.mes ?? 0}>
           <thead>
             <tr>
               <th />
@@ -132,14 +146,14 @@ export default function CalendarioClima({ dados, precos }: { dados: QuandoIr; pr
               })}
             </tr>
             {precos && Object.keys(precos.hotel).length > 0 && (
-              <LinhaPreco rotulo="Hotel/noite" info={INFO_HOTEL} valores={precos.hotel} dados={dados} />
+              <LinhaPreco rotulo="Hotel/noite" info={INFO_HOTEL} valores={precos.hotel} ano={dados.ano} meses={meses} />
             )}
             {precos && Object.keys(precos.ida).length > 0 && (
-              <LinhaPreco rotulo="Passagem (ida)" info={INFO_IDA} valores={precos.ida} dados={dados} />
+              <LinhaPreco rotulo="Passagem (ida)" info={INFO_IDA} valores={precos.ida} ano={dados.ano} meses={meses} />
             )}
           </tbody>
         </table>
-      </div>
+      ))}
       <p className="estado legenda">
         Temperatura em °C (mínima–máxima média) e chuva em mm por mês{temNeve ? ', neve em cm' : ''}. Faixa dourada
         ajuda, avermelhada atrapalha, clara pega só parte do mês. Passe o mouse para ver os detalhes. Mês com cabeçalho
