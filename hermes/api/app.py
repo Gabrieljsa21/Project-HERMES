@@ -740,13 +740,16 @@ def criar_app(
     # --- Frontend ------------------------------------------------------------
 
     if (pasta_frontend / "index.html").exists():
+        # Sem isto, a janela guarda a página por horas e mostra a versão antiga depois de atualizar.
+        # Os arquivos de /assets têm o hash no nome e podem ficar guardados.
+        revalidar = {"Cache-Control": "no-cache"}
         app.mount("/assets", StaticFiles(directory=pasta_frontend / "assets"), name="assets")
 
         @app.get("/{caminho:path}", include_in_schema=False)
         def frontend(caminho: str):
             arquivo = (pasta_frontend / caminho).resolve()
             if caminho and arquivo.is_file() and arquivo.is_relative_to(pasta_frontend.resolve()):
-                return FileResponse(arquivo)
-            return FileResponse(pasta_frontend / "index.html")
+                return FileResponse(arquivo, headers=revalidar)
+            return FileResponse(pasta_frontend / "index.html", headers=revalidar)
 
     return app
