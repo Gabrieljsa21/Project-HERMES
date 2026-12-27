@@ -164,7 +164,7 @@ def main() -> None:
         pass
     webview.settings["ALLOW_DOWNLOADS"] = True                # calendário, mapa e página do roteiro
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True  # Kiwi, Trivago, mapas: no navegador
-    janela = webview.create_window(TITULO, html=_CARREGANDO, width=520, height=900, min_size=(380, 600),
+    janela = webview.create_window(TITULO, html=_CARREGANDO, width=1280, height=800, min_size=(380, 600),
                                    background_color="#0d0d0f", text_select=True)
 
     def _quando_abrir():

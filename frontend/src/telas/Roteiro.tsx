@@ -33,6 +33,10 @@ function diasDaSemana(dias: number[]): string {
   return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes.join('')
 }
 
+const INFO_ROTEIRO = 'Como ler\n- Mover para: troca o lugar de dia e o trava ali (🔒)\n- 📌: evento com data oficial\n' +
+  '- Bate-volta: dia fora da cidade, com os lugares longe dela'
+const INFO_CHEGADA = 'Data sugerida\nVem do mês escolhido ou recomendado em Quando ir. Marque a chegada aqui ou escolha um plano lá.'
+const INFO_NOITE = 'Sou da noite\nCada dia ganha 4 horas à noite para bares, ruas da noite e mirantes, e o HERMES pesquisa os lugares que faltam.'
 const INFO_CELULAR = 'Levar no celular\nArquivos do roteiro que abrem sem o HERMES ligado e sem internet.'
 const INFO_PDF = 'PDF\nTodos os dias, com a hora de cada lugar, e a lista "Antes de ir", em A4. Leva alguns segundos.'
 const INFO_PAGINA = 'Página\nO mesmo conteúdo do PDF, no tamanho da tela do celular. Abre em qualquer navegador.'
@@ -190,22 +194,15 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
             <span className="categoria">
               {dados.numero_dias} dias, de {dataCurta(dados.inicio)} a {dataCurta(dados.fim)}
               {dados.cidade ? `, a partir de ${dados.cidade}` : ''}
+              <span className="ajuda-titulo" title={INFO_ROTEIRO}>ⓘ</span>
             </span>
             <label className="chegada-roteiro">
               <span className="estado">Chegada</span>
               <input type="date" value={dados.inicio} onChange={(e) => mudarChegada(e.target.value)} />
               {!dados.datas_definidas && (
-                <span className="estado">
-                  Data sugerida pelo HERMES ({dados.mes_escolhido ? 'mês escolhido' : 'mês recomendado'} em "Quando ir").
-                  Escolha um plano lá ou marque a chegada aqui.
-                </span>
+                <span className="estado">Data sugerida<span className="ajuda-titulo" title={INFO_CHEGADA}>ⓘ</span></span>
               )}
             </label>
-            <p className="estado">
-              Os lugares de cada dia ficam perto uns dos outros; os longe viram bate-volta. Evento com data oficial entra
-              no dia em que acontece (📌) e nenhum lugar cai no dia da semana em que fecha. Use "Mover para" para trocar
-              um lugar de dia (ele fica travado 🔒) ou tirar do roteiro.
-            </p>
             {dados.bases.length > 0 && (
               <p className="estado">
                 {dados.bases.map((b) => `${b.nome}: ${b.dias} ${b.dias === 1 ? 'dia' : 'dias'}`).join(' → ')}
@@ -222,21 +219,15 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
             )}
             {conferindo && <p className="aviso-pesquisa">{conferindo}</p>}
             {dados.avisos.map((a) => <p key={a} className="alerta-evento">{a}</p>)}
-            <label className="interruptor-noite">
-              <input type="checkbox" checked={dados.noturno} onChange={alternarNoite} />
-              <span>
-                <strong>Sou da noite</strong>
-                <span className="estado">
-                  Cada dia ganha {dados.horas_noite} horas à noite para bares, ruas da noite, o Kabukichō, mirantes e
-                  encontros de carros, e o HERMES pesquisa os lugares de vida noturna que faltam.
-                </span>
-              </span>
-            </label>
+            <div className="interruptor-noite">
+              <label><input type="checkbox" checked={dados.noturno} onChange={alternarNoite} /><strong>Sou da noite</strong></label>
+              <span className="ajuda-titulo" title={INFO_NOITE}>ⓘ</span>
+            </div>
           </section>
 
           {dados.noturno && dados.noite_descartados.length > 0 && (
-            <section className="dia-roteiro removidos">
-              <header><strong>Lugares da noite que você descartou ({dados.noite_descartados.length})</strong></header>
+            <details className="dia-roteiro removidos">
+              <summary>Noite, descartados ({dados.noite_descartados.length})</summary>
               <ol>
                 {dados.noite_descartados.map((i) => (
                   <li key={i.chave} className="item-roteiro">
@@ -249,7 +240,7 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
                   </li>
                 ))}
               </ol>
-            </section>
+            </details>
           )}
 
           {dados.dias.map((dia) => (

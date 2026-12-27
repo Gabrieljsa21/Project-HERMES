@@ -75,6 +75,17 @@ def listar(conexao: sqlite3.Connection, so_ativos: bool = False) -> list[dict]:
     return alvos
 
 
+def no_catalogo(conexao: sqlite3.Connection, nome: str, paises: dict) -> dict:
+    """País e cidade do catálogo com o nome do destino ("Japão" é país; "São Paulo", cidade), ou nada."""
+    for codigo, dados in paises.items():
+        if dados["nome"] == nome:
+            return {"pais": codigo, "cidade": None}
+    with banco.trava:
+        linha = conexao.execute("SELECT pais, chave FROM cidade WHERE nome = ? ORDER BY populacao DESC LIMIT 1",
+                                (nome,)).fetchone()
+    return {"pais": linha["pais"], "cidade": linha["chave"]} if linha else {"pais": None, "cidade": None}
+
+
 def ativar(conexao: sqlite3.Connection, alvo_id: int, ativo: bool) -> None:
     with banco.trava:
         conexao.execute("UPDATE alvo_preco SET ativo = ? WHERE id = ?", (int(ativo), alvo_id))

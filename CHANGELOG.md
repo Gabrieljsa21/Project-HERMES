@@ -4,6 +4,28 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-27
+
+### Adicionado
+
+- **Menu lateral no PC:** Início, Mais baratos, as viagens, Nova viagem, Avisos e Ajustes, à vista em todas as telas.
+- **Abas no celular:** Viagens, Passagens e Explorar embaixo, com os avisos no sino e os ajustes na engrenagem.
+- **Próxima viagem em destaque**, com foto, datas, o que já foi escolhido e quantos dias faltam. "Continuar" volta para a etapa em que você parou.
+- **Detalhes da passagem vigiada:** clicar no destino mostra a passagem, o trajeto até o aeroporto, o total e o link do voo. "Planejar" começa a viagem já preenchida.
+
+### Alterado
+
+- **A janela abre em 1280x800** e as telas usam a largura do PC: card com a foto ao lado do texto, Revisar e planos em duas colunas.
+- **Passagens** em tabela, com foto, preço de hoje e menor preço lado a lado, e interruptor para vigiar.
+- **Avisos** saíram da tela inicial para uma janela própria. Quedas seguidas da mesma passagem viram um aviso só, e "Limpar tudo" dispensa todos.
+- **Nova viagem e Catálogo** abrem só quando pedidos; o catálogo fica em Ajustes.
+- **Revisar:** "Mover para" no lugar de quatro botões por lugar.
+- **Textos longos** do Roteiro, da Hospedagem, de Antes de ir e dos Interesses foram para o ⓘ.
+
+### Corrigido
+
+- Destino com a vigia desligada continuava aparecendo nos avisos.
+
 ## [0.41.2] - 2026-12-27
 
 ### Corrigido

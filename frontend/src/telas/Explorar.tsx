@@ -1,16 +1,12 @@
 import { useState } from 'react'
 import { api, type MaisBarato as Dados } from '../api'
-import { reais } from '../formato'
+import { dataCurta, reais } from '../formato'
 
 const INFO = 'Para onde ir\nDestinos com ida e volta mais barata saindo de São Paulo, daqui a dois meses e por ' +
   'duas semanas. Para quando o país ainda não está decidido.'
 
-function data(iso: string): string {
-  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-}
-
 // Para onde é mais barato voar: busca só quando o usuário pede (a consulta leva uns segundos).
-export default function MaisBarato() {
+export default function Explorar() {
   const [dados, setDados] = useState<Dados | null>(null)
   const [buscando, setBuscando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -28,18 +24,18 @@ export default function MaisBarato() {
   }
 
   return (
-    <section className="bloco">
-      <h2>Mais barato <span className="ajuda-titulo" title={INFO}>ⓘ</span></h2>
+    <section className="tela-explorar">
+      <h2>Mais baratos <span className="ajuda-titulo" title={INFO}>ⓘ</span></h2>
       {!dados && (
-        <button className="secundario" onClick={buscar} disabled={buscando}>
+        <button onClick={buscar} disabled={buscando}>
           {buscando ? 'Buscando...' : 'Ver destinos'}
         </button>
       )}
       {erro && <p className="alerta-evento">{erro}</p>}
       {dados && (
         <>
-          <p className="estado">{dados.origem} · {data(dados.ida)} a {data(dados.volta)}</p>
-          <ul className="lista destinos">
+          <p className="estado">{dados.origem} · {dataCurta(dados.ida)} a {dataCurta(dados.volta)}</p>
+          <ul className="lista-baratos">
             {dados.destinos.map((d) => (
               <li key={d.link} className="linha-destino">
                 <span>

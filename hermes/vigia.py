@@ -57,10 +57,12 @@ _ORIGEM = ("SELECT a.id, a.viagem_id, a.alvo_id, COALESCE(v.nome, d.nome) AS via
 
 
 def avisos(conexao: sqlite3.Connection, viagem_id: int | None = None) -> list[dict]:
-    """Avisos não lidos, do mais novo ao mais antigo. Com `viagem_id`, só os daquela viagem."""
+    """Avisos não lidos, do mais novo ao mais antigo. Com `viagem_id`, só os daquela viagem.
+    Destino que o usuário parou de vigiar não aparece."""
     with banco.trava:
         return [dict(l) for l in conexao.execute(
-            _ORIGEM + "WHERE a.lido = 0 AND (? IS NULL OR a.viagem_id = ?) ORDER BY a.id DESC", (viagem_id, viagem_id))]
+            _ORIGEM + "WHERE a.lido = 0 AND (? IS NULL OR a.viagem_id = ?) "
+            "AND COALESCE(d.ativo, 1) = 1 ORDER BY a.id DESC", (viagem_id, viagem_id))]
 
 
 def marcar_lido(conexao: sqlite3.Connection, aviso_id: int) -> None:

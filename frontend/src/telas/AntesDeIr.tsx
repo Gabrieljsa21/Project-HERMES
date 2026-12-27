@@ -20,6 +20,8 @@ const GRUPOS: { situacao: ItemAntes['situacao']; titulo: string }[] = [
   { situacao: 'feito', titulo: 'Resolvido' },
 ]
 
+const INFO = 'Antes de ir\nReservas do roteiro, com a data a partir da qual dá para reservar, e o que resolver antes de embarcar. O HERMES avisa quando cada data chega.'
+
 // Etapa 6: o que resolver antes da viagem (reservas do roteiro e itens do país), com a data de cada um.
 export default function AntesDeIr({ viagem, aoInicio, aoIrEtapa }: Props) {
   const [dados, setDados] = useState<Dados | null>(null)
@@ -58,15 +60,12 @@ export default function AntesDeIr({ viagem, aoInicio, aoIrEtapa }: Props) {
           <section className="resumo-quando">
             <span className="categoria">
               {dados.feitos} de {dados.itens.length} resolvidos · chegada em {dataCurta(dados.inicio)}
+              <span className="ajuda-titulo" title={INFO}>ⓘ</span>
             </span>
             <div className="barra-horas">
               <span style={{ width: `${dados.itens.length ? (dados.feitos / dados.itens.length) * 100 : 0}%` }} />
             </div>
-            <p className="estado">
-              Reservas e ingressos dos lugares do roteiro, com a data a partir da qual dá para reservar, e o que resolver
-              antes de embarcar. O HERMES avisa quando cada data chegar.
-              {!dados.datas_definidas && ' As datas usam a chegada sugerida: marque a chegada no Roteiro para valer.'}
-            </p>
+            {!dados.datas_definidas && <p className="estado">Chegada sugerida. Marque a sua no Roteiro.</p>}
             {conferindo && <p className="aviso-pesquisa">{conferindo}</p>}
           </section>
 

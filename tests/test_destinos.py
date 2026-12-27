@@ -4,7 +4,7 @@ trajeto até o aeroporto, recorde e aviso para o Discord."""
 import sqlite3
 from datetime import date
 
-from hermes import banco, destinos, vigia
+from hermes import banco, destinos, recomendacao, vigia
 
 ORIGENS = {
     "PLU": {"nome": "Pampulha", "ida_volta": 100, "como": "app até o aeroporto"},
@@ -170,3 +170,31 @@ def test_trem_das_origens_e_coerente():
         trem = origem["trem"]
         assert 0 < trem["por_trecho"] * 2 < origem["ida_volta"]
         assert len(trem["ida_voo_entre"]) == 2 and len(trem["volta_chega_entre"]) == 2
+
+
+def test_destino_desligado_some_dos_avisos(conexao):
+    vigia.avisar(conexao, None, "preco", "1", "Ligado", alvo_id=1)
+    vigia.avisar(conexao, None, "preco", "2", "Desligado", alvo_id=2)
+    destinos.ativar(conexao, 2, False)
+    assert [a["texto"] for a in vigia.avisos(conexao)] == ["Ligado"]
+
+
+def test_destino_ligado_ao_catalogo_e_foto(catalogo):
+    paises = {"JP": {"nome": "Japão"}}
+    assert destinos.no_catalogo(catalogo, "Japão", paises) == {"pais": "JP", "cidade": None}
+    cidade = catalogo.execute("SELECT chave, nome FROM cidade LIMIT 1").fetchone()
+    assert destinos.no_catalogo(catalogo, cidade["nome"], paises) == {"pais": "JP", "cidade": cidade["chave"]}
+    assert destinos.no_catalogo(catalogo, "Atlântida", paises) == {"pais": None, "cidade": None}
+
+
+def test_foto_do_destino_e_a_do_lugar_mais_conhecido(catalogo):
+    lugares = [l["chave"] for l in catalogo.execute("SELECT chave FROM atracao WHERE pais = 'JP' ORDER BY chave LIMIT 3")]
+    catalogo.execute("DELETE FROM imagem")
+    for ordem, chave in enumerate(lugares):
+        catalogo.execute("INSERT INTO imagem (entidade, chave, url) VALUES ('atracao', ?, ?)", (chave, f"foto{ordem}"))
+        catalogo.execute("UPDATE atracao SET popularidade = ?, tipo = ? WHERE chave = ?",
+                         (100 + ordem, "arranha_ceu" if ordem == 2 else None, chave))
+    assert recomendacao.foto_destaque(catalogo, "JP")["url"] == "foto1"
+    assert recomendacao.foto_destaque(catalogo, "JP", viagem_id=1) is None
+    recomendacao.reagir(catalogo, 1, lugares[0], "curtir")
+    assert recomendacao.foto_destaque(catalogo, "JP", viagem_id=1)["url"] == "foto0"

@@ -36,6 +36,7 @@ function porcento(fracao: number): string {
   return `${numero(fracao * 100, 1)}%`
 }
 
+const INFO_ALERTA = 'Avisar queda\nConfere uma vez por dia e avisa aqui e pela GAIA quando a passagem chega ao menor preço já visto.'
 const INFO_ESTIMATIVA = 'Estimativa sem datas\nHotel pela diária média prevista para o mês. Passagem pela soma de ' +
   'duas só de ida, perto da chegada sugerida. Com as datas, entram ofertas reais.'
 
@@ -210,15 +211,10 @@ export default function Hospedagem({ viagem, aoInicio, aoIrEtapa }: Props) {
         <section className="bloco-cotacao">
           <h3>Passagens</h3>
           <div className="alerta-preco">
-            <label className="interruptor-noite">
-              <input type="checkbox" checked={dados.precos.alerta} onChange={alternarAlerta} />
-              <span>
-                <strong>Avisar quando o preço cair</strong>
-                <span className="estado">
-                  Uma vez por dia. Avisa aqui e pela GAIA quando a passagem chega ao menor preço já visto.
-                </span>
-              </span>
-            </label>
+            <div className="interruptor-noite">
+              <label><input type="checkbox" checked={dados.precos.alerta} onChange={alternarAlerta} /><strong>Avisar queda</strong></label>
+              <span className="ajuda-titulo" title={INFO_ALERTA}>ⓘ</span>
+            </div>
             {hoje && menor && (
               <p className="estado">
                 Menor preço hoje: <strong>{reais(hoje.preco)}</strong>
