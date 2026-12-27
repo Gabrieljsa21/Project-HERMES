@@ -296,6 +296,10 @@ Frankfurter (Banco Central Europeu) como taxa de referência. O orçamento usa o
 | `DELETE /api/viagens/{id}/reacoes/{chave}` | Desfaz a reação (o card volta ao deck) |
 | `POST /api/viagens/{id}/detalhes/{chave}` | Sinal de interesse ao abrir os detalhes |
 
+## Tudo cabe na largura (0.41.1)
+
+A janela vai de 380 px à maximizada sem rolagem horizontal. O `body` quebra palavra comprida (`overflow-wrap: anywhere`), botões e números curtos só quebram o que não cabe sozinho (`break-word`), e colunas de texto em `grid` usam `minmax(0, 1fr)`. O calendário decide entre uma tabela de 12 meses e duas de 6 com `matchMedia` (640 px), em `CalendarioClima.tsx`.
+
 ## Decisões e referências
 
 - **Monólito modular, não microserviços:** uso pessoal, um usuário; microserviços só somariam complexidade.

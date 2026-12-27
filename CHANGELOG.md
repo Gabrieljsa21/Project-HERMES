@@ -4,6 +4,15 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.41.1] - 2026-12-26
+
+### Corrigido
+
+- **Nada rola para o lado nem fica cortado**, da janela na menor largura até a maximizada. Nome comprido de lugar, evento, cidade ou viagem quebra linha, e o botão ao lado continua inteiro.
+- **Calendário do ano:** em janela estreita os 12 meses viram duas tabelas de seis, em vez de uma tabela que rolava para o lado.
+- **Revisar:** as abas e os tipos de lugar passam para a linha de baixo; antes eram faixas que rolavam para o lado.
+- **Etapas:** "Hospedagem e custo" aparece inteiro em janela estreita.
+
 ## [0.41.0] - 2026-12-26
 
 ### Adicionado

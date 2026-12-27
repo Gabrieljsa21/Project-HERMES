@@ -228,7 +228,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
       <header className="barra">
         <button className="secundario" onClick={aoVoltar}>Início</button>
         <div className="titulo-viagem">
-          <strong>{viagem.nome}</strong>
+          <strong title={`Viagem\n${viagem.nome}`}>{viagem.nome}</strong>
           <span className="estado">{contagem.curtir} curtidas · {contagem.talvez} talvez</span>
         </div>
         <button onClick={aoAbrirSelecao}>Revisar →</button>
@@ -246,7 +246,7 @@ export default function Deck({ viagem, categorias, aoVoltar, aoIrEtapa, aoEditar
           <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
           <circle cx="12" cy="10" r="2.5" />
         </svg>
-        <span className="destino">
+        <span className="destino" title={`Destino\n${[dados.cidade_base_nome ?? 'Não definido', ...(dados.bases ?? []).map((b) => b.nome)].join(' + ')}`}>
           {dados.cidade_base_nome ? [dados.cidade_base_nome, ...(dados.bases ?? []).map((b) => b.nome)].join(' + ')
             : 'Destino não definido'}
         </span>
