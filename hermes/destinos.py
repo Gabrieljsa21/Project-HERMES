@@ -17,7 +17,7 @@ O total do dia fica em `preco_alvo`, e o aviso sai quando ele fica abaixo de tod
 anteriores registrados para esse destino. O primeiro dia é só o ponto de partida. O aviso vai
 para o Discord pela GAIA, como o das viagens com data.
 
-Os destinos padrão (Japão, São Paulo e Curitiba) nascem no esquema; a tela inicial liga e
+Os destinos padrão (Japão, São Paulo e Florianópolis, que entrou no lugar de Curitiba) nascem no esquema; a tela inicial liga e
 desliga cada um.
 """
 

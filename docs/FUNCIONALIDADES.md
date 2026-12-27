@@ -112,7 +112,7 @@ Etapa 6. A lista do que resolver antes da viagem, com a data de cada item, em tr
 
 ### Passagens vigiadas (tela inicial)
 
-A seção "Passagens" acompanha a passagem mais barata para destinos sem data marcada: Japão (6 a 12 noites), São Paulo (2 a 5 noites) e Curitiba (2 a 5 noites), cada um saindo dos aeroportos escolhidos, com ida de 1 a 6 meses à frente.
+A seção "Passagens" acompanha a passagem mais barata para destinos sem data marcada: Japão (6 a 12 noites), São Paulo (2 a 5 noites) e Florianópolis (2 a 5 noites), cada um saindo dos aeroportos escolhidos, com ida de 1 a 6 meses à frente.
 
 - Uma vez por dia, o HERMES busca na Kiwi o voo de ida e volta mais barato de cada destino saindo de cada aeroporto, com todas as datas da janela.
 - **Custo total:** à passagem soma a ida e volta de casa até o aeroporto (`data/origens.json`, fora do git; sem ele, o exemplo `config/origens.exemplo.json`: ônibus até BH (Confins) R$ 320, ônibus até SP (Guarulhos) R$ 620). Vale o aeroporto de menor total: uma passagem mais barata por Guarulhos perde para Confins se o ônibus até São Paulo come a diferença.
