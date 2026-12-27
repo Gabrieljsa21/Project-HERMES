@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-27
+
+### Corrigido
+
+- **Tela antiga depois de atualizar:** a janela guardava a página e podia mostrar a versão anterior por horas. Agora ela confere se há versão nova a cada abertura.
+
 ## [0.42.0] - 2026-12-27
 
 ### Adicionado

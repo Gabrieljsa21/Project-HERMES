@@ -239,3 +239,14 @@ def test_cidades_extras_entram_sem_populacao(monkeypatch):
     assert [(c.nome, c.populacao, c.regiao_nome) for c in cidades] == [
         ("São Paulo", 11451999, None), ("Fernando de Noronha", None, "Pernambuco")]
     assert len(consultas) == 2
+
+
+def test_pagina_sempre_revalidada(tmp_path):
+    """A janela e o celular pegam a versão nova assim que ela é compilada."""
+    pasta = tmp_path / "dist"
+    (pasta / "assets").mkdir(parents=True)
+    (pasta / "index.html").write_text("nova", encoding="utf-8")
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, pasta))
+    for caminho in ("/", "/index.html"):
+        resposta = cliente.get(caminho)
+        assert (resposta.text, resposta.headers["cache-control"]) == ("nova", "no-cache")
