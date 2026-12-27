@@ -205,7 +205,7 @@ def criar_app(
 
     @app.get("/api/destinos")
     def listar_destinos():
-        """Destinos vigiados sem data (Japão, SP, Curitiba), com o menor preço do último dia e o recorde."""
+        """Destinos vigiados sem data (Japão, SP, Florianópolis), com o menor preço do último dia e o recorde."""
         return destinos.listar(conexao)
 
     @app.put("/api/destinos/{alvo_id}")

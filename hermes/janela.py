@@ -42,6 +42,7 @@ CAMINHO_PNG = RAIZ / "assets" / "icone_hermes.png"
 # Tela pedida por quem abriu; a janela lê, navega e apaga (mesmo jeito do ARTEMIS).
 CAMINHO_DESTINO = PASTA_DADOS / "janela_destino.txt"
 ESPERA_MAXIMA_S = 60
+CLASSE_MINIATURA = "Windows.Internal.Shell.TabProxyWindow"   # do Explorer, ver `_janela_existente`
 _FLAGS_SEM_CONSOLE = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
 
 # Tela enquanto o servidor sobe (a janela aparece na hora).
@@ -72,7 +73,16 @@ def subir_servidor() -> None:
 
 
 def _janela_existente() -> int:
-    return ctypes.windll.user32.FindWindowW(None, TITULO)
+    """hwnd da janela do HERMES, 0 se não houver. Só o título não basta: o Explorer guarda
+    miniaturas da barra de tarefas com o título de janelas que já fecharam, e com uma delas
+    sobrando a janela nova se achava repetida e saía sem abrir nada (2026-12-27)."""
+    user32 = ctypes.windll.user32
+    hwnd, classe = 0, ctypes.create_unicode_buffer(256)
+    while hwnd := user32.FindWindowExW(None, hwnd, None, TITULO):
+        user32.GetClassNameW(hwnd, classe, len(classe))
+        if classe.value != CLASSE_MINIATURA:
+            return hwnd
+    return 0
 
 
 def trazer_para_frente(hwnd: int) -> None:

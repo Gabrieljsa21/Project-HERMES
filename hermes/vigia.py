@@ -162,7 +162,7 @@ def rodar(conexao: sqlite3.Connection, paises: dict, hoje: date | None = None,
                 osm.importar_regiao(conexao, viagem["id"], config_pais=config_pais)
             except Exception:  # noqa: BLE001  (Overpass fora do ar: tenta de novo amanhã)
                 log.warning("OSM da viagem %s não importado", viagem["id"], exc_info=True)
-    # Destinos vigiados sem data (Japão, SP, Curitiba): menor preço de 1 a 6 meses à frente.
+    # Destinos vigiados sem data (Japão, SP, Florianópolis): menor preço de 1 a 6 meses à frente.
     novos += destinos.rodar(conexao, hoje, lambda alvo_id, chave, texto, link, fala=None: avisar(
         conexao, None, "preco", chave, texto, link, alvo_id=alvo_id, fala=fala), buscar)
     log.info("Vigia de %s: %s viagens futuras, %s avisos novos", hoje.isoformat(),

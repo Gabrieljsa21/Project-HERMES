@@ -49,9 +49,9 @@ def test_origens_do_exemplo_quando_nao_ha_as_do_usuario(tmp_path, monkeypatch):
 def test_busca_cada_origem_e_escolhe_pelo_total(conexao):
     lista = destinos.listar(conexao)
     assert [(d["nome"], d["destino"], d["origens"]) for d in lista] == [
-        ("Japão", "TYO", "CNF,GRU"), ("São Paulo", "SAO", "CNF"), ("Curitiba", "CWB", "CNF,GRU")]
+        ("Japão", "TYO", "CNF,GRU"), ("São Paulo", "SAO", "CNF"), ("Florianópolis", "FLN", "CNF,GRU")]
     chamadas = []
-    curitiba = {**lista[2], "origens": "PLU,CNF,GRU"}
+    curitiba = {**lista[2], "nome": "Curitiba", "destino": "CWB", "origens": "PLU,CNF,GRU"}
     # Guarulhos tem a passagem mais barata (451), mas o ônibus até SP (620) a deixa em 1.071;
     # Confins (739 + 320 = 1.059) sai mais barato no total; Pampulha (1.640 + 100) perde.
     achado = destinos.buscar_menor(conexao, curitiba, date(2026, 11, 14),

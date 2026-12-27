@@ -324,12 +324,13 @@ CREATE TABLE IF NOT EXISTS alvo_preco (
     ativo INTEGER NOT NULL DEFAULT 1
 );
 
--- Pedido do usuário (2026-11-14): Japão, SP e Curitiba, de 1 a 6 meses. As origens de cada um
+-- Pedido do usuário (2026-11-14): Japão, SP e Curitiba, de 1 a 6 meses; em
+-- 2026-12-27, Florianópolis entrou no lugar de Curitiba. As origens de cada um
 -- se trocam no banco; estas são só o ponto de partida de um banco novo.
 INSERT OR IGNORE INTO alvo_preco (id, nome, destino, origens, noites_min, noites_max) VALUES
     (1, 'Japão', 'TYO', 'CNF,GRU', 6, 12),
     (2, 'São Paulo', 'SAO', 'CNF', 2, 5),
-    (3, 'Curitiba', 'CWB', 'CNF,GRU', 2, 5);
+    (3, 'Florianópolis', 'FLN', 'CNF,GRU', 2, 5);
 
 -- Menor preço do dia de cada destino vigiado (o recorde é o menor de todos os dias).
 CREATE TABLE IF NOT EXISTS preco_alvo (

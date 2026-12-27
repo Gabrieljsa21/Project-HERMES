@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.41.2] - 2026-12-27
+
+### Corrigido
+
+- **A janela não abria:** o Windows guardava miniaturas de janelas do HERMES já fechadas, com o mesmo título, e a janela nova se achava repetida e saía sem mostrar nada. Agora as miniaturas não contam.
+
+### Alterado
+
+- **Passagens vigiadas:** Florianópolis entra no lugar de Curitiba entre os destinos padrão de um banco novo.
+
 ## [0.41.1] - 2026-12-26
 
 ### Corrigido
