@@ -8,6 +8,13 @@ export function reais(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 }
 
+// 330 -> "5h30"; 45 -> "45 min"
+export function duracao(minutos: number): string {
+  const resto = minutos % 60
+  if (minutos < 60) return `${minutos} min`
+  return `${Math.floor(minutos / 60)}h${resto ? String(resto).padStart(2, '0') : ''}`
+}
+
 // "2027-02-15" -> "15/02"
 export function dataCurta(iso: string | null | undefined): string {
   return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '?'

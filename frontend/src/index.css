@@ -2255,8 +2255,66 @@ button.colunas-voo:hover {
   overflow-wrap: break-word;    /* o rótulo não quebra no meio da palavra */
 }
 
-.linha-ficha small {
+/* Linha que abre as opções de trajeto até o aeroporto. */
+.trajetos summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.trajetos summary::-webkit-details-marker {
+  display: none;
+}
+
+.trajetos summary .icone {
+  width: 16px;
+  height: 16px;
+  color: var(--texto-fraco);
+  vertical-align: middle;
+}
+
+.trajetos[open] summary .icone {
+  transform: rotate(180deg);
+}
+
+.trajetos ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trajetos li {
+  padding: 8px 12px;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+}
+
+.trajetos li.no-total {
+  border-color: var(--ouro);
+}
+
+.trajetos li > div {
+  display: flex;
+  align-items: baseline;
+}
+
+.trajetos li .valor {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+.trajetos li small {
   display: block;
+}
+
+.selo-total {
+  flex: none;
+  margin-left: 8px;
+  color: var(--ouro);
+  font-size: 0.75rem;
 }
 
 .linha-ficha > .estado {

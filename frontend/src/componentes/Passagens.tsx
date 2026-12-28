@@ -1,6 +1,7 @@
-import type { Destino } from '../api'
-import { dataCurta, reais } from '../formato'
+import type { Destino, Trajeto } from '../api'
+import { dataCurta, duracao, reais } from '../formato'
 import Folha from './Folha'
+import Icone from './Icone'
 import Miniatura, { CreditoFoto } from './Foto'
 
 const INFO = 'Vigia de preço\nO HERMES busca uma vez por dia a viagem mais barata para cada destino e avisa ' +
@@ -46,39 +47,58 @@ export default function Passagens({ destinos, aoAbrir, aoAlternar }: Props) {
   )
 }
 
+// Por onde passa cada trecho, uma linha por sentido, para a dica da opção.
+function caminhos(opcao: Trajeto): string {
+  return opcao.trechos.map((t) => `- ${t.sentido === 'ida' ? 'Ida' : 'Volta'}: ${t.como}.`).join('\n')
+}
+
+// A linha do aeroporto: fechada, o valor que entra no total; aberta, as opções que servem para o voo.
+function Trajetos({ valor, opcoes }: { valor: number; opcoes: Trajeto[] }) {
+  if (!opcoes.length) {
+    return <div className="linha-ficha"><span>Ida e volta ao aeroporto</span><strong>{reais(valor)}</strong></div>
+  }
+  return (
+    <details className="trajetos">
+      <summary className="linha-ficha">
+        <span>Ida e volta ao aeroporto <Icone nome="abrir" /></span><strong>{reais(valor)}</strong>
+      </summary>
+      <ul>
+        {opcoes.map((o) => (
+          <li key={o.nome} className={o.no_total ? 'no-total' : ''}>
+            <div>
+              <strong>{o.nome}</strong>
+              {o.trechos.some((t) => t.como) && <span className="ajuda-titulo" title={`${o.nome}\nEstimativa por pessoa; confira preço e horário. A espera do trem inclui ir da estação ao aeroporto.\n${caminhos(o)}`}>ⓘ</span>}
+              {o.no_total && <span className="selo-total">No total</span>}
+              <strong className="valor">{reais(o.valor)}</strong>
+            </div>
+            {o.trechos.map((t) => (
+              <div key={t.sentido} className="estado">
+                <span>
+                  {t.sentido === 'ida' ? 'Ida' : 'Volta'} de {t.meio}{t.minutos ? `, ${duracao(t.minutos)}` : ''}
+                  {t.meio === 'trem' && <small>Noite no aeroporto{t.espera ? `, ${duracao(t.espera)} de espera` : ''}</small>}
+                </span>
+                <span className="valor">{reais(t.valor)}</span>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 type FichaProps = ChaveProps & { aoFechar: () => void; planejar: { rotulo: string; acao: () => void } | null }
 
 export function FichaDestino({ destino, aoAlternar, aoFechar, planejar }: FichaProps) {
   const { ultimo, recorde } = destino
-  const trem = ultimo?.trem
-  const trecho = Math.round((ultimo?.terra ?? 0) / 2)
   return (
     <Folha titulo={destino.nome} aoFechar={aoFechar}>
       <div>
         {ultimo && (
           <>
             <div className="linha-ficha"><span>Passagem</span><strong>{reais(ultimo.preco)}</strong></div>
-            <div className="linha-ficha">
-              <span>
-                Ida e volta ao aeroporto
-                {ultimo.terra_como && (
-                  <span className="ajuda-titulo" title={`Ida e volta ao aeroporto\nEstimativa por pessoa: ${ultimo.terra_como}.`}>ⓘ</span>
-                )}
-                {ultimo.terra > 0 && <small className="estado">Ida {reais(trecho)} · Volta {reais(ultimo.terra - trecho)}</small>}
-              </span>
-              <strong>{reais(ultimo.terra)}</strong>
-            </div>
+            <Trajetos valor={ultimo.terra} opcoes={ultimo.trajetos ?? []} />
             <div className="linha-ficha total"><span>Total</span><strong>{reais(ultimo.total)}</strong></div>
-            {trem && (
-              <div className="linha-ficha">
-                <span>
-                  De trem na {trem.trecho}
-                  <span className="ajuda-titulo" title={`Trem na ${trem.trecho}\nIda e volta ao aeroporto por ${reais(trem.valor)} em vez de ${reais(ultimo.terra)}, fora do total. Trajeto: ${trem.como}. Confira o horário do trem.`}>ⓘ</span>
-                  <small className="estado">Com noite no aeroporto</small>
-                </span>
-                <span>{reais(trem.valor)}</span>
-              </div>
-            )}
             <div className="linha-ficha"><span>Saída</span><span className="estado">{ultimo.origem_nome}</span></div>
             <div className="linha-ficha"><span>Datas</span><span className="estado">{dataCurta(ultimo.ida)} a {dataCurta(ultimo.volta)}</span></div>
           </>

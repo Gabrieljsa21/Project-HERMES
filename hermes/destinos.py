@@ -15,7 +15,7 @@ barata saindo de Guarulhos perde para Confins se o ônibus até São Paulo custa
 
 O total conta sempre ônibus na ida e na volta. O trem até o aeroporto (`trem` da origem) exige
 uma noite de espera, então nunca entra no total nem na escolha do voo: quando o horário do voo
-do dia combina com ele, a ficha o mostra como opção à parte (`opcao_trem`).
+do dia combina com ele, a ficha o mostra entre as opções de trajeto (`opcoes_trajeto`).
 
 O total do dia fica em `preco_alvo`, e o aviso sai quando ele fica abaixo de todos os dias
 anteriores registrados para esse destino. O primeiro dia é só o ponto de partida. O aviso vai
@@ -45,7 +45,8 @@ def reais_falados(valor: int) -> str:
 
 def carregar_origens(caminho: Path | None = None) -> dict:
     """IATA -> {nome, ida_volta (R$), horas (por trecho), como, trem?}. Origem sem dado custa 0.
-    `trem` (BH): {por_trecho, como, ida_voo_entre, volta_chega_entre}, ver `opcao_trem`."""
+    `trem` (BH): {por_trecho, como, ida_voo_entre, volta_chega_entre} e, se souber, ida_horario e
+    volta_horario ([saída, chegada]), ver `opcoes_trajeto`."""
     if caminho is None:
         caminho = CAMINHO_ORIGENS if CAMINHO_ORIGENS.exists() else CAMINHO_ORIGENS_EXEMPLO
     try:
@@ -72,8 +73,7 @@ def listar(conexao: sqlite3.Connection, so_ativos: bool = False) -> list[dict]:
             for dia in dias:
                 dados = origens.get(dia["origem"], {})
                 dia["origem_nome"] = dados.get("nome", dia["origem"])
-                dia["terra_como"] = dados.get("como")
-                dia["trem"] = opcao_trem(dia, dados, dia["terra"])
+                dia["trajetos"] = opcoes_trajeto(dia, dados, dia["terra"])
             alvo["ultimo"] = dias[-1] if dias else None
             alvo["recorde"] = min(dias, key=lambda d: (d["total"], d["dia"])) if dias else None
             alvo["dias_acompanhados"] = len(dias)
@@ -143,17 +143,46 @@ def _no_intervalo(momento: str | None, intervalo: list[str] | None) -> bool:
     return inicio <= hora <= fim if inicio <= fim else hora >= inicio or hora <= fim
 
 
-def opcao_trem(voo: dict, dados: dict, onibus: int) -> dict | None:
-    """{trecho, valor, como}: a ida e volta ao aeroporto com o trem (um por dia em cada sentido) no
-    trecho em que o horário do voo combina com ele, ou None. `onibus` é a ida e volta de ônibus."""
+def _minutos(de: str, ate: str) -> int:
+    """Minutos de uma hora do dia ("23:10") até a próxima vez que o relógio marca a outra."""
+    (h1, m1), (h2, m2) = (map(int, hora.split(":")) for hora in (de, ate))
+    return ((h2 * 60 + m2) - (h1 * 60 + m1)) % 1440
+
+
+def opcoes_trajeto(voo: dict, dados: dict, onibus: int) -> list[dict]:
+    """As formas de ir e voltar de casa até o aeroporto que servem para o horário deste voo:
+    [{nome, valor, no_total, trechos: [{sentido, meio, valor, minutos, espera, como}]}].
+
+    A primeira é o ônibus nos dois sentidos (`onibus`, a que conta no total). O trem (um por dia em
+    cada sentido) entra no trecho em que combina com o voo; `espera` são os minutos no aeroporto
+    entre um e outro, ou None sem o horário do trem na origem. Trajeto sem custo não tem opções."""
+    if not onibus:
+        return []
     trem = dados.get("trem") or {}
-    na_ida = _no_intervalo(voo.get("ida_sai"), trem.get("ida_voo_entre"))
-    na_volta = _no_intervalo(voo.get("volta_chega"), trem.get("volta_chega_entre"))
-    if not (na_ida or na_volta):
-        return None
-    trechos = na_ida + na_volta
-    return {"trecho": "ida e volta" if trechos == 2 else "ida" if na_ida else "volta",
-            "valor": round(trem["por_trecho"] * trechos + onibus / 2 * (2 - trechos)), "como": trem["como"]}
+    minutos = round(dados["horas"] * 60) if dados.get("horas") else None
+    de_onibus = [{"sentido": sentido, "meio": "ônibus", "valor": valor, "minutos": minutos, "espera": None,
+                  "como": dados.get("como")} for sentido, valor in (("ida", onibus // 2), ("volta", onibus - onibus // 2))]
+
+    def de_trem(sentido: str) -> dict:
+        horario = trem.get(f"{sentido}_horario")
+        espera = None
+        if horario:
+            espera = (_minutos(horario[1], voo["ida_sai"][11:16]) if sentido == "ida"
+                      else _minutos(voo["volta_chega"][11:16], horario[0]))
+        return {"sentido": sentido, "meio": "trem", "valor": trem["por_trecho"],
+                "minutos": _minutos(*horario) if horario else None, "espera": espera, "como": trem["como"]}
+
+    ida = de_trem("ida") if _no_intervalo(voo.get("ida_sai"), trem.get("ida_voo_entre")) else None
+    volta = de_trem("volta") if _no_intervalo(voo.get("volta_chega"), trem.get("volta_chega_entre")) else None
+    opcoes = [("Ônibus", de_onibus)]
+    if ida:
+        opcoes.append(("Trem na ida", [ida, de_onibus[1]]))
+    if volta:
+        opcoes.append(("Trem na volta", [de_onibus[0], volta]))
+    if ida and volta:
+        opcoes.append(("Trem na ida e na volta", [ida, volta]))
+    return [{"nome": nome, "valor": sum(t["valor"] for t in trechos), "no_total": nome == "Ônibus", "trechos": trechos}
+            for nome, trechos in opcoes]
 
 
 def _menor_de_onibus(opcoes: list[dict], origens: dict) -> dict | None:
