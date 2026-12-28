@@ -23,7 +23,7 @@ import threading
 import time
 from datetime import date, datetime
 
-from hermes import antes, banco, cotacoes, destinos, osm
+from hermes import antes, banco, cotacoes, destinos, fotos, osm
 from hermes.formato import reais
 
 log = logging.getLogger(__name__)
@@ -188,6 +188,18 @@ def rodar_se_preciso(conexao: sqlite3.Connection, paises: dict) -> bool:
         return True
 
 
+def completar_fotos(conexao: sqlite3.Connection) -> None:
+    """Fotos dos lugares gravados antes da busca na Commons, dos que ficaram sem resposta e dos vencidos.
+    Fora de `rodar`: leva minutos, e a GAIA espera a resposta de `POST /api/vigia`."""
+    with banco.trava:
+        com_lugares = [l["pais"] for l in conexao.execute("SELECT DISTINCT pais FROM atracao ORDER BY pais")]
+    for pais in com_lugares:
+        try:
+            fotos.completar(conexao, pais)
+        except Exception:  # noqa: BLE001  (Commons fora do ar: tenta de novo na próxima volta)
+            log.warning("Fotos de %s não conferidas", pais, exc_info=True)
+
+
 def iniciar(conexao: sqlite3.Connection, paises: dict) -> threading.Thread:
     """Thread do servidor: uma passada por dia."""
     def laco():
@@ -197,6 +209,10 @@ def iniciar(conexao: sqlite3.Connection, paises: dict) -> threading.Thread:
                 rodar_se_preciso(conexao, paises)
             except Exception:  # noqa: BLE001  (a vigia nunca derruba o servidor)
                 log.exception("Falha na vigia diária")
+            try:
+                completar_fotos(conexao)
+            except Exception:  # noqa: BLE001
+                log.exception("Falha ao completar as fotos")
             time.sleep(INTERVALO_S)
 
     thread = threading.Thread(target=laco, daemon=True, name="vigia")

@@ -119,7 +119,12 @@ def _gravar_lugar(conexao: sqlite3.Connection, fontes: "_Fontes", pais: str, pro
             "INSERT INTO proveniencia_campo (entidade, chave, campo, fonte_id) VALUES ('atracao', ?, 'descricao', ?)",
             (lugar.chave, fontes.id(lugar.fonte_descricao)),
         )
-    conexao.execute("DELETE FROM imagem WHERE entidade = 'atracao' AND chave = ?", (lugar.chave,))
+    # A foto que `hermes.fotos` achou na Commons só sai quando o provedor traz uma: a reimportação
+    # de um lugar sem foto não a apaga.
+    conexao.execute(
+        "DELETE FROM imagem WHERE entidade = 'atracao' AND chave = ? "
+        "AND (? OR fonte_id IS NULL OR fonte_id NOT IN (SELECT id FROM fonte WHERE provedor = 'commons-busca'))",
+        (lugar.chave, lugar.imagem is not None))
     if lugar.imagem:
         fonte_imagem = lugar.imagem.fonte
         conexao.execute(

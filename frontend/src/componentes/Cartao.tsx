@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { nomesDosMeses, ROTULOS_REACAO, ROTULOS_TIPO, type Card, type TipoReacao } from '../api'
 import Creditos from './Creditos'
+import MapaLocal from './MapaLocal'
 
 const LIMITE_HORIZONTAL = 110
 const LIMITE_VERTICAL = 100
@@ -95,6 +96,9 @@ export default function Cartao({ card, base, saindo, aoReagir, aoAbrirDetalhes }
           <img src={card.imagem.url} alt={card.nome} draggable={false} />
         ) : (
           <div className="sem-foto">{card.categoria_nome}</div>
+        )}
+        {!card.imagem && card.latitude != null && card.longitude != null && (
+          <MapaLocal latitude={card.latitude} longitude={card.longitude} nome={card.nome} />
         )}
         {card.exploracao && <span className="etiqueta-exploracao">Algo diferente</span>}
       </div>

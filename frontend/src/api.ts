@@ -351,6 +351,8 @@ export type Card = {
   regiao: string | null
   reacao: TipoReacao | null
   exploracao?: boolean
+  latitude?: number | null
+  longitude?: number | null
   distancia_km: number | null
   bairro?: string | null
   meses?: number[]

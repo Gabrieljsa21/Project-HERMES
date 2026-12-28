@@ -113,6 +113,12 @@ CREATE TABLE IF NOT EXISTS imagem (
     fonte_id INTEGER REFERENCES fonte(id)
 );
 
+-- Lugares sem foto já procurados na Commons (`hermes/fotos.py`): voltam à fila depois de 60 dias.
+CREATE TABLE IF NOT EXISTS busca_foto (
+    chave TEXT PRIMARY KEY,               -- atracao.chave
+    buscado_em TEXT NOT NULL              -- data ISO
+);
+
 CREATE TABLE IF NOT EXISTS viagem (
     id INTEGER PRIMARY KEY,
     pais TEXT NOT NULL REFERENCES pais(codigo),

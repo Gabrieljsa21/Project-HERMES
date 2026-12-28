@@ -296,6 +296,50 @@ button.chip.escolhido {
   background: linear-gradient(160deg, var(--destaque), var(--superficie));
 }
 
+/* Cobre o `.sem-foto`, que volta a aparecer se o mapa não carregar. */
+.mapa-local {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Quadros claros do OpenStreetMap no tom escuro do app. */
+.foto .mapa-local img {
+  position: absolute;
+  inset: auto;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  filter: invert(1) hue-rotate(180deg) saturate(0.4) brightness(0.95) contrast(0.85);
+}
+
+.mapa-local .alfinete {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -92%);
+  fill: var(--ouro);
+  stroke: var(--fundo);
+  stroke-width: 1.5;
+}
+
+.mapa-local .alfinete circle {
+  fill: var(--fundo);
+}
+
+.mapa-local a {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  color: var(--texto);
+  background: rgb(13 13 15 / 80%);
+  border-top-left-radius: 8px;
+}
+
 .etiqueta-exploracao {
   position: absolute;
   top: 12px;
@@ -584,6 +628,7 @@ button.resumo-viagem.aberto {
 }
 
 .resumo-viagem .acao {
+  flex: none;
   margin-left: auto;
   padding-left: 8px;
   color: var(--ouro);
