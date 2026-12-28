@@ -45,6 +45,7 @@ def test_aceita_foto_do_lugar(arquivo):
     _arquivo("Museu do Farol.jpg", -27.6, -48.55, extmetadata={}),                 # sem licença
     _arquivo("Museu do Farol.png", -27.6, -48.55, categorias=["Locator maps of Cidade Exemplo"]),
     _arquivo("Amigos no Museu do Farol.jpg", -27.6, -48.55),
+    _arquivo("Almoço no Museu do Farol.jpg", -27.6, -48.55),                       # evento e gente, não o lugar
     _arquivo("Loja Tal Museu do Farol.jpg", -27.6, -48.55),                        # a loja, com o nome do lugar
 ])
 def test_recusa_foto_que_nao_e_do_lugar(arquivo):

@@ -52,7 +52,10 @@ GENERICAS = set("""a o as os e de da do das dos em no na the of and in at
 # Assunto que não é o lugar, mesmo com o nome dele no título.
 OUTRO_ASSUNTO = set("""mapa map logo logotipo brasao bandeira flag planta diagrama diagram placa sign cartaz poster
     folheto livro documento carta retrato portrait selo assinatura marca figure
-    amphibians reptiles anfibios repteis amigos visits visit wrapping""".split())
+    amphibians reptiles anfibios repteis amigos visits visit wrapping
+    prostituta prostituicao pessoas people mulher woman homem man menino menina selfie casamento wedding
+    almoco jantar reuniao evento discussao palestra lancamento inauguracao protesto manifestacao passeata greve
+    acidente incendio enchente crime policia""".split())
 # Categoria da Commons que denuncia desenho: o "Morumbi.png" é o mapa do bairro.
 CATEGORIA_DE_DESENHO = set("maps logos diagrams flags mapas logotipos".split())
 # Antes do nome no título, dizem que a foto é de outra coisa ("Rua da Casa da Memória").
