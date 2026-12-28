@@ -187,11 +187,15 @@ export type AntesDeIr = {
 
 export type Aviso = { id: number; viagem_id: number | null; alvo_id: number | null; viagem: string; tipo: string; texto: string; link: string | null }
 
-// `total` = passagem (`preco`) + ônibus de ida e volta até o aeroporto (`terra`). `trem` é uma opção
-// fora do total: a ida e volta ao aeroporto com o trem no trecho em que o horário do voo combina.
+// Uma forma de ir e voltar de casa até o aeroporto que serve para o horário do voo. `minutos` é o
+// tempo de viagem e `espera`, os minutos no aeroporto entre o voo e o trem.
+export type Trajeto = { nome: string; valor: number; no_total: boolean
+  trechos: { sentido: string; meio: string; valor: number; minutos: number | null; espera: number | null; como: string | null }[] }
+
+// `total` = passagem (`preco`) + ônibus de ida e volta até o aeroporto (`terra`).
 type PrecoDestino = { dia: string; preco: number; terra: number; total: number; link: string | null;
   origem: string | null; origem_nome: string | null; ida: string | null; volta: string | null
-  terra_como: string | null; trem: { trecho: string; valor: number; como: string } | null }
+  trajetos: Trajeto[] }
 
 // Para onde é mais barato voar, sem país escolhido (Skiplagged).
 export type MaisBarato = {

@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-28
+
+### Adicionado
+
+- **Opções até o aeroporto:** na ficha do destino, "Ida e volta ao aeroporto" expande e lista as formas de ir que servem para o horário do voo (ônibus, trem na ida, na volta ou nos dois), com valor, tempo de viagem e espera de cada trecho. A que entra no total fica marcada.
+
+### Alterado
+
+- **O trem** saiu da linha própria da ficha e virou uma dessas opções. O total continua com ônibus na ida e na volta.
+
 ## [0.42.2] - 2026-12-28
 
 ### Corrigido

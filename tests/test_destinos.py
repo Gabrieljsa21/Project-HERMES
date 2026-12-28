@@ -131,7 +131,8 @@ def test_migracao_17_preenche_o_total(tmp_path):
 
 COM_TREM = {"CNF": {"nome": "Confins", "ida_volta": 320, "como": "ônibus até Confins",
                     "trem": {"por_trecho": 85, "como": "trem até BH", "ida_voo_entre": ["23:45", "06:00"],
-                             "volta_chega_entre": ["22:00", "05:00"]}}}
+                             "volta_chega_entre": ["22:00", "05:00"], "ida_horario": ["15:16", "20:45"],
+                             "volta_horario": ["07:00", "12:30"]}, "horas": 5.5}}
 
 
 def _voo(preco, ida_sai, volta_chega, link=None):
@@ -145,17 +146,36 @@ VOOS = {"currency": "BRL", "itineraries": [_voo(598, "2027-02-15T17:20", "2027-0
                                            _voo(574, "2027-02-15T17:20", "2027-02-17T20:05", "https://kiwi/onibus")]}
 
 
-def test_opcao_de_trem_so_quando_o_horario_do_voo_combina():
-    def opcao(ida_sai, volta_chega, dados=COM_TREM["CNF"]):
-        return destinos.opcao_trem({"ida_sai": ida_sai, "volta_chega": volta_chega}, dados, 320)
+def test_opcoes_de_trajeto_seguem_o_horario_do_voo():
+    def opcoes(ida_sai, volta_chega, dados=COM_TREM["CNF"], onibus=320):
+        return destinos.opcoes_trajeto({"ida_sai": ida_sai, "volta_chega": volta_chega}, dados, onibus)
+
+    def resumo(*argumentos):
+        return [(o["nome"], o["valor"], o["no_total"]) for o in opcoes(*argumentos)]
+    so_onibus = [("Ônibus", 320, True)]
     # Voo de dia: o trem não serve.
-    assert opcao("2027-01-14T10:00", "2027-01-20T15:00") is None
-    assert opcao("2027-01-15T02:30", "2027-01-20T23:10") == {"trecho": "ida e volta", "valor": 170, "como": "trem até BH"}
-    assert opcao("2027-01-14T23:50", "2027-01-20T12:00") == {"trecho": "ida", "valor": 245, "como": "trem até BH"}
-    assert opcao("2027-01-14T10:00", "2027-01-20T22:35") == {"trecho": "volta", "valor": 245, "como": "trem até BH"}
-    # Voo sem horário e origem sem trem.
-    assert opcao(None, None) is None
-    assert opcao("2027-01-15T02:30", "2027-01-20T23:10", {"ida_volta": 320}) is None
+    assert resumo("2027-01-14T10:00", "2027-01-20T15:00") == so_onibus
+    assert resumo("2027-01-14T23:50", "2027-01-20T12:00") == [*so_onibus, ("Trem na ida", 245, False)]
+    assert resumo("2027-01-14T10:00", "2027-01-20T22:35") == [*so_onibus, ("Trem na volta", 245, False)]
+    assert resumo("2027-01-15T02:30", "2027-01-20T23:10") == [
+        *so_onibus, ("Trem na ida", 245, False), ("Trem na volta", 245, False), ("Trem na ida e na volta", 170, False)]
+    # Voo sem horário, origem sem trem e aeroporto sem custo.
+    assert resumo(None, None) == so_onibus
+    assert resumo("2027-01-15T02:30", "2027-01-20T23:10", {"ida_volta": 320}) == so_onibus
+    assert resumo("2027-01-15T02:30", "2027-01-20T23:10", {}, 0) == []
+
+
+def test_trecho_traz_valor_viagem_e_espera():
+    voo = {"ida_sai": "2027-01-15T02:30", "volta_chega": "2027-01-20T22:35"}
+    ida, volta = destinos.opcoes_trajeto(voo, COM_TREM["CNF"], 320)[-1]["trechos"]
+    # O trem chega às 20h45 para o voo das 2h30; na volta, o voo pousa às 22h35 e o trem sai às 7h.
+    assert (ida["valor"], ida["minutos"], ida["espera"]) == (85, 329, 345)
+    assert (volta["valor"], volta["minutos"], volta["espera"], volta["como"]) == (85, 330, 505, "trem até BH")
+    # Custo ímpar: os trechos somam o total. Sem horário do trem, a espera não é inventada.
+    sem_horario = {"horas": 5.5, "trem": {k: v for k, v in COM_TREM["CNF"]["trem"].items() if "horario" not in k}}
+    onibus, _, _, trem = destinos.opcoes_trajeto(voo, sem_horario, 321)
+    assert [(t["valor"], t["minutos"], t["espera"]) for t in onibus["trechos"]] == [(160, 330, None), (161, 330, None)]
+    assert [(t["minutos"], t["espera"]) for t in trem["trechos"]] == [(None, None)] * 2
 
 
 def test_total_e_escolha_usam_onibus_nos_dois_sentidos(conexao):
@@ -171,13 +191,14 @@ def test_ficha_mostra_o_trem_fora_do_total(conexao, monkeypatch):
     so_o_do_trem = {**VOOS, "itineraries": VOOS["itineraries"][:1]}
     destinos.conferir(conexao, alvo, date(2026, 12, 27), lambda *_: so_o_do_trem)
     ultimo = destinos.listar(conexao)[2]["ultimo"]
-    assert (ultimo["terra"], ultimo["total"], ultimo["terra_como"]) == (320, 918, "ônibus até Confins")
-    assert ultimo["trem"] == {"trecho": "volta", "valor": 245, "como": "trem até BH"}
+    assert (ultimo["terra"], ultimo["total"]) == (320, 918)
+    assert [(o["nome"], o["valor"], o["no_total"]) for o in ultimo["trajetos"]] == [
+        ("Ônibus", 320, True), ("Trem na volta", 245, False)]
     # No dia seguinte aparece o voo mais barato de ônibus: o trem some e o aviso traz a mesma conta.
     aviso = destinos.conferir(conexao, alvo, date(2026, 12, 28), lambda *_: VOOS)
     assert "R$ 894 (passagem R$ 574 + ônibus até Confins R$ 320). Antes: R$ 918." in aviso["texto"]
     assert "894 reais" in aviso["fala"]
-    assert destinos.listar(conexao)[2]["ultimo"]["trem"] is None
+    assert [o["nome"] for o in destinos.listar(conexao)[2]["ultimo"]["trajetos"]] == ["Ônibus"]
 
 
 def _gravar_antigo(conexao, dia, preco, terra, volta="2027-02-17"):
@@ -213,7 +234,7 @@ def test_dia_de_onibus_ganha_so_o_horario_do_voo(conexao, monkeypatch):
     assert destinos.refazer_historico(conexao) == 0
     ultimo = destinos.listar(conexao)[2]["ultimo"]
     assert (ultimo["total"], ultimo["link"], ultimo["volta_chega"]) == (918, "antigo", "2027-02-17T22:35")
-    assert ultimo["trem"]["valor"] == 245
+    assert ultimo["trajetos"][1]["valor"] == 245
 
 
 def test_trem_das_origens_e_coerente():
