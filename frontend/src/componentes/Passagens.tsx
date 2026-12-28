@@ -4,7 +4,7 @@ import Folha from './Folha'
 import Miniatura, { CreditoFoto } from './Foto'
 
 const INFO = 'Vigia de preço\nO HERMES busca uma vez por dia a viagem mais barata para cada destino e avisa ' +
-  'quando sai um novo menor preço. O valor soma a passagem e o trajeto até o aeroporto.'
+  'quando sai um novo menor preço. O valor soma a passagem e o ônibus de ida e volta ao aeroporto.'
 
 type ChaveProps = { destino: Destino; aoAlternar: (destino: Destino) => void }
 
@@ -50,14 +50,35 @@ type FichaProps = ChaveProps & { aoFechar: () => void; planejar: { rotulo: strin
 
 export function FichaDestino({ destino, aoAlternar, aoFechar, planejar }: FichaProps) {
   const { ultimo, recorde } = destino
+  const trem = ultimo?.trem
+  const trecho = Math.round((ultimo?.terra ?? 0) / 2)
   return (
     <Folha titulo={destino.nome} aoFechar={aoFechar}>
       <div>
         {ultimo && (
           <>
             <div className="linha-ficha"><span>Passagem</span><strong>{reais(ultimo.preco)}</strong></div>
-            <div className="linha-ficha"><span>Até o aeroporto</span><strong>{reais(ultimo.terra)}</strong></div>
+            <div className="linha-ficha">
+              <span>
+                Ida e volta ao aeroporto
+                {ultimo.terra_como && (
+                  <span className="ajuda-titulo" title={`Ida e volta ao aeroporto\nEstimativa por pessoa: ${ultimo.terra_como}.`}>ⓘ</span>
+                )}
+                {ultimo.terra > 0 && <small className="estado">Ida {reais(trecho)} · Volta {reais(ultimo.terra - trecho)}</small>}
+              </span>
+              <strong>{reais(ultimo.terra)}</strong>
+            </div>
             <div className="linha-ficha total"><span>Total</span><strong>{reais(ultimo.total)}</strong></div>
+            {trem && (
+              <div className="linha-ficha">
+                <span>
+                  De trem na {trem.trecho}
+                  <span className="ajuda-titulo" title={`Trem na ${trem.trecho}\nIda e volta ao aeroporto por ${reais(trem.valor)} em vez de ${reais(ultimo.terra)}, fora do total. Trajeto: ${trem.como}. Confira o horário do trem.`}>ⓘ</span>
+                  <small className="estado">Com noite no aeroporto</small>
+                </span>
+                <span>{reais(trem.valor)}</span>
+              </div>
+            )}
             <div className="linha-ficha"><span>Saída</span><span className="estado">{ultimo.origem_nome}</span></div>
             <div className="linha-ficha"><span>Datas</span><span className="estado">{dataCurta(ultimo.ida)} a {dataCurta(ultimo.volta)}</span></div>
           </>

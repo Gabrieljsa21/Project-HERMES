@@ -114,6 +114,7 @@ def criar_app(
     paises = carregar_paises() if paises is None else paises
     conexao: sqlite3.Connection = banco.conectar(caminho_banco)
     banco.sincronizar_paises(conexao, paises)
+    destinos.refazer_historico(conexao)
     importacoes = Importacoes(conexao, paises)
 
     app = FastAPI(title="HERMES", version=__version__)

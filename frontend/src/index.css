@@ -2255,6 +2255,10 @@ button.colunas-voo:hover {
   overflow-wrap: break-word;    /* o rótulo não quebra no meio da palavra */
 }
 
+.linha-ficha small {
+  display: block;
+}
+
 .linha-ficha > .estado {
   text-align: right;
 }

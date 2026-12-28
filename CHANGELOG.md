@@ -4,6 +4,15 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.42.2] - 2026-12-28
+
+### Corrigido
+
+- **Custo até o aeroporto nas passagens vigiadas:** o total, a escolha do voo e o menor já visto contam ônibus na ida e na volta. Antes, o trem entrava na conta sem avisar que exigia uma noite no aeroporto.
+- **Trem como opção à parte:** a ficha do destino mostra o valor com o trem, fora do total, só quando o horário do voo combina.
+- **"Ida e volta ao aeroporto"** no lugar de "Até o aeroporto", com o valor de cada trecho.
+- **Histórico na mesma conta:** os dias gravados com o trem são refeitos com as buscas guardadas (esquema 23).
+
 ## [0.42.1] - 2026-12-27
 
 ### Corrigido
