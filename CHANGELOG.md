@@ -4,6 +4,21 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-28
+
+### Adicionado
+
+- **Mais fotos nos lugares:** quem chega sem foto é procurado na Wikimedia Commons, em segundo plano, com autor, licença e página da foto. Vale também para os lugares já gravados. Só entra foto do próprio lugar; na dúvida, ele continua sem.
+- **Mapa no cartão sem foto:** o espaço vazio mostra onde o lugar fica, no OpenStreetMap.
+
+### Alterado
+
+- **Cartões sem foto e sem descrição por último**, no deck e nas opções de cada pergunta. Nada some, e o que você já curtiu continua igual.
+
+### Corrigido
+
+- **"Editar" partido em duas linhas** no resumo da viagem, em tela de celular.
+
 ## [0.43.0] - 2026-12-28
 
 ### Adicionado

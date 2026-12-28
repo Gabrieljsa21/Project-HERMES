@@ -9,7 +9,7 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 | Atrações | Wikidata (**em uso** desde a 0.2.0) | OpenStreetMap / Overpass por região (**em uso** desde a 0.34.0); OpenTripMap (a fazer) | 1 |
 | Cidades e regiões | Wikidata (**em uso**) | - | 1 |
 | Resumos | Wikivoyage en e pt, resumido por IA (**em uso desde a 0.7.0**); Wikipedia pt, en, es, it, fr, de, nessa ordem (**em uso**) | Descrição curta do Wikidata (**em uso**) | 1 |
-| Fotos | Wikimedia Commons (**em uso**) | - | 1 |
+| Fotos | Wikimedia Commons: a do Wikidata e, sem ela, a busca de `hermes/fotos.py` (**em uso desde a 0.44.0**) | Mapa do OpenStreetMap no card sem foto (**em uso desde a 0.44.0**) | 1 |
 | Clima histórico | Open-Meteo Historical Weather API | - | 2 |
 | Eventos | Recorrentes: sugeridos pelo LLM e confirmados no Wikidata, com mês sugerido pelo LLM (**em uso desde a 0.7.0**); datas oficiais: páginas oficiais (ICS, RSS, extração com LLM) | Ticketmaster Discovery, Wikipedia/Wikivoyage | 1 e 2 |
 | Rotas | OSRM | OpenStreetMap | 3 |
@@ -36,7 +36,8 @@ Situação verificada em 2026-11-03. Antes de implementar um provedor, reconferi
 - **Wikidata:** fonte da chave persistente (`wikidata:Q...`) sempre que o lugar tiver QID. Licença CC0. O serviço SPARQL corta consultas longas (cerca de 60 s) e devolve 429 para consultas seguidas; ver a estratégia de três passos em [ARQUITETURA.md](ARQUITETURA.md#provedor-de-lugares-do-wikidata). A cobertura de gastronomia é fraca (3 lugares no Japão).
 - **OpenStreetMap / Nominatim:** confirma e localiza lugares que o Wikidata não tem (lojas, fliperamas, cafés). Licença ODbL; política de uso pede User-Agent identificável e no máximo 1 consulta por segundo. Não traz foto nem descrição; o card usa a frase do LLM marcada como gerada por IA. Não diz se o lugar continua aberto (o J-World Tokyo, fechado, ainda aparece).
 - **Wikipedia:** resumo de 3 frases (`prop=extracts`), CC BY-SA 4.0, com o link do artigo nos créditos do card. No Japão (2026-11-03): 227 resumos em português, 406 em inglês, 8 em espanhol, francês, italiano ou alemão, 2 pela descrição curta do Wikidata e 1 lugar sem texto em fonte aberta nenhuma.
-- **Wikimedia Commons:** guardar autor e licença de cada imagem em `imagem`/`fonte`. Algumas licenças exigem atribuição e compartilhamento pela mesma licença.
+- **Wikimedia Commons:** guardar autor e licença de cada imagem em `imagem`/`fonte`. Algumas licenças exigem atribuição e compartilhamento pela mesma licença. A busca responde 200 com `cirrussearch-too-busy-error` no corpo quando está ocupada (metade das consultas por frase em 2026-12-28; `intitle:` quase nunca), e `intitle:"A" OR intitle:"B"` devolve zero sem avisar. Uma consulta por vez, com pausa de 1 s.
+- **OpenStreetMap / quadros do mapa (`tile.openstreetmap.org`):** só os que cobrem o card aberto, sem baixar em lote, com "© OpenStreetMap" sempre à vista, como pede a política de uso.
 - **Wikivoyage:** licença CC BY-SA 4.0. A atribuição aparece nos cards desde a Fase 1. Desde a 0.7.0 é a primeira fonte de texto: o artigo em inglês (bem mais completo que o em português) dá a introdução e as seções See, Do, Climb, Buy e de temporada, e o LLM resume. Cobre 47 dos 666 lugares do Japão, quase todos destinos (bairros, montanhas, parques, lagos). As seções de hospedagem por cidade já trazem faixas econômica, média e confortável.
 - **Open-Meteo:** usar a **Historical Weather API** (reanálise desde 1940) para médias por mês. A Climate API é outra coisa (projeções de longo prazo).
 - **Ticketmaster Discovery:** chave gratuita, cota padrão de 5.000 chamadas por dia. Cobre shows, esportes e grandes eventos, mas não festivais tradicionais locais. Fica como complementar.

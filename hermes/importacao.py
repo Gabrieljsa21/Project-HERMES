@@ -53,8 +53,20 @@ class Importacoes:
 
     def iniciar(self, pais: str) -> bool:
         """Importação do catálogo do país."""
-        return self._iniciar(pais, lambda progresso: importar_pais(self.conexao, pais, self.paises[pais], progresso),
-                             "Catálogo atualizado")
+        def trabalho(progresso):
+            resultado = importar_pais(self.conexao, pais, self.paises[pais], progresso)
+            self.completar_fotos(pais)
+            return resultado
+
+        return self._iniciar(pais, trabalho, "Catálogo atualizado")
+
+    def completar_fotos(self, pais: str) -> bool:
+        """Foto da Commons para os lugares do país que não têm. Leva minutos (uma consulta por vez),
+        por isso é tarefa à parte: a importação termina sem esperar por ela."""
+        from hermes import fotos
+        return self._iniciar(f"{pais}/fotos",
+                             lambda progresso: {"fotos": fotos.completar(self.conexao, pais, progresso)},
+                             "Fotos conferidas")
 
     def conferir_edicoes(self, viagem_id: int, pais: str) -> bool:
         """Datas e local da próxima edição dos eventos curtidos da viagem (pesquisa na web)."""
@@ -75,10 +87,13 @@ class Importacoes:
     def conferir_osm(self, viagem_id: int, pais: str) -> bool:
         """Lugares do OpenStreetMap em volta de cada base da viagem (Overpass), completados pelo Wikidata."""
         from hermes import osm
-        return self._iniciar(f"viagem/{viagem_id}/osm",
-                             lambda progresso: {"gravados": osm.importar_regiao(
-                                 self.conexao, viagem_id, progresso, config_pais=self.paises.get(pais))},
-                             "Lugares do OpenStreetMap importados")
+
+        def trabalho(progresso):
+            gravados = osm.importar_regiao(self.conexao, viagem_id, progresso, config_pais=self.paises.get(pais))
+            self.completar_fotos(pais)
+            return {"gravados": gravados}
+
+        return self._iniciar(f"viagem/{viagem_id}/osm", trabalho, "Lugares do OpenStreetMap importados")
 
     def pesquisar_temas(self, pais: str) -> bool:
         """Pesquisa dos principais pontos e dos temas de interesse que faltam no país."""

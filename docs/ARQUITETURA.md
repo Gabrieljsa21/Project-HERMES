@@ -157,6 +157,7 @@ Determinístico, sem LLM.
 
 - **Peso por categoria**, 1,0 de partida; a pergunta inicial põe 1,6 nas escolhidas. Ajustes por reação: curtir +0,25, talvez +0,10, já conheço +0,10, descartar -0,15, abrir detalhes +0,05 (uma vez por card e viagem). Limites 0,2 a 3,0. Trocar de reação aplica a diferença; desfazer aplica o inverso.
 - **Nota do card:** peso da categoria × (0,35 + 0,65 × popularidade normalizada em log), com desconto para card sem foto (×0,85) ou sem resumo (×0,9). Popularidade = número de artigos da Wikipedia sobre o lugar (sitelinks).
+- **Vazios por último (0.44.0):** `vazio` marca o card sem foto e sem descrição que ajude (a curta do Wikidata que só repete tipo e cidade conta como nenhuma). Eles vêm depois de todos os outros no deck, no ranking do tipo e entre as perguntas.
 - **Variedade:** cada card da mesma categoria já escolhido no lote (ou nas 4 últimas reações) multiplica a nota por 0,8; repetir a categoria do card anterior, por 0,7.
 - **Exploração:** a cada 5 cards, o lugar mais famoso da categoria de menor peso, marcado como `exploracao`. Com filtro de categoria ou busca, não há exploração nem penalidade de sequência.
 
@@ -228,6 +229,16 @@ O corte de `minimo_sitelinks` (6 artigos no Japão) deixa de fora o museu pequen
 - Quem tem a tag `wikidata` (167 de 168 em Tóquio) passa pela mesma montagem do catálogo (`detalhar`): nome em português ou inglês, resumo da Wikipedia, foto do Commons com autoria, cidade e região. A chave, a categoria, o tipo, a popularidade e o ponto continuam os do OSM (`completar_pelo_wikidata`). Depois de gravar, roda uma rodada da tradução. Reimportar a região atualiza os mesmos lugares (`novos` não descarta o próprio lugar já gravado).
 - Popularidade 1 com artigo e 0,3 sem (os do Wikidata têm a contagem de artigos), por isso entram no fim do deck. Até `MAXIMO_POR_BASE` (200), os com artigo primeiro e, em cada faixa, um de cada etiqueta por vez.
 - Grava por `catalogo.gravar_lugares` com fonte `openstreetmap` (ODbL) e marca `viagem.osm_em` (esquema 20). Resposta com erro em `remark` levanta `ErroOverpass` e não marca a data.
+
+## Fotos da Commons (`hermes/fotos.py`)
+
+Lugar sem `P18` no Wikidata chegava sem foto: 74 dos 128 a até 150 km de Florianópolis. `fotos.completar` procura a de cada um, do caminho mais certo para o menos certo: o que o lugar aponta (etiquetas `image` e `wikimedia_commons`, `P18`, `P373` e imagem do artigo da Wikipedia); a categoria da Commons com o nome dele; arquivos com o nome no título (`intitle:`; nome com 50 arquivos ou mais usa a posição e a cidade).
+
+- **O que recusa (`avaliar`):** arquivo sem o nome no título; a mais de 3 km; sem posição e sem citar a cidade; mapa, logotipo, placa; "Rua do...", "Restaurante ao lado do..."; sem licença; e o que a Commons põe na categoria de outro lugar do catálogo por perto (uma foto do Mercado Público de Florianópolis se chama "Casa da Alfândega"). Em arquivo da categoria do lugar basta uma palavra própria do nome no título: a do parque também tem o pombo fotografado lá. Nome só de palavras comuns ("mirante leste", "Ecomuseu") não é procurado. A imagem do artigo da Wikipedia precisa citar o lugar no título, na descrição ou nas categorias: o artigo de um parque nacional abria com um gato-do-mato, e o de vários bairros, com o mapa do bairro.
+- **Medida em 2026-12-28:** 22 dos 74 ganharam foto, todas conferidas a olho. Os outros são quase todos mirantes e museus pequenos sem arquivo na Commons.
+- **Gravação:** `imagem` com fonte `commons-busca`, confiança média e a evidência em `fonte.trecho`. `_gravar_lugar` só apaga essa foto quando o provedor traz uma. `busca_foto` (esquema 24) guarda quem já foi procurado, por 60 dias; sem resposta da Commons, o lugar volta à fila uma hora depois.
+- **Quando roda:** tarefa `<país>/fotos`, depois da importação do país ou da região, e no laço da vigia (`vigia.completar_fotos`), fora de `POST /api/vigia`, que a GAIA espera responder. Uma rodada por vez no processo.
+- **Mapa no card sem foto (`MapaLocal.tsx`):** quadros do OpenStreetMap montados à mão, sem biblioteca: é uma imagem parada com alfinete, e o Leaflet só se paga quando houver mapa de arrastar.
 
 ## Fluxo de extração de eventos (Fase 2)
 

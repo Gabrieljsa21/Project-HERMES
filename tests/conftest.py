@@ -27,3 +27,9 @@ def catalogo(conexao):
     conexao.execute("INSERT INTO viagem (id, pais, nome, criado_em) VALUES (1, 'JP', 'Teste', '2026-11-03')")
     conexao.commit()
     return conexao
+
+
+@pytest.fixture(autouse=True)
+def commons_sem_rede(monkeypatch):
+    """Importação e vigia completam as fotos no fim: nos testes, sem consultar a Commons."""
+    monkeypatch.setattr("hermes.fotos.procurar", lambda lugares, progresso=None: ({}, set()))

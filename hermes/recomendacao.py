@@ -17,6 +17,7 @@ O deck tem dois tipos de card:
 """
 
 import math
+import re
 import sqlite3
 import unicodedata
 from datetime import datetime
@@ -212,6 +213,16 @@ WHERE a.pais = :pais AND a.oculto IS NULL
 """
 
 
+# "Museu em Florianópolis, Santa Catarina.": a descrição curta do Wikidata que só repete tipo e cidade.
+_SO_TIPO_E_LUGAR = re.compile(r"(?:\w+ ){1,4}(?:em|no|na|nos|nas|in|at) [A-ZÀ-Þ][^.;]{0,60}\.?")
+
+
+def _descricao_vazia(texto: str | None, provedor: str | None) -> bool:
+    """Sem descrição, ou com uma que não diz nada além do tipo e da cidade."""
+    return not texto or ((provedor or "").startswith("wikidata-descricao")
+                         and _SO_TIPO_E_LUGAR.fullmatch(texto.strip()) is not None)
+
+
 def _cortar(texto: str | None) -> str | None:
     """Texto original longo (guia do Wikivoyage ainda sem resumo) até a última frase que cabe."""
     if not texto or len(texto) <= TAMANHO_MAXIMO_ORIGINAL:
@@ -252,6 +263,8 @@ def _card(linha: sqlite3.Row) -> dict:
                              "licenca": dados["descricao_licenca"]} if dados["descricao_provedor"] else None),
         "imagem": ({"url": dados["imagem_url"], "autor": dados["imagem_autor"], "licenca": dados["imagem_licenca"],
                     "pagina": dados["imagem_pagina"]} if dados["imagem_url"] else None),
+        # Sem foto e sem texto que ajude a decidir: fica por último no deck e no ranking.
+        "vazio": not dados["imagem_url"] and _descricao_vazia(dados["descricao"], dados["descricao_provedor"]),
     }
 
 
@@ -418,7 +431,8 @@ def individuais(cards: list[dict], temas_de_interesse: set[str]) -> set[str]:
 
 def ranking_tipo(cards: list[dict], pergunta: str, raio_km: int | None) -> list[dict]:
     """Lugares da pergunta (um tipo ou um grupo de tipos) na região, do melhor
-    para o pior: fama e proximidade da cidade base, mais o bônus do omikuji clássico."""
+    para o pior: fama e proximidade da cidade base, mais o bônus do omikuji clássico. Sem foto e
+    sem descrição, por último."""
     tipos = tipos_da_pergunta(pergunta)
     do_tipo = [c for c in cards if c["tipo"] in tipos]
     if not do_tipo:
@@ -441,7 +455,7 @@ def ranking_tipo(cards: list[dict], pergunta: str, raio_km: int | None) -> list[
         return 1 + round(4 * (math.log1p(c["popularidade"]) - menor) / (maior - menor))
 
     return [{**c, "escolhido": c["reacao"] == "curtir", "fama_estrelas": estrelas(c)}
-            for c in sorted(do_tipo, key=nota, reverse=True)]
+            for c in sorted(do_tipo, key=lambda c: (not c.get("vazio"), nota(c)), reverse=True)]
 
 
 def respostas_tipo(conexao: sqlite3.Connection, viagem_id: int) -> dict[str, dict]:
@@ -479,6 +493,7 @@ def _card_tipo(pergunta: str, ranking: list[dict], perfil: dict[str, float], con
         "opcoes": [{campo: c[campo] for campo in ("chave", "nome", "cidade", "distancia_km", "imagem")}
                    for c in ranking[:OPCOES_NA_PREVIA]],
         "nota": perfil[melhor["categoria"]] * math.log1p(melhor["popularidade"]),
+        "vazio": melhor["vazio"],   # o ranking põe os vazios no fim: se o primeiro é, todos são
     }
 
 
@@ -541,7 +556,8 @@ def desfazer_tipo(conexao: sqlite3.Connection, viagem_id: int, tipo: str) -> boo
 def montar_deck(conexao: sqlite3.Connection, viagem_id: int, quantidade: int = 8,
                 categoria: str | None = None, busca: str | None = None,
                 excluir: frozenset[str] = frozenset()) -> list[dict]:
-    """Próximos cards do deck, já na ordem de exibição: primeiro as perguntas de tipo, depois os lugares."""
+    """Próximos cards do deck, já na ordem de exibição: primeiro as perguntas de tipo, depois os lugares.
+    Quem não tem foto nem descrição vem depois de todos os outros."""
     todos = listar_cards(conexao, viagem_id)
     cards_proprios = individuais(todos, interesses(conexao))
     candidatos = [c for c in todos if c["chave"] in cards_proprios and c["reacao"] is None
@@ -569,7 +585,8 @@ def montar_deck(conexao: sqlite3.Connection, viagem_id: int, quantidade: int = 8
 
     lugares = _ordenar_lugares(conexao, viagem_id, candidatos, perfil, quantidade, bool(categoria or busca),
                                interesses(conexao))
-    return (cards_pergunta + lugares)[:quantidade]
+    # `sorted` é estável: dentro de cada metade, a ordem continua a mesma.
+    return sorted(cards_pergunta + lugares, key=lambda c: c["vazio"])[:quantidade]
 
 
 def _ordenar_lugares(conexao: sqlite3.Connection, viagem_id: int, candidatos: list[dict],
@@ -596,9 +613,13 @@ def _ordenar_lugares(conexao: sqlite3.Connection, viagem_id: int, candidatos: li
     contagem = {c: recentes.count(c) for c in CATEGORIAS}
     anterior = recentes[0] if recentes else None
     escolhidos: list[dict] = []
-    restantes = sorted(candidatos, key=nota_base, reverse=True)
+    ordenados = sorted(candidatos, key=nota_base, reverse=True)
+    restantes = [c for c in ordenados if not c["vazio"]]
+    vazios = [c for c in ordenados if c["vazio"]]
 
-    while restantes and len(escolhidos) < quantidade:
+    while (restantes or vazios) and len(escolhidos) < quantidade:
+        if not restantes:
+            restantes, vazios = vazios, []
         posicao = len(escolhidos) + 1
         if not filtrado and posicao % INTERVALO_EXPLORACAO == 0:
             disponiveis = {c["categoria"] for c in restantes}
