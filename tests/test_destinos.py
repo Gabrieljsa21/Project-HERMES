@@ -1,6 +1,7 @@
 """Destinos vigiados sem data: busca por origem na janela de 1 a 6 meses, custo total com o
 trajeto até o aeroporto, recorde e aviso para o Discord."""
 
+import json
 import sqlite3
 from datetime import date
 
@@ -108,7 +109,7 @@ def test_migracao_deixa_aviso_sem_viagem(tmp_path):
     assert vigia.avisar(conexao, None, "preco", "d1", "Novo", alvo_id=1)
     assert not vigia.avisar(conexao, None, "preco", "d1", "Novo", alvo_id=1)       # repetido: não
     assert {a["texto"] for a in vigia.avisos(conexao)} == {"Antigo", "Novo"}
-    assert {l["name"] for l in conexao.execute("PRAGMA table_info(preco_alvo)")} >= {"terra", "total"}
+    assert {l["name"] for l in conexao.execute("PRAGMA table_info(preco_alvo)")} >= {"terra", "total", "ida_sai", "volta_chega"}
     conexao.close()
     assert sqlite3.connect(caminho).execute("PRAGMA foreign_key_check").fetchall() == []
 
@@ -128,37 +129,91 @@ def test_migracao_17_preenche_o_total(tmp_path):
     assert tuple(linha) == (341, 0, 341)
 
 
-def test_trem_ate_bh_so_quando_o_horario_do_voo_combina():
-    dados = {"nome": "BH (Confins)", "ida_volta": 320, "como": "ônibus até Confins",
-             "trem": {"por_trecho": 85, "como": "trem até BH", "ida_voo_entre": ["23:45", "06:00"],
-                      "volta_chega_entre": ["22:00", "05:00"]}}
-    trajeto = destinos._trajeto  # noqa: SLF001
-    # Voo de dia: o trem (que chega a BH às 20h45 e sai às 7h) não serve, fica o ônibus.
-    assert trajeto({"ida_sai": "2027-01-14T10:00", "volta_chega": "2027-01-20T15:00"}, dados) == (320, "ônibus até Confins")
-    # Voo de madrugada nos dois sentidos: trem nos dois.
-    assert trajeto({"ida_sai": "2027-01-15T02:30", "volta_chega": "2027-01-20T23:10"}, dados) == (170, "trem até BH")
-    # Só a ida combina: trem na ida, ônibus na volta.
-    assert trajeto({"ida_sai": "2027-01-14T23:50", "volta_chega": "2027-01-20T12:00"}, dados) == (
-        245, "trem até BH na ida, ônibus na outra")
-    # Origem sem trem e voo sem horário: o ônibus de sempre.
-    assert trajeto({}, dados) == (320, "ônibus até Confins")
-    assert trajeto({"ida_sai": "2027-01-15T02:30"}, {"ida_volta": 0}) == (0, None)
+COM_TREM = {"CNF": {"nome": "Confins", "ida_volta": 320, "como": "ônibus até Confins",
+                    "trem": {"por_trecho": 85, "como": "trem até BH", "ida_voo_entre": ["23:45", "06:00"],
+                             "volta_chega_entre": ["22:00", "05:00"]}}}
 
 
-def test_escolhe_o_voo_mais_barato_no_total_com_o_trem(conexao):
-    def buscar(url, ferramenta, argumentos):
-        return {"currency": "BRL", "itineraries": [
-            {"price": 500, "outbound": {"route": ["CNF", "CGH"], "departureTime": "2027-01-14T10:00"},
-             "inbound": {"route": ["CGH", "CNF"], "departureTime": "2027-01-16T12:00", "arrivalTime": "2027-01-16T13:30"}},
-            {"price": 560, "outbound": {"route": ["CNF", "CGH"], "departureTime": "2027-01-15T01:00"},
-             "inbound": {"route": ["CGH", "CNF"], "departureTime": "2027-01-16T21:30", "arrivalTime": "2027-01-16T23:00"}}]}
-    origens = {"CNF": {"nome": "BH (Confins)", "ida_volta": 320, "como": "ônibus",
-                       "trem": {"por_trecho": 85, "como": "trem", "ida_voo_entre": ["23:45", "06:00"],
-                                "volta_chega_entre": ["22:00", "05:00"]}}}
-    alvo = {"origens": "CNF", "destino": "SAO", "dias_de": 30, "dias_ate": 60, "noites_min": 2, "noites_max": 5}
-    achado = destinos.buscar_menor(conexao, alvo, date(2026, 11, 27), buscar, origens)
-    # A passagem de madrugada é R$ 60 mais cara, mas o trem economiza R$ 150: 560 + 170 < 500 + 320.
-    assert (achado["preco"], achado["terra"], achado["total"], achado["terra_como"]) == (560, 170, 730, "trem")
+def _voo(preco, ida_sai, volta_chega, link=None):
+    return {"price": preco, "bookingUrl": link,
+            "outbound": {"route": ["CNF", "FLN"], "departureTime": ida_sai},
+            "inbound": {"route": ["FLN", "CNF"], "departureTime": f"{volta_chega[:10]}T12:00", "arrivalTime": volta_chega}}
+
+
+# O de R$ 598 chega na hora do trem (598 + 245 = 843); o de R$ 574 é o menor com ônibus (894 contra 918).
+VOOS = {"currency": "BRL", "itineraries": [_voo(598, "2027-02-15T17:20", "2027-02-17T22:35", "https://kiwi/trem"),
+                                           _voo(574, "2027-02-15T17:20", "2027-02-17T20:05", "https://kiwi/onibus")]}
+
+
+def test_opcao_de_trem_so_quando_o_horario_do_voo_combina():
+    def opcao(ida_sai, volta_chega, dados=COM_TREM["CNF"]):
+        return destinos.opcao_trem({"ida_sai": ida_sai, "volta_chega": volta_chega}, dados, 320)
+    # Voo de dia: o trem não serve.
+    assert opcao("2027-01-14T10:00", "2027-01-20T15:00") is None
+    assert opcao("2027-01-15T02:30", "2027-01-20T23:10") == {"trecho": "ida e volta", "valor": 170, "como": "trem até BH"}
+    assert opcao("2027-01-14T23:50", "2027-01-20T12:00") == {"trecho": "ida", "valor": 245, "como": "trem até BH"}
+    assert opcao("2027-01-14T10:00", "2027-01-20T22:35") == {"trecho": "volta", "valor": 245, "como": "trem até BH"}
+    # Voo sem horário e origem sem trem.
+    assert opcao(None, None) is None
+    assert opcao("2027-01-15T02:30", "2027-01-20T23:10", {"ida_volta": 320}) is None
+
+
+def test_total_e_escolha_usam_onibus_nos_dois_sentidos(conexao):
+    alvo = {"origens": "CNF", "destino": "FLN", "dias_de": 30, "dias_ate": 180, "noites_min": 2, "noites_max": 5}
+    achado = destinos.buscar_menor(conexao, alvo, date(2026, 12, 28), lambda *_: VOOS, COM_TREM)
+    assert (achado["preco"], achado["terra"], achado["total"]) == (574, 320, 894)
+    assert achado["terra_como"] == "ônibus até Confins"
+
+
+def test_ficha_mostra_o_trem_fora_do_total(conexao, monkeypatch):
+    monkeypatch.setattr(destinos, "carregar_origens", lambda: COM_TREM)
+    alvo = {**destinos.listar(conexao)[2], "origens": "CNF"}
+    so_o_do_trem = {**VOOS, "itineraries": VOOS["itineraries"][:1]}
+    destinos.conferir(conexao, alvo, date(2026, 12, 27), lambda *_: so_o_do_trem)
+    ultimo = destinos.listar(conexao)[2]["ultimo"]
+    assert (ultimo["terra"], ultimo["total"], ultimo["terra_como"]) == (320, 918, "ônibus até Confins")
+    assert ultimo["trem"] == {"trecho": "volta", "valor": 245, "como": "trem até BH"}
+    # No dia seguinte aparece o voo mais barato de ônibus: o trem some e o aviso traz a mesma conta.
+    aviso = destinos.conferir(conexao, alvo, date(2026, 12, 28), lambda *_: VOOS)
+    assert "R$ 894 (passagem R$ 574 + ônibus até Confins R$ 320). Antes: R$ 918." in aviso["texto"]
+    assert "894 reais" in aviso["fala"]
+    assert destinos.listar(conexao)[2]["ultimo"]["trem"] is None
+
+
+def _gravar_antigo(conexao, dia, preco, terra, volta="2027-02-17"):
+    conexao.execute("INSERT INTO preco_alvo (alvo_id, dia, preco, terra, total, link, origem, ida, volta) "
+                    "VALUES (3, ?, ?, ?, ?, 'antigo', 'CNF', '2027-02-15', ?)", (dia, preco, terra, preco + terra, volta))
+
+
+def test_historico_antigo_passa_para_a_conta_de_onibus(conexao, monkeypatch):
+    monkeypatch.setattr(destinos, "carregar_origens", lambda: COM_TREM)
+    alvo = destinos.listar(conexao)[2]
+    chave = destinos._consulta(alvo, "CNF", date(2026, 12, 28))[1]  # noqa: SLF001
+    conexao.execute("INSERT INTO cotacao (chave, resposta, consultado_em) VALUES (?, ?, '2026-12-28T00:06:12')",
+                    (chave, json.dumps(VOOS)))
+    _gravar_antigo(conexao, "2026-12-25", 700, 320)    # já era de ônibus: fica
+    _gravar_antigo(conexao, "2026-12-26", 600, 170)    # trem nos dois sentidos, sem a busca guardada
+    _gravar_antigo(conexao, "2026-12-28", 598, 245)    # com a busca guardada: escolhe de novo
+    assert destinos.refazer_historico(conexao) == 2
+    dias = [tuple(l) for l in conexao.execute("SELECT dia, preco, terra, total, link, volta_chega FROM preco_alvo ORDER BY dia")]
+    assert dias == [("2026-12-25", 700, 320, 1020, "antigo", None), ("2026-12-26", 600, 320, 920, "antigo", None),
+                    ("2026-12-28", 574, 320, 894, "https://kiwi/onibus", "2027-02-17T20:05")]
+    assert destinos.listar(conexao)[2]["recorde"]["total"] == 894
+    # Repetir (a cada vez que o servidor sobe) não muda nada.
+    assert destinos.refazer_historico(conexao) == 0
+    assert [tuple(l) for l in conexao.execute(
+        "SELECT dia, preco, terra, total, link, volta_chega FROM preco_alvo ORDER BY dia")] == dias
+
+
+def test_dia_de_onibus_ganha_so_o_horario_do_voo(conexao, monkeypatch):
+    monkeypatch.setattr(destinos, "carregar_origens", lambda: COM_TREM)
+    chave = destinos._consulta(destinos.listar(conexao)[2], "CNF", date(2026, 12, 28))[1]  # noqa: SLF001
+    conexao.execute("INSERT INTO cotacao (chave, resposta, consultado_em) VALUES (?, ?, 'h')", (chave, json.dumps(VOOS)))
+    _gravar_antigo(conexao, "2026-12-28", 598, 320)
+    assert destinos.refazer_historico(conexao) == 0
+    ultimo = destinos.listar(conexao)[2]["ultimo"]
+    assert (ultimo["total"], ultimo["link"], ultimo["volta_chega"]) == (918, "antigo", "2027-02-17T22:35")
+    assert ultimo["trem"]["valor"] == 245
 
 
 def test_trem_das_origens_e_coerente():
