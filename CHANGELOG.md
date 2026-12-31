@@ -4,6 +4,11 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-31
+
+### Segurança
+- Ferramentas que compilam a tela (vite, cross-spawn, js-yaml e outras) atualizadas para versões sem falha conhecida. Nada muda no programa instalado.
+
 ## [0.44.1] - 2026-12-31
 
 ### Segurança
