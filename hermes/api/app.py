@@ -6,7 +6,6 @@ GAIA via WebEngine: o FastAPI entrega `frontend/dist` na raiz e a API em `/api`.
 
 import json
 import logging
-import socket
 import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -16,10 +15,11 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hermes import (__version__, antes, banco, cotacoes, destinos, edicoes, exportar, llm, osm, planejar, pratico, quando,
+from hermes import (__version__, antes, banco, celular, cotacoes, destinos, edicoes, exportar, llm, osm, planejar, pratico, quando,
                     recomendacao, roteiro, temas, vigia)
 from hermes.categorias import CATEGORIAS
 from hermes.config import CAMINHO_BANCO, PASTA_FRONTEND, PORTA, carregar_paises
+from hermes.guarda_local import GuardaASGI
 from hermes.importacao import Importacoes
 from hermes.provedores import provedores_registrados
 from hermes.tipos import DETALHES_TEMA, GRUPOS_TEMA, TEMAS, perguntas, texto_da_pergunta
@@ -118,6 +118,7 @@ def criar_app(
     importacoes = Importacoes(conexao, paises)
 
     app = FastAPI(title="HERMES", version=__version__)
+    app.add_middleware(GuardaASGI, hosts=celular.hosts)   # página de fora não lê nem comanda o servidor
     app.state.conexao = conexao
     app.state.importacoes = importacoes
     app.state.paises = paises
@@ -178,7 +179,7 @@ def criar_app(
     @app.post("/api/encerrar")
     def encerrar(pedido: Request):
         """Desliga o servidor do jeito limpo (o reinício usa esta rota em vez de matar o processo).
-        Só da própria máquina: o servidor escuta na rede de casa por causa do celular."""
+        Só da própria máquina: o celular também alcança o servidor, pelo Tailscale."""
         if pedido.client is None or pedido.client.host not in ("127.0.0.1", "::1", "localhost"):
             raise HTTPException(403, "Só da própria máquina")
         desligar = getattr(app.state, "encerrar", None)
@@ -190,14 +191,9 @@ def criar_app(
 
     @app.get("/api/endereco")
     def endereco():
-        """Endereço do HERMES na rede local, para abrir no celular (mesmo Wi-Fi)."""
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sonda:
-                sonda.connect(("10.255.255.255", 1))      # não envia nada: só descobre a interface de saída
-                ip = sonda.getsockname()[0]
-        except OSError:
-            return {"url": None}
-        return {"url": None if ip.startswith("127.") else f"http://{ip}:{PORTA}"}
+        """Endereço do HERMES para abrir no celular, pelo Tailscale; null com ele desligado."""
+        ip = celular.ip_atual()
+        return {"url": f"http://{ip}:{PORTA}" if ip else None}
 
     @app.get("/api/avisos")
     def listar_avisos(viagem: int | None = None):

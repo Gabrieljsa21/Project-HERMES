@@ -190,7 +190,7 @@ def test_api_tipos_e_temas(tmp_path, monkeypatch):
     from conftest import PAISES
     from hermes.api import criar_app
 
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     cliente.post("/api/paises/JP/importar")
     for _ in range(50):
         if cliente.get("/api/paises/JP/importacao").json()["situacao"] != "importando":
@@ -237,7 +237,7 @@ def test_api_lista_temas_com_grupo(tmp_path):
     from conftest import PAISES
     from hermes.api import criar_app
 
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     lista = cliente.get("/api/temas").json()
     assert len(lista) == 19
     assert {t["grupo_nome"] for t in lista} == {"Cultura pop", "Comida e noite", "Cultura, arte e história",

@@ -52,7 +52,7 @@ def test_duas_bases_dividem_os_dias_e_os_lugares(catalogo):
 
 
 def test_api_grava_bases_e_recusa_dias_demais(tmp_path):
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     cliente.post("/api/paises/JP/importar")
     for _ in range(50):
         if cliente.get("/api/paises/JP/importacao").json()["situacao"] != "importando":
@@ -222,11 +222,11 @@ def test_vigia_avisa_prazo_uma_vez_e_queda_de_preco(catalogo):
 def test_rota_da_vigia_roda_uma_vez_por_dia(tmp_path, monkeypatch):
     rodadas = []
     monkeypatch.setattr(vigia, "rodar", lambda conexao, paises: rodadas.append(1) or [])
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     assert cliente.post("/api/vigia").json() == [] and cliente.post("/api/vigia").json() == []
     assert len(rodadas) == 1
     # O dia fica no banco: o servidor reiniciado não roda de novo.
-    reiniciado = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    reiniciado = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     assert reiniciado.post("/api/vigia").json() == [] and len(rodadas) == 1
 
 
@@ -234,8 +234,8 @@ def test_encerrar_so_da_propria_maquina(tmp_path):
     app = criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend")
     pedidos = []
     app.state.encerrar = lambda: pedidos.append(1)
-    assert TestClient(app).post("/api/encerrar").status_code == 403      # o TestClient vem de "testclient"
-    assert TestClient(app, client=("127.0.0.1", 50000)).post("/api/encerrar").json() == {"ok": True}
+    assert TestClient(app, base_url="http://127.0.0.1").post("/api/encerrar").status_code == 403      # o TestClient vem de "testclient"
+    assert TestClient(app, client=("127.0.0.1", 50000), base_url="http://127.0.0.1").post("/api/encerrar").json() == {"ok": True}
     assert pedidos == [1]
 
 
@@ -348,7 +348,7 @@ def test_exporta_calendario_mapa_e_pagina(catalogo):
 def test_exportar_html_baixa_e_janela_sobe_o_servidor(tmp_path, monkeypatch):
     from hermes import janela
 
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Uma"}).json()
     resposta = cliente.get(f"/api/viagens/{viagem['id']}/exportar/html")
     assert resposta.headers["content-disposition"].startswith("attachment") and resposta.text.startswith("<!doctype")
@@ -363,7 +363,7 @@ def test_exportar_html_baixa_e_janela_sobe_o_servidor(tmp_path, monkeypatch):
 
 def test_exportar_pdf_pelo_edge(tmp_path, monkeypatch):
     """O Edge é trocado por um falso: a suíte não depende dele nem espera por ele."""
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     viagem = cliente.post("/api/viagens", json={"pais": "JP", "nome": "Uma"}).json()
     rota, comandos = f"/api/viagens/{viagem['id']}/exportar/pdf", []
 

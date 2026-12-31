@@ -35,7 +35,7 @@ O `iniciar_hermes.bat` faz a compilação do frontend sozinho na primeira vez.
 
 Variáveis opcionais (no ambiente ou num `.env` na raiz):
 
-- `HERMES_PORTA` (padrão `8790`), `HERMES_HOST` (padrão `0.0.0.0`) e `HERMES_DADOS` (pasta do banco, padrão `data/`).
+- `HERMES_PORTA` (padrão `8790`), `HERMES_HOST` (padrão `127.0.0.1`) e `HERMES_DADOS` (pasta do banco, padrão `data/`).
 - `HERMES_GROQ_API_KEY`: conta do Groq só do HERMES, para traduzir sem tocar nas contas da GAIA. Sem ela, usa as contas extras da GAIA (`GROQ_API_KEY_LLM_EXTRAS`, lidas do `.env` da GAIA em `PROJETO_GAIA_DIR`); nunca a conta principal.
 - `HERMES_MODELO_TRADUCAO` (padrão `openai/gpt-oss-120b`) e `HERMES_TRADUCOES_POR_RODADA` (padrão `120`).
 
@@ -47,7 +47,7 @@ Dados do usuário ficam em `data/`, fora do git. O custo de casa até cada aerop
 iniciar_hermes.bat
 ```
 
-O script abre a janela do HERMES, que sobe o servidor em `http://localhost:8790`. Pelo celular, na mesma rede, use o IP do PC na porta `8790`.
+O script abre a janela do HERMES, que sobe o servidor em `http://localhost:8790`. Pelo celular, com o Tailscale ligado nos dois, use o endereço que aparece no fim do Roteiro.
 
 Desenvolvimento:
 

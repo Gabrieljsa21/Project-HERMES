@@ -4,6 +4,15 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.44.1] - 2026-12-31
+
+### Segurança
+- **Só a janela do programa usa o servidor local:** um pedido vindo de outra página aberta no navegador, ou com outro endereço no cabeçalho, agora é recusado (403).
+- **Celular só pela Tailscale:** o HERMES escuta no próprio PC e no endereço da Tailscale. Antes atendia qualquer rede em que o PC estivesse. O botão do celular mostra o endereço certo, ou avisa que a Tailscale está desligada.
+
+### Interno
+- Componente `guarda-local` v1 da GAIA (`hermes/guarda_local.py`), com teste.
+
 ## [0.44.0] - 2026-12-28
 
 ### Adicionado

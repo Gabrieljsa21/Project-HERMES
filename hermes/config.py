@@ -22,7 +22,8 @@ CAMINHO_CAMBIO = PASTA_DADOS / "cambio.json"
 CAMINHO_CAMBIO_PADRAO = RAIZ / "config" / "cambio.json"
 PASTA_FRONTEND = RAIZ / "frontend" / "dist"
 
-HOST = os.environ.get("HERMES_HOST", "0.0.0.0")
+# Só este PC; o celular chega pelo IP do Tailscale (`celular.py`). `0.0.0.0` abriria as viagens à rede inteira.
+HOST = os.environ.get("HERMES_HOST", "127.0.0.1")
 PORTA = int(os.environ.get("HERMES_PORTA", "8790"))
 
 

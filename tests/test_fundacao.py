@@ -91,7 +91,7 @@ def test_evento_rejeita_estado_invalido(conexao):
 
 
 def test_api_fluxo_completo(tmp_path):
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     assert cliente.get("/api/saude").json()["status"] == "ok"
 
     cliente.post("/api/paises/JP/importar")
@@ -161,7 +161,7 @@ def test_descricao_segue_a_ordem_de_idiomas_e_cai_no_wikidata():
 
 
 def test_api_regiao_da_viagem(tmp_path):
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     cliente.post("/api/paises/JP/importar")
     for _ in range(50):
         if cliente.get("/api/paises/JP/importacao").json()["situacao"] != "importando":
@@ -195,7 +195,7 @@ def test_migracao_da_versao_5_sem_coluna_escolha(tmp_path):
 
 
 def test_api_excluir_viagem_apaga_reacoes_e_mantem_perfil(tmp_path):
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, tmp_path / "sem_frontend"), base_url="http://127.0.0.1")
     cliente.post("/api/paises/JP/importar")
     for _ in range(50):
         if cliente.get("/api/paises/JP/importacao").json()["situacao"] != "importando":
@@ -246,7 +246,7 @@ def test_pagina_sempre_revalidada(tmp_path):
     pasta = tmp_path / "dist"
     (pasta / "assets").mkdir(parents=True)
     (pasta / "index.html").write_text("nova", encoding="utf-8")
-    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, pasta))
+    cliente = TestClient(criar_app(tmp_path / "hermes.db", PAISES, pasta), base_url="http://127.0.0.1")
     for caminho in ("/", "/index.html"):
         resposta = cliente.get(caminho)
         assert (resposta.text, resposta.headers["cache-control"]) == ("nova", "no-cache")

@@ -16,7 +16,7 @@ PAISES_2 = {**PAISES, "BR": {"nome": "Brasil", "moeda": "BRL", "provedores": {}}
 def cliente(tmp_path):
     app = criar_app(tmp_path / "hermes.db", PAISES_2, tmp_path / "sem_frontend")
     importar_pais(app.state.conexao, "JP", PAISES["JP"])
-    return TestClient(app)
+    return TestClient(app, base_url="http://127.0.0.1")
 
 
 def planejar(cliente, destino, **resto):

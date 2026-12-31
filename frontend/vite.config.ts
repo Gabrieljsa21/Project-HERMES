@@ -8,7 +8,8 @@ export default defineConfig({
   server: {
     host: true,
     proxy: {
-      '/api': 'http://127.0.0.1:8790',
+      // Host e Origin seguem iguais: o backend recusa pedido com origem diferente do endereço (guarda_local).
+      '/api': { target: 'http://127.0.0.1:8790', changeOrigin: false },
     },
   },
 })
