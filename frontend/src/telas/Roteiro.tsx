@@ -296,7 +296,7 @@ export default function Roteiro({ viagem, aoInicio, aoIrEtapa }: Props) {
               ))}
             </div>
             {erroArquivo && <p className="alerta-evento">{erroArquivo}</p>}
-            {endereco && <p className="estado">No mesmo Wi-Fi, abra {endereco} no celular.</p>}
+            {endereco && <p className="estado">No celular, com o Tailscale ligado: {endereco}</p>}
           </section>
         </div>
       )}

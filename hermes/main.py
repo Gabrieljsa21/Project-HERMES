@@ -11,7 +11,7 @@ from pathlib import Path
 
 import uvicorn
 
-from hermes import registro, vigia
+from hermes import celular, registro, vigia
 from hermes.api import criar_app
 from hermes.config import HOST, PASTA_DADOS, PORTA
 
@@ -44,6 +44,8 @@ def main() -> None:
     app = criar_app()
     vigia.iniciar(app.state.conexao, app.state.paises)
     log.info("HERMES em http://%s:%s", HOST, PORTA)
+    if HOST == "127.0.0.1":
+        celular.iniciar(app, PORTA)
     # `log_config=None`: o uvicorn usa o log do HERMES, no mesmo arquivo e formato.
     servidor = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORTA, log_config=None))
     app.state.encerrar = lambda: setattr(servidor, "should_exit", True)   # `POST /api/encerrar`
